@@ -103,8 +103,17 @@ class Chromium {
   }
 }
 
+// manifest.json, wie Chromium sie mit getManifest liefert: __MSG_…__ durch die deutschen Texte ersetzt
+function localizedManifest() {
+  const de = i18n.messages('de');
+  return fs
+    .readFileSync(path.join(EXT_DIR, 'manifest.json'), 'utf8')
+    .trim()
+    .replace(/__MSG_(\w+)__/g, (m, key) => (de[key] ? JSON.stringify(de[key].message).slice(1, -1) : m));
+}
+
 // Ersetzt window.chrome in der Seite. Jeder Aufruf geht als JSON an __bridge (Node),
-// die Antwort kommt über __reply zurück. getManifest liefert manifest.json, i18n die deutschen Texte. window.close
+// die Antwort kommt über __reply zurück. getManifest liefert manifest.json übersetzt wie Chromium, i18n die deutschen Texte. window.close
 // schließt nicht, sondern merkt sich das. downloads.download speichert nichts, Zustand und Fehler
 // des Downloads legt page.download fest.
 const STUB = `(() => {
@@ -126,7 +135,7 @@ const STUB = `(() => {
     runtime: {
       ...api('runtime', ['sendMessage']),
       getURL: (p) => 'chrome-extension://test/' + p,
-      getManifest: () => (${fs.readFileSync(path.join(EXT_DIR, 'manifest.json'), 'utf8').trim()}),
+      getManifest: () => (${localizedManifest()}),
     },
     i18n: { getMessage: ${i18n.pageSource()} },
     tabs: api('tabs', ['query']),

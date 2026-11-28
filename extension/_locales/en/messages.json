@@ -761,6 +761,18 @@
   "autoHintHide": {
     "message": "Don’t show this again"
   },
+  "shortcutHint": {
+    "message": "These keyboard shortcuts are not set, usually because another extension already uses them: $1"
+  },
+  "shortcutHintSetup": {
+    "message": "Set shortcuts"
+  },
+  "shortcutHintHide": {
+    "message": "Not now"
+  },
+  "openShortcutsFailed": {
+    "message": "Could not open the keyboard shortcuts."
+  },
   "backupNow": {
     "message": "Back up now"
   },

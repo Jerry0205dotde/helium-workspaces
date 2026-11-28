@@ -44,7 +44,7 @@ Zeigt ein Fenster nach dem Start „jchklfejnmfphkbcpnhdejmeoncejjbe ist gesperr
 
 ## <kbd>Alt</kbd>+<kbd>W</kbd> öffnet die Workspace-Liste nicht
 
-Chromium vergibt die Tastenkürzel aus `manifest.json` nur beim Installieren oder Aktualisieren der Erweiterung, und nur, wenn sie frei sind. Beim Umstieg auf die feste ID (ab 0.3.0) hatte der alte Eintrag <kbd>Alt</kbd>+<kbd>W</kbd> und <kbd>Alt</kbd>+<kbd>Q</kbd> noch, die Erweiterung ging deshalb leer aus. Hat eine ältere Fassung von `install.sh` den alten Eintrag entfernt, sind die Kürzel seitdem frei, gehören aber niemandem.
+Chromium vergibt die Tastenkürzel aus `manifest.json` nur beim Installieren oder Aktualisieren der Erweiterung, und nur, wenn sie frei sind. Beim Umstieg auf die feste ID (ab 0.3.0) hatte der alte Eintrag <kbd>Alt</kbd>+<kbd>W</kbd> und <kbd>Alt</kbd>+<kbd>Q</kbd> noch, die Erweiterung ging deshalb leer aus. Hat eine ältere Fassung von `install.sh` den alten Eintrag entfernt, sind die Kürzel seitdem frei, gehören aber niemandem. Ebenso beim Umstieg auf die Version aus dem Chrome Web Store, solange die entpackte noch installiert ist. Fehlt direkt nach dem Installieren ein Kürzel, weist das Popup einmal darauf hin, **Tastenkürzel festlegen** öffnet `chrome://extensions/shortcuts`.
 
 - Unter `chrome://extensions/shortcuts` bei „Workspaces“ die Kürzel selbst festlegen, oder
 - in `chrome://extensions` bei „Workspaces“ auf **Neu laden** klicken. Helium vergibt dabei die freien Kürzel nach, die nicht von Hand geändert wurden.

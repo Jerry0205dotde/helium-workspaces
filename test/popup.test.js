@@ -366,6 +366,35 @@ test('Hinweis auf die automatische Sicherung: Einrichten öffnet Exportieren / I
   }
 });
 
+test('Hinweis auf fehlende Tastenkürzel: Festlegen öffnet die Einstellung, Nicht jetzt blendet ihn aus (#338)', { skip }, async () => {
+  const env = await setup({ workspaces: { A: ['a1'] } });
+  env.b.takenShortcuts = new Set(['_execute_action', 'last-workspace']);
+  await env.b.chrome.storage.local.set({ shortcutHint: true });
+  let page = await browser.open('popup.html', env);
+  try {
+    assert.equal(await shownBox(page, 'shortcut-hint'), true);
+    assert.match(await page.text('#shortcut-hint'), /Workspace-Liste öffnen \(Alt\+W\), Zuletzt benutzter Workspace \(Alt\+Q\)/);
+    await page.click('[data-focus="shortcut-setup"]');
+    assert.deepEqual(page.sent.map((m) => m.type).filter((t) => t !== 'state' && t !== 'token'), ['openShortcuts']);
+    assert.ok(env.b.windows.some((w) => w.tabs.some((t) => t.url === 'chrome://extensions/shortcuts')));
+    assert.equal(env.b.local.data.shortcutHint, undefined);
+    assert.equal(await page.closed(), true);
+  } finally {
+    await page.close();
+  }
+  await env.b.chrome.storage.local.set({ shortcutHint: true });
+  page = await browser.open('popup.html', env);
+  try {
+    await page.click('[data-focus="shortcut-hide"]');
+    assert.deepEqual(page.sent.map((m) => m.type).filter((t) => t !== 'state' && t !== 'token'), ['hideShortcutHint']);
+    assert.equal(await shownBox(page, 'shortcut-hint'), false);
+    assert.equal(env.b.local.data.shortcutHint, undefined);
+    assert.equal(env.b.tabsByUrl('chrome://extensions/shortcuts').length, 1);
+  } finally {
+    await page.close();
+  }
+});
+
 test('Gescheiterte automatische Sicherung: Jetzt sichern legt die Datei an und nimmt den Hinweis weg (#160)', { skip }, async () => {
   const env = await setup({ workspaces: { A: ['a1'], B: ['b1'] } });
   env.b.installHost();

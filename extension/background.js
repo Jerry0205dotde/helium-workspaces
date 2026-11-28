@@ -186,16 +186,38 @@ chrome.commands.onCommand.addListener(async (cmd, tab) => {
   if (nr) keySwitch(windowId, 'idx', nr[1] - 1);
 });
 
+// Chromium vergibt die vorgeschlagenen Kürzel aus dem Manifest nur beim Installieren und nur,
+// wenn keine andere Erweiterung sie hat, etwa die ausgeschaltete entpackte Fassung beim Umstieg
+// auf die aus dem Chrome Web Store. Setzen kann die Erweiterung sie nicht selbst. Deshalb merkt
+// sie sich nach der Installation, dass welche fehlen, und das Popup weist einmal darauf hin (#338).
+async function missingShortcuts() {
+  const commands = chrome.runtime.getManifest().commands || {};
+  const set = new Set((await chrome.commands.getAll()).filter((c) => c.shortcut).map((c) => c.name));
+  return Object.keys(commands).filter((name) => commands[name].suggested_key && !set.has(name));
+}
+
+// Kürzel, die seit der Installation fehlen, bis der Hinweis weg ist. Sind inzwischen alle von
+// Hand gesetzt, verschwindet er ganz und kommt auch nicht wieder, wenn später eins fehlt.
+async function shortcutsStillMissing() {
+  const missing = await missingShortcuts().catch(() => null);
+  if (missing && !missing.length) serial(() => chrome.storage.local.remove('shortcutHint'));
+  return missing || [];
+}
+
+async function noteMissingShortcuts() {
+  if ((await missingShortcuts()).length) await chrome.storage.local.set({ shortcutHint: true });
+}
+
 // ---------------------------------------------------------------- Nachrichten (Popup, Export und Import)
 
 async function stateFor(windowId) {
   // Alles nur gelesen: gleichzeitig statt nacheinander, das Popup wartet darauf (#305)
-  const [cfg, s, { stash, mains }, { backup }, { muteStash, deleted, autoHintOff }, { backupError }, auto, storage, unloadAfter] = await Promise.all([
+  const [cfg, s, { stash, mains }, { backup }, { muteStash, deleted, autoHintOff, shortcutHint }, { backupError }, auto, storage, unloadAfter] = await Promise.all([
     getConfig(),
     sess(),
     scan(),
     getBackup(),
-    chrome.storage.local.get(['muteStash', 'deleted', 'autoHintOff']),
+    chrome.storage.local.get(['muteStash', 'deleted', 'autoHintOff', 'shortcutHint']),
     chrome.storage.session.get('backupError'),
     autoBackupState(),
     sessionUsage(),
@@ -231,6 +253,7 @@ async function stateFor(windowId) {
     autoBackupError: auto.error,
     // Hinweis auf die automatische Sicherung, solange sie aus ist und es sich lohnt
     autoHint: !INCOGNITO && !auto.days && cfg.workspaces.length >= 2 && !autoHintOff,
+    missingShortcuts: shortcutHint ? await shortcutsStillMissing() : [],
   };
 }
 
@@ -289,6 +312,13 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       }
       case 'hideAutoHint':
         return serial(() => chrome.storage.local.set({ autoHintOff: true }));
+      case 'hideShortcutHint':
+        return serial(() => chrome.storage.local.remove('shortcutHint'));
+      case 'openShortcuts':
+        return serial(async () => {
+          await chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
+          await chrome.storage.local.remove('shortcutHint');
+        });
       case 'export':
         return userAction(exportAll);
       case 'earlier':
@@ -318,7 +348,10 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 
 // ---------------------------------------------------------------- Start
 
-chrome.runtime.onInstalled.addListener(() => serial(buildMenus));
+chrome.runtime.onInstalled.addListener(({ reason }) => {
+  serial(buildMenus);
+  if (reason === 'install') serial(noteMissingShortcuts).catch((e) => console.warn('[workspaces] Tastenkürzel nicht geprüft', e));
+});
 chrome.runtime.onStartup.addListener(() =>
   serial(async () => {
     await keepEarlier().catch((e) => console.warn('[workspaces] Früheren Stand nicht aufgehoben', e));

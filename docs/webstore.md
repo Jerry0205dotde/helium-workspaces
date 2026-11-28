@@ -11,7 +11,7 @@ Every [release](https://github.com/Jerry0205dotde/helium-workspaces/releases) fr
 To keep in mind:
 
 - The store version has a different ID than the unpacked one (`jchklfejnmfphkbcpnhdejmeoncejjbe`). `install.sh` registers `native-host.sh` for both, so the key and the automatic backup work in either.
-- Switching from the unpacked extension works as described in [Switching to the fixed extension ID](./updating.md): export in the old version, import in the store version with **Replace**, only then remove the unpacked one.
+- Switching from the unpacked extension works as described in [Switching to the fixed extension ID](./updating.md): export in the old version, import in the store version with **Replace**, only then remove the unpacked one. Until then the unpacked one holds the shortcuts; the popup of the store version points this out once.
 - With automatic updates, the extension and the KWin script no longer always have the same version. The title format of the stash windows (`HWS-Ablage <key> · …`) thereby becomes the interface between the two.
 
 ## Store listing
