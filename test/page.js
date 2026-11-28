@@ -129,7 +129,7 @@ const STUB = `(() => {
       getManifest: () => (${fs.readFileSync(path.join(EXT_DIR, 'manifest.json'), 'utf8').trim()}),
     },
     i18n: { getMessage: ${i18n.pageSource()} },
-    tabs: api('tabs', ['query']),
+    tabs: api('tabs', ['query', 'create']),
     windows: api('windows', ['getCurrent', 'update', 'create']),
     downloads: {
       ...api('downloads', ['download', 'search']),

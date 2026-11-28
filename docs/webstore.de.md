@@ -11,7 +11,7 @@ An jedem [Release](https://github.com/Jerry0205dotde/helium-workspaces/releases)
 Zu beachten:
 
 - Die Store-Version hat eine andere ID als die entpackte (`jchklfejnmfphkbcpnhdejmeoncejjbe`). `install.sh` meldet `native-host.sh` für beide an, Schlüssel und automatische Sicherung gehen also in beiden.
-- Der Umstieg von der entpackten Erweiterung geht wie beim [Umstieg auf die feste Erweiterungs-ID](./updating.de.md): in der alten Version exportieren, in der Store-Version mit **Ersetzen** importieren, erst dann die entpackte entfernen.
+- Der Umstieg von der entpackten Erweiterung geht wie beim [Umstieg auf die feste Erweiterungs-ID](./updating.de.md): in der alten Version exportieren, in der Store-Version mit **Ersetzen** importieren, erst dann die entpackte entfernen. Ihre Tastenkürzel hält bis dahin die entpackte, das Popup der Store-Version weist einmal darauf hin.
 - Mit automatischen Updates haben Erweiterung und KWin-Skript nicht mehr immer dieselbe Version. Das Titelformat der Ablage-Fenster (`HWS-Ablage <Schlüssel> · …`) wird damit zur Schnittstelle zwischen beiden.
 
 ## Eintrag im Store

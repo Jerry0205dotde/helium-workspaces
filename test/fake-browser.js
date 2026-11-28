@@ -44,6 +44,8 @@
 //   einen Host wie native-host.sh an: Er nimmt Schlüssel an und schreibt automatische
 //   Sicherungen nach files unter BACKUPS, das einen Neustart und das Entfernen der
 //   Erweiterung übersteht. hostMode 'fail' lässt das Schreiben scheitern.
+// - commands.getAll liefert die Befehle aus manifest.json mit ihrem vorgeschlagenen Kürzel.
+//   Befehle in takenShortcuts gehen leer aus, wie wenn eine andere Erweiterung das Kürzel hat.
 // Ereignisse werden sofort zugestellt, noch bevor der auslösende API-Aufruf zurückkehrt.
 
 const fs = require('node:fs');
@@ -53,6 +55,7 @@ const zlib = require('node:zlib');
 const i18n = require('./i18n');
 
 const EXT_DIR = path.join(__dirname, '..', 'extension');
+const MANIFEST = JSON.parse(fs.readFileSync(path.join(EXT_DIR, 'manifest.json'), 'utf8'));
 const NEWTAB = 'chrome://newtab/';
 const GROUP_COLORS = ['grey', 'blue', 'red', 'yellow', 'green', 'pink', 'purple', 'cyan', 'orange'];
 
@@ -150,6 +153,7 @@ class Browser {
     // die Funktion, die eine Nachricht beantwortet. Was er bekommen hat, steht in nativeSent.
     this.nativeHost = null;
     this.nativeSent = [];
+    this.takenShortcuts = new Set(); // Befehle ohne Kürzel (commands.getAll)
     this.chrome = this.buildApi(null); // für Bedienschritte im Test, wie von Hand im Browser
   }
 
@@ -620,6 +624,7 @@ class Browser {
     const runtime = {
       id: new URL(b.origin).host,
       getURL: (p) => b.origin + String(p).replace(/^\//, ''),
+      getManifest: () => clone(MANIFEST),
       onMessage: b.event('runtime.onMessage'),
       onInstalled: b.event('runtime.onInstalled'),
       onStartup: b.event('runtime.onStartup'),
@@ -919,7 +924,16 @@ class Browser {
         }),
         onClicked: b.event('contextMenus.onClicked'),
       },
-      commands: { onCommand: b.event('commands.onCommand') },
+      commands: {
+        onCommand: b.event('commands.onCommand'),
+        getAll: api('commands.getAll', () =>
+          Object.entries(MANIFEST.commands || {}).map(([name, c]) => ({
+            name,
+            description: c.description || '',
+            shortcut: b.takenShortcuts.has(name) ? '' : c.suggested_key?.default || '',
+          })),
+        ),
+      },
       alarms: {
         create: api('alarms.create', (name, { periodInMinutes, delayInMinutes = periodInMinutes } = {}) => {
           b.alarms.set(name, { name, scheduledTime: b.now + delayInMinutes * 60000, periodInMinutes });
@@ -933,13 +947,15 @@ class Browser {
 
   // ------------------------------------------------------------ Lebenszyklus
 
-  // Startet den Service Worker (neu). event: 'installed', 'startup' oder null
-  // (der Worker wurde nur wegen Untätigkeit beendet und wieder geweckt).
+  // Startet den Service Worker (neu). event: 'installed' (Neuladen oder Update), 'install'
+  // (erste Installation), 'startup' oder null (der Worker wurde nur wegen Untätigkeit beendet
+  // und wieder geweckt).
   startWorker(event = null) {
     this.worker?.kill();
     this.listeners = new Map();
     this.worker = new Worker(this);
     if (event === 'installed') this.fire('runtime.onInstalled', { reason: 'update' });
+    if (event === 'install') this.fire('runtime.onInstalled', { reason: 'install' });
     if (event === 'startup') this.fire('runtime.onStartup');
     return this.worker;
   }

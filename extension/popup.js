@@ -6,6 +6,7 @@ const errorEl = document.getElementById('error');
 const backupErrorEl = document.getElementById('backup-error');
 const autoErrorEl = document.getElementById('auto-error');
 const autoHintEl = document.getElementById('auto-hint');
+const shortcutHintEl = document.getElementById('shortcut-hint');
 const storageEl = document.getElementById('storage-warning');
 const muteStashEl = document.getElementById('mute-stash');
 const undoEl = document.getElementById('undo');
@@ -138,6 +139,31 @@ function renderAutoHint() {
   autoHintEl.replaceChildren(el('span', 'tip-text', tr('autoHint')), setup, hide);
 }
 
+// Einmaliger Hinweis nach der Installation, wenn Chromium Kürzel aus dem Manifest nicht
+// vergeben hat, weil eine andere Erweiterung sie belegt. Beide Knöpfe nehmen ihn weg (#338).
+function renderShortcutHint() {
+  const missing = state.missingShortcuts || [];
+  shortcutHintEl.hidden = !missing.length;
+  if (!missing.length) return shortcutHintEl.replaceChildren();
+  const commands = chrome.runtime.getManifest().commands || {};
+  const names = missing.map((name) => {
+    const c = commands[name];
+    const label = /^__MSG_(\w+)__$/.exec(c?.description || '');
+    const key = c?.suggested_key?.linux || c?.suggested_key?.default;
+    return `${label ? tr(label[1]) : name}${key ? ` (${key})` : ''}`;
+  });
+  const setup = btn('btn', tr('shortcutHintSetup'), 'shortcut-setup');
+  setup.addEventListener('click', () =>
+    run(tr('opening'), tr('openShortcutsFailed'), async () => {
+      await chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
+      await send({ type: 'hideShortcutHint' });
+    }, { close: true }));
+  const later = btn('btn', tr('shortcutHintHide'), 'shortcut-hide');
+  later.addEventListener('click', () =>
+    run(tr('saving'), tr('settingFailed'), () => send({ type: 'hideShortcutHint' }), { focus: ['transfer'] }));
+  shortcutHintEl.replaceChildren(el('span', 'tip-text', tr('shortcutHint', names.join(', '))), setup, later);
+}
+
 // Speicher für den Laufzeitzustand: Warnung ab 98 %, sonst ein Hinweis, wenn der Browser
 // nur 1 MB davon hat (Chrome vor Version 112)
 function renderStorage() {
@@ -200,6 +226,7 @@ function render(focus) {
   renderBackupError();
   renderAutoError();
   renderAutoHint();
+  renderShortcutHint();
   renderStorage();
   renderUndo();
   muteStashEl.checked = state.muteStash;

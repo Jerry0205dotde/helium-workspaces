@@ -761,6 +761,18 @@
   "autoHintHide": {
     "message": "Hinweis nicht mehr zeigen"
   },
+  "shortcutHint": {
+    "message": "Diese Tastenkürzel sind nicht gesetzt, meist weil eine andere Erweiterung sie schon belegt: $1"
+  },
+  "shortcutHintSetup": {
+    "message": "Tastenkürzel festlegen"
+  },
+  "shortcutHintHide": {
+    "message": "Nicht jetzt"
+  },
+  "openShortcutsFailed": {
+    "message": "Die Tastenkürzel konnten nicht geöffnet werden."
+  },
   "backupNow": {
     "message": "Jetzt sichern"
   },
