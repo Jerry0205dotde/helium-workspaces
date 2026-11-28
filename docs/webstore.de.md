@@ -48,3 +48,17 @@ Die Felder im Dashboard sind auf Englisch auszufüllen, die Texte dafür stehen 
 - Support: Link auf die [Issues](https://github.com/Jerry0205dotde/helium-workspaces/issues).
 - Das Dashboard fragt, ob man Händler nach EU-Recht ist (Digital Services Act). Für ein kostenloses Hobbyprojekt meist „kein Händler“.
 - Jedes Update wird wieder geprüft, meist in Stunden bis wenigen Tagen. Die Version in `manifest.json` muss höher sein als beim letzten Upload.
+
+## Automatisch einreichen
+
+[`webstore.yml`](../.github/workflows/webstore.yml) reicht alle zwei Tage die Version des neuesten Releases zur Prüfung ein. Nach bestandener Prüfung veröffentlicht der Store sie selbst, die Browser holen sich das Update. Im Store läuft pro Erweiterung immer nur eine Prüfung. Wird gerade eine geprüft, wartet der Workflow bis zum nächsten Lauf, Zwischenversionen fallen weg. Eine abgelehnte Version reicht er nicht noch einmal ein, erst die nächste höhere. Für eilige Fixes lässt er sich unter *Actions → Chrome Web Store → Run workflow* von Hand starten.
+
+Einmal einrichten:
+
+1. Die erste Version im Dashboard von Hand einreichen, mit ausgefülltem Eintrag und Datenschutz. Die API kann keinen neuen Eintrag anlegen.
+2. In der [Google Cloud Console](https://console.cloud.google.com/) ein Projekt anlegen und dort die **Chrome Web Store API** aktivieren.
+3. Unter *IAM und Verwaltung → Dienstkonten* ein Dienstkonto anlegen, ohne Rollen. Beim Dienstkonto unter *Schlüssel* einen JSON-Schlüssel erstellen.
+4. Im Entwickler-Dashboard unter **Konto** die E-Mail-Adresse des Dienstkontos eintragen. Die **Publisher-ID** steht unter *Publisher → Einstellungen*.
+5. Im GitHub-Repository unter *Settings → Secrets and variables → Actions* den ganzen Inhalt der JSON-Datei als Secret `CWS_SERVICE_ACCOUNT` und die Publisher-ID als Variable `CWS_PUBLISHER_ID` anlegen. Die JSON-Datei danach löschen.
+
+Fehlt eins von beiden, endet der Workflow mit einer Warnung, ohne etwas einzureichen.
