@@ -65,3 +65,17 @@ The manifest asks for no host permissions.
 - Support: link to the [issues](https://github.com/Jerry0205dotde/helium-workspaces/issues).
 - The dashboard asks whether you are a trader under EU law (Digital Services Act). For a free hobby project, that is usually "not a trader".
 - Every update is reviewed again, usually within hours to a few days. The version in `manifest.json` must be higher than the last upload.
+
+## Automatic submission
+
+[`webstore.yml`](../.github/workflows/webstore.yml) submits the version of the latest release for review every two days. Once it passes, the store publishes it by itself and browsers fetch the update. The store reviews only one version per extension at a time. While one is in review, the workflow waits for its next run, and versions in between are skipped. A rejected version is not submitted again, only the next higher one. For urgent fixes, start it by hand under *Actions → Chrome Web Store → Run workflow*.
+
+One-time setup:
+
+1. Submit the first version by hand in the dashboard, with the listing and privacy tabs filled in. The API cannot create a new item.
+2. In the [Google Cloud Console](https://console.cloud.google.com/), create a project and enable the **Chrome Web Store API** in it.
+3. Under *IAM & Admin → Service accounts*, create a service account without roles. On the service account, under *Keys*, create a JSON key.
+4. In the developer dashboard, enter the service account's email address under **Account**. The **publisher ID** is under *Publisher → Settings*.
+5. In the GitHub repository, under *Settings → Secrets and variables → Actions*, add the whole content of the JSON file as the secret `CWS_SERVICE_ACCOUNT` and the publisher ID as the variable `CWS_PUBLISHER_ID`. Delete the JSON file afterwards.
+
+If either is missing, the workflow ends with a warning without submitting anything.

@@ -1,0 +1,40 @@
+name: Chrome Web Store
+
+# Alle zwei Tage reicht dieser Workflow die Version des neuesten Releases im Chrome Web Store zur
+# Prüfung ein (#51). Nach bestandener Prüfung veröffentlicht der Store sie selbst, und die Browser
+# holen sich das Update. Im Store läuft pro Erweiterung immer nur eine Prüfung, die Stunden bis Tage
+# dauert. Jedes Release einzeln einzureichen hieße, laufende Prüfungen abzubrechen und wieder hinten
+# anzustehen. Deshalb nur die neueste Version, nur wenn gerade keine geprüft wird, und Zwischenversionen
+# fallen weg. Für eilige Fixes unter Actions von Hand startbar. Einrichtung: docs/webstore.md
+on:
+  schedule:
+    - cron: '23 6 */2 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: webstore
+
+jobs:
+  submit:
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          CWS_SERVICE_ACCOUNT: ${{ secrets.CWS_SERVICE_ACCOUNT }}
+          CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
+        run: |
+          if [ -z "$CWS_SERVICE_ACCOUNT" ] || [ -z "$CWS_PUBLISHER_ID" ]; then
+            echo "::warning::Zugang zum Chrome Web Store ist nicht eingerichtet, siehe docs/webstore.md"
+            exit 0
+          fi
+          tag=$(gh release view --json tagName -q .tagName)
+          gh release download "$tag" --pattern '*-webstore.zip' -D "$RUNNER_TEMP/webstore"
+          node .github/scripts/webstore.js "$RUNNER_TEMP/webstore/helium-workspaces-$tag-webstore.zip" "${tag#v}"
