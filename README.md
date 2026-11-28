@@ -64,7 +64,7 @@ The extension can also be loaded straight from the repository, for example to tr
 1. Clone the repository as in step 3 above.
 2. Open `chrome://extensions` in Helium and turn on **Developer mode** in the top right.
 3. Choose **Load unpacked** and select the folder `extension/` from the repository.
-4. Continue with step 2 above.
+4. Pin the workspace button to the toolbar, then continue with step 4 above.
 
 Helium loads the extension from exactly this folder on every start. If it is moved or cloned again somewhere else, choose the new `extension/` folder with **Load unpacked** in `chrome://extensions`. Workspaces, backup and key are kept, because the `key` field in [`manifest.json`](./extension/manifest.json) always gives the extension the ID `jchklfejnmfphkbcpnhdejmeoncejjbe`, regardless of the folder. Leave developer mode turned on. Without it Helium disables unpacked extensions.
 

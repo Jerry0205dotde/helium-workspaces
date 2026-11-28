@@ -561,7 +561,7 @@
     "message": "Workspace-Ablage"
   },
   "stashText": {
-    "message": "Dieses versteckte Fenster gehört zur Erweiterung „Workspaces“. Es enthält die Tabs eines gerade nicht angezeigten Workspace. Bitte nicht schließen – zum Wechseln den Workspace-Button in der Symbolleiste benutzen."
+    "message": "Dieses versteckte Fenster gehört zur Erweiterung „Workspaces für KDE Plasma“. Es enthält die Tabs eines gerade nicht angezeigten Workspace. Bitte nicht schließen – zum Wechseln den Workspace-Button in der Symbolleiste benutzen."
   },
   "defaultWorkspace": {
     "message": "Standard"

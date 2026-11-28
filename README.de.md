@@ -64,7 +64,7 @@ Die Erweiterung lässt sich auch direkt aus dem Repository laden, etwa um eine �
 1. Repository klonen wie in Schritt 3 oben.
 2. In Helium `chrome://extensions` öffnen und oben rechts den **Entwicklermodus** einschalten.
 3. **Entpackte Erweiterung laden** wählen und den Ordner `extension/` aus dem Repository auswählen.
-4. Weiter mit Schritt 2 oben.
+4. Den Workspace-Button in der Symbolleiste anheften, dann weiter mit Schritt 4 oben.
 
 Helium lädt die Erweiterung bei jedem Start aus genau diesem Ordner. Wird er verschoben oder an anderer Stelle neu geklont, in `chrome://extensions` mit **Entpackte Erweiterung laden** den neuen Ordner `extension/` wählen. Workspaces, Sicherung und Schlüssel bleiben dabei erhalten, denn das Feld `key` in [`manifest.json`](./extension/manifest.json) gibt der Erweiterung unabhängig vom Ordner immer die ID `jchklfejnmfphkbcpnhdejmeoncejjbe`. Den Entwicklermodus eingeschaltet lassen. Ohne ihn deaktiviert Helium entpackte Erweiterungen.
 

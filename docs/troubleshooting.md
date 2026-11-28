@@ -47,7 +47,7 @@ If a window shows "jchklfejnmfphkbcpnhdejmeoncejjbe is blocked – This page has
 Chromium assigns the shortcuts from `manifest.json` only when the extension is installed or updated, and only if they are free. When switching to the fixed ID (from 0.3.0), the old entry still had <kbd>Alt</kbd>+<kbd>W</kbd> and <kbd>Alt</kbd>+<kbd>Q</kbd>, so the extension got none. If an older version of `install.sh` removed the old entry, the shortcuts have been free since then but belong to nobody. The same happens when switching to the version from the Chrome Web Store while the unpacked one is still installed. If a shortcut is missing right after installing, the popup points it out once, and **Set shortcuts** opens `chrome://extensions/shortcuts`.
 
 - Set the shortcuts yourself for "Workspaces for KDE Plasma" in `chrome://extensions/shortcuts`, or
-- click **Reload** on "Workspaces for KDE Plasma" in `chrome://extensions`. Helium then assigns the free shortcuts that were not changed by hand.
+- for the unpacked extension, click **Reload** on "Workspaces for KDE Plasma" in `chrome://extensions`. Helium then assigns the free shortcuts that were not changed by hand.
 
 If a shortcut stays empty after **Reload**, another extension has it. It can still be set in `chrome://extensions/shortcuts`. If it does not arrive there when typed, or does not respond afterwards, a Plasma shortcut catches it (System Settings → Keyboard → Shortcuts).
 

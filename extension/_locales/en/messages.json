@@ -561,7 +561,7 @@
     "message": "Workspace stash"
   },
   "stashText": {
-    "message": "This hidden window belongs to the “Workspaces” extension. It holds the tabs of a workspace that is not shown right now. Please do not close it – use the workspace button in the toolbar to switch."
+    "message": "This hidden window belongs to the “Workspaces for KDE Plasma” extension. It holds the tabs of a workspace that is not shown right now. Please do not close it – use the workspace button in the toolbar to switch."
   },
   "defaultWorkspace": {
     "message": "Default"
