@@ -196,6 +196,14 @@ async function missingShortcuts() {
   return Object.keys(commands).filter((name) => commands[name].suggested_key && !set.has(name));
 }
 
+// Kürzel, die seit der Installation fehlen, bis der Hinweis weg ist. Sind inzwischen alle von
+// Hand gesetzt, verschwindet er ganz und kommt auch nicht wieder, wenn später eins fehlt.
+async function shortcutsStillMissing() {
+  const missing = await missingShortcuts().catch(() => null);
+  if (missing && !missing.length) serial(() => chrome.storage.local.remove('shortcutHint'));
+  return missing || [];
+}
+
 async function noteMissingShortcuts() {
   if ((await missingShortcuts()).length) await chrome.storage.local.set({ shortcutHint: true });
 }
@@ -245,9 +253,7 @@ async function stateFor(windowId) {
     autoBackupError: auto.error,
     // Hinweis auf die automatische Sicherung, solange sie aus ist und es sich lohnt
     autoHint: !INCOGNITO && !auto.days && cfg.workspaces.length >= 2 && !autoHintOff,
-    // Kürzel, die seit der Installation fehlen, bis der Hinweis weg ist. Inzwischen von Hand
-    // gesetzte fallen heraus (#338).
-    missingShortcuts: shortcutHint ? await missingShortcuts().catch(() => []) : [],
+    missingShortcuts: shortcutHint ? await shortcutsStillMissing() : [],
   };
 }
 
@@ -308,6 +314,11 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         return serial(() => chrome.storage.local.set({ autoHintOff: true }));
       case 'hideShortcutHint':
         return serial(() => chrome.storage.local.remove('shortcutHint'));
+      case 'openShortcuts':
+        return serial(async () => {
+          await chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
+          await chrome.storage.local.remove('shortcutHint');
+        });
       case 'export':
         return userAction(exportAll);
       case 'earlier':

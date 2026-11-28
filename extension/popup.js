@@ -148,19 +148,17 @@ function renderShortcutHint() {
   const commands = chrome.runtime.getManifest().commands || {};
   const names = missing.map((name) => {
     const c = commands[name];
-    const label = /^__MSG_(\w+)__$/.exec(c?.description || '');
-    const key = c?.suggested_key?.linux || c?.suggested_key?.default;
-    return `${label ? tr(label[1]) : name}${key ? ` (${key})` : ''}`;
+    // getManifest liefert die Beschreibung schon übersetzt
+    const key = c?.suggested_key?.default;
+    return `${c?.description || name}${key ? ` (${key})` : ''}`;
   });
   const setup = btn('btn', tr('shortcutHintSetup'), 'shortcut-setup');
+  // Der neue Tab schließt das Popup, deshalb öffnet ihn die Hintergrundlogik und nimmt den Hinweis weg
   setup.addEventListener('click', () =>
-    run(tr('opening'), tr('openShortcutsFailed'), async () => {
-      await chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
-      await send({ type: 'hideShortcutHint' });
-    }, { close: true }));
+    run(tr('opening'), tr('openShortcutsFailed'), () => send({ type: 'openShortcuts' }), { close: true }));
   const later = btn('btn', tr('shortcutHintHide'), 'shortcut-hide');
   later.addEventListener('click', () =>
-    run(tr('saving'), tr('settingFailed'), () => send({ type: 'hideShortcutHint' }), { focus: ['transfer'] }));
+    run(tr('saving'), tr('settingFailed'), () => send({ type: 'hideShortcutHint' })));
   shortcutHintEl.replaceChildren(el('span', 'tip-text', tr('shortcutHint', names.join(', '))), setup, later);
 }
 

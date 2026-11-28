@@ -375,7 +375,8 @@ test('Hinweis auf fehlende Tastenkürzel: Festlegen öffnet die Einstellung, Nic
     assert.equal(await shownBox(page, 'shortcut-hint'), true);
     assert.match(await page.text('#shortcut-hint'), /Workspace-Liste öffnen \(Alt\+W\), Zuletzt benutzter Workspace \(Alt\+Q\)/);
     await page.click('[data-focus="shortcut-setup"]');
-    assert.deepEqual(page.calls.filter((c) => c.method === 'tabs.create').map((c) => c.args[0]), [{ url: 'chrome://extensions/shortcuts' }]);
+    assert.deepEqual(page.sent.map((m) => m.type).filter((t) => t !== 'state' && t !== 'token'), ['openShortcuts']);
+    assert.ok(env.b.windows.some((w) => w.tabs.some((t) => t.url === 'chrome://extensions/shortcuts')));
     assert.equal(env.b.local.data.shortcutHint, undefined);
     assert.equal(await page.closed(), true);
   } finally {
@@ -388,7 +389,7 @@ test('Hinweis auf fehlende Tastenkürzel: Festlegen öffnet die Einstellung, Nic
     assert.deepEqual(page.sent.map((m) => m.type).filter((t) => t !== 'state' && t !== 'token'), ['hideShortcutHint']);
     assert.equal(await shownBox(page, 'shortcut-hint'), false);
     assert.equal(env.b.local.data.shortcutHint, undefined);
-    assert.equal(page.calls.some((c) => c.method === 'tabs.create'), false);
+    assert.equal(env.b.windows.filter((w) => w.tabs.some((t) => t.url === 'chrome://extensions/shortcuts')).length, 1);
   } finally {
     await page.close();
   }

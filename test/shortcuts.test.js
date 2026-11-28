@@ -53,3 +53,15 @@ test('Kein Hinweis nach einem Update oder Neuladen, nur nach der Installation', 
   assert.deepEqual(await missing(), []);
   assert.equal(b.local.data.shortcutHint, undefined);
 });
+
+test('Sind alle Kürzel von Hand gesetzt, verschwindet der Hinweis und kommt nicht wieder', async () => {
+  const { b, missing } = await installed(['_execute_action']);
+  assert.deepEqual(await missing(), ['_execute_action']);
+  b.takenShortcuts.clear();
+  assert.deepEqual(await missing(), []);
+  await b.worker.settle();
+  assert.equal(b.local.data.shortcutHint, undefined);
+  // Später absichtlich entfernt: kein Hinweis mehr
+  b.takenShortcuts.add('_execute_action');
+  assert.deepEqual(await missing(), []);
+});
