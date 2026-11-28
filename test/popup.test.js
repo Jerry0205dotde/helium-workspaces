@@ -389,7 +389,7 @@ test('Hinweis auf fehlende Tastenkürzel: Festlegen öffnet die Einstellung, Nic
     assert.deepEqual(page.sent.map((m) => m.type).filter((t) => t !== 'state' && t !== 'token'), ['hideShortcutHint']);
     assert.equal(await shownBox(page, 'shortcut-hint'), false);
     assert.equal(env.b.local.data.shortcutHint, undefined);
-    assert.equal(env.b.windows.filter((w) => w.tabs.some((t) => t.url === 'chrome://extensions/shortcuts')).length, 1);
+    assert.equal(env.b.tabsByUrl('chrome://extensions/shortcuts').length, 1);
   } finally {
     await page.close();
   }
