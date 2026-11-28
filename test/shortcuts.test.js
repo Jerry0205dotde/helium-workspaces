@@ -14,7 +14,8 @@ async function installed(taken, reason = 'install') {
   const missing = async () => {
     const r = await b.worker.request({ type: 'state', windowId: win.id });
     assert.equal(r.ok, true, r.error);
-    return r.result.missingShortcuts;
+    // Aus dem vm-Kontext der Hintergrundlogik, für deepStrictEqual ein Array dieses Kontexts
+    return [...r.result.missingShortcuts];
   };
   return { b, missing };
 }
