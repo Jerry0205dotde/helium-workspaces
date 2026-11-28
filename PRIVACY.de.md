@@ -2,7 +2,7 @@
 
 [English](./PRIVACY.md) · **Deutsch** · [Zurück zur README](./README.de.md)
 
-Diese Erklärung gilt für die Browser-Erweiterung Helium Workspaces, ihr KWin-Skript, `install.sh` und `native-host.sh`.
+Diese Erklärung gilt für die Browser-Erweiterung Helium Workspaces (im Chrome Web Store: „Workspaces für KDE Plasma“), ihr KWin-Skript, `install.sh` und `native-host.sh`.
 
 ## Kurz gesagt
 

@@ -36,31 +36,43 @@ Jedes normale Fenster zeigt genau einen Workspace. Die Tabs der anderen Workspac
 
 ## Installation
 
-1. Repository klonen:
+1. **Workspaces für KDE Plasma** aus dem [Chrome Web Store](https://chromewebstore.google.com/detail/lgbjnmadobikjaclledhpooneefdojao) mit **Hinzufügen** installieren. Helium installiert aus dem Chrome Web Store wie Chrome, und die Erweiterung aktualisiert sich danach selbst.
+2. Den Workspace-Button in der Symbolleiste anheften.
+3. Repository klonen. Darin liegen das KWin-Skript und `install.sh`:
 
    ```bash
    git clone https://github.com/Jerry0205dotde/helium-workspaces.git
    cd helium-workspaces
    ```
 
-2. In Helium `chrome://extensions` öffnen und oben rechts den **Entwicklermodus** einschalten.
-3. **Entpackte Erweiterung laden** wählen und den Ordner `extension/` aus dem Repository auswählen.
-4. Den Workspace-Button in der Symbolleiste anheften.
-5. In einem Terminal im Repository-Ordner das KWin-Skript einrichten und die Frage nach dem Schlüssel mit <kbd>Enter</kbd> beantworten:
+4. In einem Terminal im Repository-Ordner das KWin-Skript einrichten und die Frage nach dem Schlüssel mit <kbd>Enter</kbd> beantworten:
 
    ```bash
    ./install.sh
    ```
 
    Am Ende steht `Fertig, KWin-Skript <Version> installiert.`. Das KWin-Skript ist dann installiert, aktiviert und geladen. `install.sh` antwortet auf Deutsch, wenn die Sprache der Sitzung Deutsch ist (`LANGUAGE`, `LC_ALL`, `LC_MESSAGES` oder `LANG`), sonst auf Englisch. `./install.sh --help` zeigt alle Optionen.
-6. Den Workspace-Button anklicken. Dabei schickt die Erweiterung ihren Schlüssel an `native-host.sh`, das ihn in `kwinrc` einträgt (siehe [Der Schlüssel](./docs/how-it-works.de.md#der-schlüssel)). Abschreiben oder Kopieren ist nicht nötig. Für einen Browser, den `install.sh` nicht kennt, etwa Brave, unten **Schlüssel für install.sh** aufklappen, auf **Kopieren** klicken und den kopierten Befehl `./install.sh <Schlüssel>` im Repository-Ordner ausführen.
-7. Zum Prüfen einen zweiten Workspace anlegen und hin- und herwechseln. In der Taskleiste darf kein zusätzliches Browserfenster auftauchen.
+5. Den Workspace-Button anklicken. Dabei schickt die Erweiterung ihren Schlüssel an `native-host.sh`, das ihn in `kwinrc` einträgt (siehe [Der Schlüssel](./docs/how-it-works.de.md#der-schlüssel)). Abschreiben oder Kopieren ist nicht nötig. Für einen Browser, den `install.sh` nicht kennt, etwa Brave, unten **Schlüssel für install.sh** aufklappen, auf **Kopieren** klicken und den kopierten Befehl `./install.sh <Schlüssel>` im Repository-Ordner ausführen.
+6. Zum Prüfen einen zweiten Workspace anlegen und hin- und herwechseln. In der Taskleiste darf kein zusätzliches Browserfenster auftauchen.
+
+Schon mit der entpackten Erweiterung aus dem Repository unterwegs? Die Store-Version hat eine andere ID und beginnt leer. Der Umstieg geht per Export und Import, wie unter [Das Paket](./docs/webstore.de.md#das-paket) beschrieben.
+
+### Ohne Chrome Web Store
+
+Die Erweiterung lässt sich auch direkt aus dem Repository laden, etwa um eine Änderung vor dem Release auszuprobieren. Automatische Updates gibt es dann nicht.
+
+1. Repository klonen wie in Schritt 3 oben.
+2. In Helium `chrome://extensions` öffnen und oben rechts den **Entwicklermodus** einschalten.
+3. **Entpackte Erweiterung laden** wählen und den Ordner `extension/` aus dem Repository auswählen.
+4. Weiter mit Schritt 2 oben.
 
 Helium lädt die Erweiterung bei jedem Start aus genau diesem Ordner. Wird er verschoben oder an anderer Stelle neu geklont, in `chrome://extensions` mit **Entpackte Erweiterung laden** den neuen Ordner `extension/` wählen. Workspaces, Sicherung und Schlüssel bleiben dabei erhalten, denn das Feld `key` in [`manifest.json`](./extension/manifest.json) gibt der Erweiterung unabhängig vom Ordner immer die ID `jchklfejnmfphkbcpnhdejmeoncejjbe`. Den Entwicklermodus eingeschaltet lassen. Ohne ihn deaktiviert Helium entpackte Erweiterungen.
 
 ### Aktualisieren
 
-Es gibt keine automatischen Updates. Helium lädt die Erweiterung direkt aus dem Repository-Ordner, eine neue Version kommt also erst an, wenn du sie selbst holst.
+Die Erweiterung aus dem Chrome Web Store aktualisiert sich selbst, meist ein paar Tage nach einem neuen Release, weil der Store jede Version erst prüft. Aus dem Repository kommen nur das KWin-Skript und `native-host.sh`. `./install.sh --update` im Repository-Ordner holt und richtet sie neu ein (Schritt 1 unten), das Neuladen in Schritt 2 braucht nur die entpackte Erweiterung.
+
+Die entpackte Erweiterung bekommt keine automatischen Updates. Helium lädt sie direkt aus dem Repository-Ordner, eine neue Version kommt also erst an, wenn du sie selbst holst.
 
 Wer von Version 0.2.23 oder älter aktualisiert, braucht vorher einen Export: siehe [Umstieg auf die feste Erweiterungs-ID](./docs/updating.de.md#einmalig-umstieg-auf-die-feste-erweiterungs-id-ab-version-030).
 
@@ -72,7 +84,7 @@ Wer von Version 0.2.23 oder älter aktualisiert, braucht vorher einen Export: si
    ```
 
    Das führt `git pull --ff-only` aus und richtet das KWin-Skript ohne Rückfrage neu ein. Schlüssel und Browserliste bleiben. Beim Update auf 0.3.13 oder neuer meldet es dabei auch `native-host.sh` an, das danach neue Schlüssel selbst einträgt. Ab 0.3.14 schreibt `native-host.sh` auch die automatischen Sicherungen, nach `~/.local/share/helium-workspaces/backups/` statt nach Downloads.
-2. In `chrome://extensions` bei „Workspaces“ auf **Neu laden** (Kreispfeil) klicken oder Helium neu starten. Seit 0.3.32 steht die Version im Pfad der Hintergrundlogik in `manifest.json`, deshalb lädt auch ein Neustart die neue; vorher lief danach noch die alte weiter. `install.sh` nennt am Ende die neue Version, das Popup zeigt sie unten rechts.
+2. In `chrome://extensions` bei „Workspaces für KDE Plasma“ auf **Neu laden** (Kreispfeil) klicken oder Helium neu starten. Seit 0.3.32 steht die Version im Pfad der Hintergrundlogik in `manifest.json`, deshalb lädt auch ein Neustart die neue; vorher lief danach noch die alte weiter. `install.sh` nennt am Ende die neue Version, das Popup zeigt sie unten rechts.
 
 Die Erweiterung zum Aktualisieren nicht entfernen und neu hinzufügen. Beim Entfernen löscht Helium alle Workspaces und die Sicherung. Nur ein Export bleibt dann übrig, von Hand oder automatisch (siehe [Exportieren und importieren](./docs/usage.de.md#exportieren-und-importieren)).
 

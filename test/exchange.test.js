@@ -220,8 +220,8 @@ test('Abgelehnte Dateien ändern nichts, weder in der Vorschau noch beim Import'
   };
   const cases = [
     ['kein JSON', '{ "format": "helium-workspaces", ', /kein gültiges JSON/],
-    ['falsches Format', broken((f) => (f.format = 'andere-erweiterung')), /keine Export-Datei von Helium Workspaces/],
-    ['kein Objekt', JSON.stringify([valid()]), /keine Export-Datei von Helium Workspaces/],
+    ['falsches Format', broken((f) => (f.format = 'andere-erweiterung')), /keine Export-Datei von Workspaces für KDE Plasma/],
+    ['kein Objekt', JSON.stringify([valid()]), /keine Export-Datei von Workspaces für KDE Plasma/],
     ['zu neue Version', broken((f) => (f.version = 2)), /Format-Version 2, diese Erweiterung kennt nur Version 1/],
     ['javascript:-Adresse', broken((f) => (f.workspaces[1].tabs[0].url = 'javascript:alert(1)')), /Workspace 2 \(„Mehr“\), Tab 1: javascript:-Adressen/],
     ['angeheftete javascript:-Adresse', broken((f) => (f.pinned[0].url = 'JavaScript:alert(1)')), /Angehefteter Tab 1: javascript:-Adressen/],

@@ -3,7 +3,7 @@
     "message": "en"
   },
   "extName": {
-    "message": "Workspaces"
+    "message": "Workspaces for KDE Plasma"
   },
   "extDescription": {
     "message": "Workspaces for your tabs: several sets of tabs in the same window, switched without reloading."
@@ -624,7 +624,7 @@
     "message": "Pages of the extension itself do not belong in the file."
   },
   "exNotExport": {
-    "message": "This is not an export file of Helium Workspaces."
+    "message": "This is not an export file of Workspaces for KDE Plasma."
   },
   "exBadVersion": {
     "message": "The version number of the format is missing or invalid."
