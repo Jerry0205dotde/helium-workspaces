@@ -13,6 +13,10 @@ Die Tastenkürzel und die wichtigsten Aktionen stehen in der [README](../README.
 - Mehrere Fenster dürfen denselben Workspace zeigen, etwa nach <kbd>Strg</kbd>+<kbd>N</kbd>. Ein Klick in der Liste auf einen Workspace, den ein anderes Fenster zeigt, holt dieses Fenster nach vorn.
 - Einen gelöschten Workspace holt **Rückgängig** oben in der Liste bis zum nächsten Browserstart samt Tabs zurück. Seine Tabs öffnen sich dann beim Wechseln dorthin neu aus der Sicherung. Dasselbe gilt für die Workspaces, die **Ersetzen** beim Import entfernt.
 
+## Tabs per Tastatur verschieben
+
+Fürs Verschieben schlägt die Erweiterung keine Kürzel vor, weil Chromium höchstens vier pro Erweiterung vorschlägt. Unter `chrome://extensions/shortcuts` lassen sich eigene für **Tab in den nächsten Workspace verschieben**, **Tab in den vorherigen Workspace verschieben** und **Tab verschieben in Workspace 1–9** festlegen. Sie verschieben den aktiven Tab samt den mit ihm markierten, wie ↪ in der Liste; nächster und vorheriger zählen vom Workspace, den das Fenster zeigt, und fangen am Ende der Liste wieder vorne an.
+
 ## Ablagen entladen
 
 **Ablagen entladen nach** (Standard: nie) entlädt die Tabs in einer Ablage, sobald sie so lange dort liegen. Die Zeit läuft ab dem Wegwechseln vom Workspace, für einen Tab, der erst danach per **Tab in Workspace verschieben** oder **Link in Workspace öffnen** dazukommt, ab seinem Ankommen. Entladene Tabs geben ihren Arbeitsspeicher frei und behalten Adresse, Titel, Gruppe und Zurück-Verlauf. Beim Zurückwechseln laden sie neu; laufende Videos, Scrollposition und ungespeicherte Eingaben sind dann weg. Tabs, deren Ton zu hören ist oder in dieser Zeit zu hören war, bleiben geladen, etwa ein Videocall, in dem gerade niemand spricht; stummgeschaltete werden mit entladen.

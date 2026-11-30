@@ -13,6 +13,10 @@ The keyboard shortcuts and the most important actions are in the [README](../REA
 - Several windows may show the same workspace, for example after <kbd>Ctrl</kbd>+<kbd>N</kbd>. Clicking a workspace in the list that another window shows brings that window to the front.
 - A deleted workspace can be brought back with **Undo** at the top of the list until the browser restarts, tabs included. Its tabs then open again from the backup when you switch to it. The same goes for the workspaces removed by **Replace** on import.
 
+## Moving tabs by keyboard
+
+The extension does not suggest a shortcut for moving tabs, because Chromium suggests at most four per extension. At `chrome://extensions/shortcuts` you can set your own for **Move tab to the next workspace**, **Move tab to the previous workspace** and **Move tab to workspace 1–9**. They move the active tab, together with the tabs selected with it, like ↪ in the list; next and previous count from the workspace the window shows and wrap around at the end of the list.
+
 ## Unloading stashes
 
 **Unload stashes after** (default: **never**) unloads the tabs in a stash once they have been there for that long. The time counts from switching away from the workspace, and for a tab that only arrives later through **Move tab to workspace** or **Open link in workspace**, from its arrival. Unloaded tabs free their memory and keep their address, title, group and back history. When you switch back they reload; playing videos, scroll position and unsaved input are gone then. Tabs whose sound can be heard, or could be heard within that time, stay loaded, such as a video call in which nobody is talking right now; muted ones are unloaded too.

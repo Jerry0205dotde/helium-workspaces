@@ -132,6 +132,56 @@ test('Schnell wiederholte Tastenkürzel wechseln einmal gleich zum Ziel (#300)',
   check(env, { ...SPEC.workspaces, D: ['d1'], pinned: SPEC.pinned });
 });
 
+test('Tastenkürzel verschieben den aktiven Tab in den nächsten, vorigen oder n-ten Workspace (#352)', async () => {
+  const env = await setup(SPEC);
+  const { b, w, win, ids } = env;
+  const press = async (cmd, u) => {
+    const t = where(env, u).tab;
+    await b.chrome.tabs.update(t.id, { active: true });
+    await w.settle();
+    b.fire('commands.onCommand', cmd, { id: t.id, windowId: win });
+    await w.settle();
+    return where(env, u).ws;
+  };
+  assert.equal(await press('move-tab-next', 'a1'), ids.B);
+  // Rückwärts über den Anfang der Liste hinaus ans Ende
+  assert.equal(await press('move-tab-prev', 'a4'), ids.C);
+  assert.equal(await press('move-tab-2', 'a2'), ids.B);
+  // In den eigenen oder einen fehlenden Workspace: bleibt
+  assert.equal(await press('move-tab-1', 'a3'), ids.A);
+  assert.equal(await press('move-tab-9', 'a3'), ids.A);
+  assert.equal(shows(env, win), 'A');
+  check(env, { A: [SPEC.workspaces.A[2]], B: [...SPEC.workspaces.B, 'a1', 'a2'], C: ['c1', 'a4'], pinned: SPEC.pinned });
+});
+
+test('Schnell wiederholte Kürzel zum Verschieben verschieben einmal gleich ins Ziel (#352)', async () => {
+  const env = await setup({ ...SPEC, workspaces: { ...SPEC.workspaces, D: ['d1'] } });
+  const { b, w, win, ids } = env;
+  const press = async (u, ...cmds) => {
+    const t = where(env, u).tab;
+    await b.chrome.tabs.update(t.id, { active: true });
+    await w.settle();
+    const before = b.calls.length;
+    for (const cmd of cmds) b.fire('commands.onCommand', cmd, { id: t.id, windowId: win });
+    await w.settle();
+    return b.calls.slice(before).filter((c) => c.name === 'tabs.move').length;
+  };
+  // Zwei Schritte vor: ein Zug von A direkt nach C, nicht über B
+  assert.equal(await press('a1', 'move-tab-next', 'move-tab-next'), 1);
+  assert.equal(where(env, 'a1').ws, ids.C);
+  // Hin und zurück heben sich auf, eine volle Runde auch
+  assert.equal(await press('a4', 'move-tab-next', 'move-tab-prev'), 0);
+  assert.equal(await press('a4', ...Array(4).fill('move-tab-prev')), 0);
+  assert.equal(where(env, 'a4').ws, ids.A);
+  // Bei 1–9 zählt der letzte Druck
+  assert.equal(await press('a4', 'move-tab-4', 'move-tab-3', 'move-tab-2'), 1);
+  assert.equal(where(env, 'a4').ws, ids.B);
+  // Wechseln und Verschieben fallen nicht zusammen
+  await press('a2', 'move-tab-next', 'next-workspace');
+  assert.equal(shows(env, win), 'B');
+  check(env, { A: [SPEC.workspaces.A[2]], B: [...SPEC.workspaces.B, 'a4', 'a2'], C: ['c1', 'a1'], D: ['d1'], pinned: SPEC.pinned });
+});
+
 test('Das Kontextmenü erscheint auch auf Links, Bildern, Videos und markiertem Text', async () => {
   const { b, ids } = await setup(SPEC);
   const sub = (kind) => Object.values(ids).map((id) => `${kind}:${id}`);

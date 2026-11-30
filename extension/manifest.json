@@ -2,14 +2,14 @@
   "manifest_version": 3,
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqMkgKlnF6R+TL/90MPyGkjlhQfLcGDQJA9/FGf9dWhSKAVJ/oN/l7FwTDkNgAYJPXL5zlibA0Q9RRHwei6l3LvwU/siiFlenI0yCMeLz56XhyfY86+kqhJ6SphEOKczBBjH9wn7eqiG4XzhGA+rx+wVF76cprIQjwLvMGMnXwsB1nssLXLF1vZO8ZbMQDRjUTuI7f+QVCnZGn76OWy4GrgGglUdQJavaDL1QwFgiqueNAP89MMrFURgeJd9+IvF7EKFz0vgiD7a6fpfONUGSHxDz8muozjAQLz5MV8vDOD3OLgqdKjkbEvQcz+9H1s0KVzYdIP29a3iuHAn55aHWEwIDAQAB",
   "name": "__MSG_extName__",
-  "version": "0.3.53",
+  "version": "0.3.54",
   "minimum_chrome_version": "139",
   "description": "__MSG_extDescription__",
   "incognito": "split",
   "default_locale": "en",
   "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
   "permissions": ["tabs", "tabGroups", "storage", "unlimitedStorage", "contextMenus", "alarms", "nativeMessaging", "downloads"],
-  "background": { "service_worker": "background.js?v=0.3.53" },
+  "background": { "service_worker": "background.js?v=0.3.54" },
   "action": {
     "default_popup": "popup.html",
     "default_title": "__MSG_extName__",
@@ -40,6 +40,17 @@
     "switch-6": { "description": "__MSG_cmdSwitch__ 6" },
     "switch-7": { "description": "__MSG_cmdSwitch__ 7" },
     "switch-8": { "description": "__MSG_cmdSwitch__ 8" },
-    "switch-9": { "description": "__MSG_cmdSwitch__ 9" }
+    "switch-9": { "description": "__MSG_cmdSwitch__ 9" },
+    "move-tab-next": { "description": "__MSG_cmdMoveNext__" },
+    "move-tab-prev": { "description": "__MSG_cmdMovePrev__" },
+    "move-tab-1": { "description": "__MSG_cmdMove__ 1" },
+    "move-tab-2": { "description": "__MSG_cmdMove__ 2" },
+    "move-tab-3": { "description": "__MSG_cmdMove__ 3" },
+    "move-tab-4": { "description": "__MSG_cmdMove__ 4" },
+    "move-tab-5": { "description": "__MSG_cmdMove__ 5" },
+    "move-tab-6": { "description": "__MSG_cmdMove__ 6" },
+    "move-tab-7": { "description": "__MSG_cmdMove__ 7" },
+    "move-tab-8": { "description": "__MSG_cmdMove__ 8" },
+    "move-tab-9": { "description": "__MSG_cmdMove__ 9" }
   }
 }
