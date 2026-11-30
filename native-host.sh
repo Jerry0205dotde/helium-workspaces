@@ -1,5 +1,5 @@
 #!/bin/bash
-# Native-Messaging-Host der Erweiterung für zwei Dinge:
+# Native-Messaging-Host der Erweiterung für drei Dinge:
 # - Schlüssel: Die Erweiterung schickt bei jedem Start ihren Schlüssel als
 #   {"key":"<24 Hex-Ziffern>"}. Fehlt er in kwinrc, trägt ihn dieser Host mit install.sh ein,
 #   das lädt auch das KWin-Skript neu. Steht er schon dort, ändert sich nichts.
