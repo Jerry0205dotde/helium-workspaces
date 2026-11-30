@@ -35,13 +35,14 @@ function syncModes() {
 async function run(statusText, fn) {
   if (busy) return;
   busy = true;
-  for (const b of document.querySelectorAll('button, input, select')) b.disabled = true;
+  // Kopieren gibt showKey() frei, sobald der Schlüssel da ist
+  for (const b of document.querySelectorAll('button:not(#key-copy), input, select')) b.disabled = true;
   $('status').textContent = statusText;
   try {
     await fn();
   } finally {
     busy = false;
-    for (const b of document.querySelectorAll('button, input, select')) b.disabled = false;
+    for (const b of document.querySelectorAll('button:not(#key-copy), input, select')) b.disabled = false;
     $('auto').disabled = autoOff;
     syncModes();
     $('status').textContent = '';
@@ -136,7 +137,7 @@ function renderAuto(a) {
   $('auto-info').textContent = !last ? '' : last.file ? tr('autoLast', when(last.at), last.file) : tr('autoLastAt', when(last.at));
   const box = $('auto-error');
   box.hidden = !a.error;
-  box.replaceChildren(...(a.error ? [el('p', 'msg', tr('autoFailed', when(a.error.at))), el('p', 'detail', errorText(a.error.message))] : []));
+  box.replaceChildren(...(a.error ? [el('p', 'msg', tr('autoFailed', when(a.error.at))), linkedText('detail', errorText(a.error.message))] : []));
 }
 
 $('auto').addEventListener('change', () => {
@@ -357,3 +358,8 @@ $('import').addEventListener('click', (e) => {
     }
   });
 });
+
+// ---------------------------------------------------------------- Schlüssel
+
+// Immer hier, auch ohne native-host.sh, etwa für Brave, das install.sh nicht kennt (#357)
+showKey($('key-value'), $('key-copy'));

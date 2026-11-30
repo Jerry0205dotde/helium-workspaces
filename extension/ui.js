@@ -26,3 +26,43 @@ const unloadLabel = (m) => (!m ? tr('unloadNever') : m < 60 ? tr('unloadMinutes'
 
 // Fehlermeldung ohne das vorangestellte „Error:“
 const errorText = (err) => String(err?.message || err || '').replace(/^Error:\s*/, '');
+
+// Absatz, in dem Adressen anklickbar sind, etwa der Verweis auf die Anleitung in autoBackupNoHost
+function linkedText(cls, text) {
+  const p = el('p', cls);
+  // split mit Gruppe: Jeder zweite Teil ist eine Adresse
+  for (const [i, part] of text.split(/(https:\/\/[^\s]*[^\s.,;:)])/).entries()) {
+    if (i % 2 === 0) {
+      p.append(part);
+      continue;
+    }
+    const a = el('a', null, part);
+    a.href = part;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    p.append(a);
+  }
+  return p;
+}
+
+// Fertiger Befehl zum Kopieren, install.sh trägt den Schlüssel für das KWin-Skript ein. Das
+// Popup zeigt ihn nur mit angemeldetem native-host.sh, Exportieren / Importieren immer (#357).
+// Ergibt die Antwort auf token: den Schlüssel und ob native-host.sh angemeldet ist.
+function showKey(value, copy) {
+  copy.addEventListener('click', () =>
+    navigator.clipboard.writeText(value.textContent).then(
+      () => (copy.textContent = tr('copied')),
+      () => (copy.textContent = tr('copyFailed')),
+    ));
+  return send({ type: 'token' }).then(
+    (r) => {
+      value.textContent = `./install.sh ${r.token}`;
+      copy.disabled = false;
+      return r;
+    },
+    (e) => {
+      value.textContent = tr('keyUnavailable', errorText(e));
+      return null;
+    },
+  );
+}

@@ -773,6 +773,41 @@ test('Echter Chromium: install.sh meldet native-host.sh an, das Popup trägt den
   assert.deepEqual(b.errors, [], 'unbehandelte Fehler im Service Worker');
 });
 
+// Wie die Erweiterung aus dem Chrome Web Store ohne install.sh: Das Popup zeigt nichts zu
+// install.sh, erst nach install.sh den Schlüssel und den Hinweis auf die Sicherung (#357)
+test('Echter Chromium: Schlüssel und Hinweis auf die Sicherung im Popup erst mit native-host.sh (#357)', { skip: !bin && 'CHROME ist nicht gesetzt', timeout: 120000 }, async (t) => {
+  const h = hostEnv(t);
+  const { b } = h;
+  await b.launch();
+  const token = await h.token();
+  await b.action('(n) => createWs(n)', 'B');
+  const open = async (file, n) => {
+    const url = `chrome-extension://${b.extId}/${file}?${n}`;
+    await b.sw('await chrome.tabs.create({ url: args[0] });', url);
+    const inPage = (expression) =>
+      b.withPage(url, async (s) => (await b.send('Runtime.evaluate', { expression, returnByValue: true }, s)).result.value);
+    await waitFor(async () => assert.match(await inPage("document.getElementById('key-value').textContent"), /install\.sh/));
+    // Das Popup hat auch state geladen
+    if (file === 'popup.html') await waitFor(async () => assert.equal(await inPage("document.querySelectorAll('#list li').length"), 2));
+    return inPage;
+  };
+  const shown = (inPage, id) => inPage(`!document.getElementById('${id}').hidden`);
+
+  let popup = await open('popup.html', 1);
+  assert.equal(await shown(popup, 'key'), false);
+  assert.equal(await shown(popup, 'auto-hint'), false);
+  // Der Schlüssel steht trotzdem unter Exportieren / Importieren
+  const transfer = await open('transfer.html', 1);
+  assert.equal(await transfer("document.getElementById('key-value').textContent"), `./install.sh ${token}`);
+
+  h.install();
+  popup = await open('popup.html', 2);
+  await waitFor(async () => assert.equal(await shown(popup, 'key'), true));
+  await waitFor(async () => assert.equal(await shown(popup, 'auto-hint'), true));
+  assert.equal(await popup("document.getElementById('key-value').textContent"), `./install.sh ${token}`);
+  assert.deepEqual(b.errors, [], 'unbehandelte Fehler im Service Worker');
+});
+
 // Wie ein Update per install.sh --update: Die installierte Fassung kennt nativeMessaging noch
 // nicht, Neuladen unter chrome://extensions bringt die Berechtigung ohne Rückfrage mit
 test('Echter Chromium: Nach dem Update auf die Fassung mit nativeMessaging trägt schon das Neuladen den Schlüssel ein', { skip: !bin && 'CHROME ist nicht gesetzt', timeout: 120000 }, async (t) => {

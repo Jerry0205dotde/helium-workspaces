@@ -119,16 +119,19 @@ function renderAutoError() {
   autoErrorEl.replaceChildren(
     el('p', 'msg', tr('autoFailed', at)),
     el('p', null, tr('autoFailedHint')),
-    el('p', 'detail', errorText(e.message)),
+    linkedText('detail', errorText(e.message)),
     now,
   );
 }
 
 // Einmaliger Hinweis, solange die automatische Sicherung aus ist. Die Standardeinstellung
 // bleibt „nie“, damit Helium nicht ungefragt Dateien in Downloads ablegt.
+// Ohne native-host.sh scheitert sie, etwa in der Erweiterung aus dem Chrome Web Store ohne
+// install.sh. Dann kein Hinweis (#357).
 function renderAutoHint() {
-  autoHintEl.hidden = !state.autoHint;
-  if (!state.autoHint) return autoHintEl.replaceChildren();
+  const show = state.autoHint && hasHost();
+  autoHintEl.hidden = !show;
+  if (!show) return autoHintEl.replaceChildren();
   const setup = btn('btn', tr('autoHintSetup'), 'auto-setup');
   setup.title = tr('autoHintSetupTitle');
   setup.addEventListener('click', openTransfer);
@@ -224,6 +227,7 @@ function render(focus) {
   renderBackupError();
   renderAutoError();
   renderAutoHint();
+  renderKey();
   renderShortcutHint();
   renderStorage();
   renderUndo();
@@ -555,21 +559,20 @@ muteStashEl.addEventListener('change', () => {
 // Zeigt, welcher Stand nach git pull und Neuladen wirklich läuft
 document.getElementById('version').textContent = `v${chrome.runtime.getManifest().version}`;
 
-// Fertiger Befehl zum Kopieren, install.sh trägt den Schlüssel für das KWin-Skript ein
-const keyValue = document.getElementById('key-value');
-const keyCopy = document.getElementById('key-copy');
-send({ type: 'token' }).then(
-  (token) => {
-    keyValue.textContent = `./install.sh ${token}`;
-    keyCopy.disabled = false;
-  },
-  (e) => (keyValue.textContent = tr('keyUnavailable', errorText(e))),
-);
-keyCopy.addEventListener('click', () =>
-  navigator.clipboard.writeText(keyValue.textContent).then(
-    () => (keyCopy.textContent = tr('copied')),
-    () => (keyCopy.textContent = tr('copyFailed')),
-  ));
+// Der Schlüssel für install.sh, nur wenn native-host.sh angemeldet ist (#357)
+const keyEl = document.getElementById('key');
+let nativeHost; // Antwort auf token, bis dahin gilt state.nativeHost vom letzten Versuch
+const hasHost = () => nativeHost ?? state?.nativeHost ?? false;
+function renderKey() {
+  keyEl.hidden = !hasHost();
+}
+showKey(document.getElementById('key-value'), document.getElementById('key-copy')).then((r) => {
+  const was = hasHost();
+  if (typeof r?.nativeHost === 'boolean') nativeHost = r.nativeHost;
+  if (hasHost() === was) return;
+  renderKey();
+  if (state) renderAutoHint();
+});
 
 document.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || !state) return;

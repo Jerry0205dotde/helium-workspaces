@@ -52,7 +52,7 @@ Jedes normale Fenster zeigt genau einen Workspace. Die Tabs der anderen Workspac
    ```
 
    Am Ende steht `Fertig, KWin-Skript <Version> installiert.`. Das KWin-Skript ist dann installiert, aktiviert und geladen. `install.sh` antwortet auf Deutsch, wenn die Sprache der Sitzung Deutsch ist (`LANGUAGE`, `LC_ALL`, `LC_MESSAGES` oder `LANG`), sonst auf Englisch. `./install.sh --help` zeigt alle Optionen.
-5. Den Workspace-Button anklicken. Dabei schickt die Erweiterung ihren Schlüssel an `native-host.sh`, das ihn in `kwinrc` einträgt (siehe [Der Schlüssel](./docs/how-it-works.de.md#der-schlüssel)). Abschreiben oder Kopieren ist nicht nötig. Für einen Browser, den `install.sh` nicht kennt, etwa Brave, unten **Schlüssel für install.sh** aufklappen, auf **Kopieren** klicken und den kopierten Befehl `./install.sh <Schlüssel>` im Repository-Ordner ausführen.
+5. Den Workspace-Button anklicken. Dabei schickt die Erweiterung ihren Schlüssel an `native-host.sh`, das ihn in `kwinrc` einträgt (siehe [Der Schlüssel](./docs/how-it-works.de.md#der-schlüssel)). Abschreiben oder Kopieren ist nicht nötig. Für einen Browser, den `install.sh` nicht kennt, etwa Brave, in der Workspace-Liste **Exportieren / Importieren** öffnen, unter **Schlüssel für install.sh** auf **Kopieren** klicken und den kopierten Befehl `./install.sh <Schlüssel>` im Repository-Ordner ausführen.
 6. Zum Prüfen einen zweiten Workspace anlegen und hin- und herwechseln. In der Taskleiste darf kein zusätzliches Browserfenster auftauchen.
 
 Schon mit der entpackten Erweiterung aus dem Repository unterwegs? Die Store-Version hat eine andere ID und beginnt leer. Der Umstieg geht per Export und Import, wie unter [Das Paket](./docs/webstore.de.md#das-paket) beschrieben.

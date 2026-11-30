@@ -326,24 +326,67 @@ test('Ziffern wechseln nur ohne Strg und Alt (#293)', { skip }, async () => {
   }
 });
 
-popupTest('Kopieren liefert den fertigen Befehl für install.sh samt Schlüssel (#111)', async ({ env, page }) => {
-  const { token } = env.b.local.data;
-  assert.match(token, /^[0-9a-f]{24}$/);
-  assert.equal(await page.eval(`document.getElementById('key-value').textContent`), `./install.sh ${token}`);
-  await page.eval(`(() => {
-    window.__copied = null;
-    navigator.clipboard.writeText = async (t) => { window.__copied = t; };
-  })()`);
-  await page.click('summary');
-  await page.click('#key-copy');
-  assert.equal(await page.eval('window.__copied'), `./install.sh ${token}`);
-  assert.equal(await page.eval(`document.getElementById('key-copy').textContent`), 'Kopiert');
+const shownBox = (page, id) => page.eval(`!document.getElementById('${id}').hidden`);
+
+test('Kopieren liefert den fertigen Befehl für install.sh samt Schlüssel (#111)', { skip }, async () => {
+  const env = await setup({ workspaces: { A: ['a1'] } });
+  env.b.installHost();
+  const page = await browser.open('popup.html', env);
+  try {
+    const { token } = env.b.local.data;
+    assert.match(token, /^[0-9a-f]{24}$/);
+    assert.equal(await page.eval(`document.getElementById('key').hidden`), false);
+    assert.equal(await page.eval(`document.getElementById('key-value').textContent`), `./install.sh ${token}`);
+    await page.eval(`(() => {
+      window.__copied = null;
+      navigator.clipboard.writeText = async (t) => { window.__copied = t; };
+    })()`);
+    await page.click('summary');
+    await page.click('#key-copy');
+    assert.equal(await page.eval('window.__copied'), `./install.sh ${token}`);
+    assert.equal(await page.eval(`document.getElementById('key-copy').textContent`), 'Kopiert');
+  } finally {
+    await page.close();
+  }
 });
 
-const shownBox = (page, id) => page.eval(`!document.getElementById('${id}').hidden`);
+// Etwa die Erweiterung aus dem Chrome Web Store ohne install.sh
+test('Ohne native-host.sh zeigt das Popup weder den Schlüssel noch den Hinweis auf die automatische Sicherung (#357)', { skip }, async () => {
+  const env = await setup({ workspaces: { A: ['a1'], B: ['b1'] } });
+  let page = await browser.open('popup.html', env);
+  try {
+    assert.ok(page.sent.some((m) => m.type === 'token'));
+    assert.equal(await shownBox(page, 'key'), false);
+    assert.equal(await shownBox(page, 'auto-hint'), false);
+  } finally {
+    await page.close();
+  }
+  // Trotzdem eingeschaltet: Die Meldung verlinkt die Anleitung
+  await env.w.request({ type: 'autoBackup', days: 7 });
+  page = await browser.open('popup.html', env);
+  try {
+    assert.equal(await shownBox(page, 'auto-error'), true);
+    assert.doesNotMatch(await page.text('#auto-error'), /Ordner des Repositorys/);
+    assert.equal(await page.eval(`document.querySelector('#auto-error a')?.href`),
+      'https://github.com/Jerry0205dotde/helium-workspaces/blob/main/README.de.md#installation');
+  } finally {
+    await page.close();
+  }
+  // install.sh ausgeführt: Beim nächsten Öffnen ist beides da, auch ohne gespeicherten Stand
+  await env.w.request({ type: 'autoBackup', days: 0 });
+  env.b.installHost();
+  page = await browser.open('popup.html', env);
+  try {
+    assert.equal(await shownBox(page, 'key'), true);
+    assert.equal(await shownBox(page, 'auto-hint'), true);
+  } finally {
+    await page.close();
+  }
+});
 
 test('Hinweis auf die automatische Sicherung: Einrichten öffnet Exportieren / Importieren, ✕ blendet ihn aus (#160)', { skip }, async () => {
   const env = await setup({ workspaces: { A: ['a1'], B: ['b1'] } });
+  env.b.installHost();
   let page = await browser.open('popup.html', env);
   try {
     assert.equal(await shownBox(page, 'auto-hint'), true);

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Installiert bzw. aktualisiert das KWin-Skript auf diesem Gerät und trägt den
 # Schlüssel der Erweiterung in kwinrc ein. Die Erweiterung erzeugt ihn beim ersten Start,
-# ihr Popup zeigt ihn unter "Schlüssel für install.sh".
+# die Seite Exportieren / Importieren zeigt ihn unter "Schlüssel für install.sh".
 # Aufruf: ./install.sh [--browsers Liste] [Schlüssel]. Ohne Schlüssel fragt das Skript danach,
 # Enter ohne Eingabe lässt die Erweiterung ihn selbst eintragen (siehe unten).
 # Dazu meldet install.sh native-host.sh bei Helium, Google Chrome und Chromium als
@@ -110,8 +110,8 @@ join_keys() { local IFS=,; printf '%s' "${KEYS[*]}"; }
 # Wer den kopierten Befehl aus dem Popup einfügt, bekommt trotzdem nur den Schlüssel
 clean_key() { local k="${1##*install.sh}"; printf '%s' "$k" | tr -d '[:space:]'; }
 invalid_key() {
-  t "Ungültiger Schlüssel. Im Popup der Erweiterung unter \"Schlüssel für install.sh\" kopieren." \
-    "Invalid key. Copy it in the extension's popup under \"Key for install.sh\"." >&2
+  t "Ungültiger Schlüssel. In der Erweiterung unter Exportieren / Importieren → \"Schlüssel für install.sh\" kopieren." \
+    "Invalid key. Copy it in the extension under Export / import → \"Key for install.sh\"." >&2
   exit 1
 }
 # Erreicht qdbus KWin nicht, bricht das Skript hier ab, bevor etwas geändert ist.
@@ -254,8 +254,8 @@ if [ -z "$TOKEN" ]; then
   else
     ENTER_DE="trägt die Erweiterung selbst ein"; ENTER_EN="the extension sets it up itself"
   fi
-  read -rp "$(t "Schlüssel aus dem Popup der Erweiterung (Enter: $ENTER_DE): " \
-              "Key from the extension's popup (Enter: $ENTER_EN): ")" TOKEN || true
+  read -rp "$(t "Schlüssel aus Exportieren / Importieren (Enter: $ENTER_DE): " \
+              "Key from Export / import (Enter: $ENTER_EN): ")" TOKEN || true
   TOKEN="${TOKEN:-$OLD}"
   # Während der Frage kann native-host.sh einen Schlüssel eingetragen haben, der bleibt
   read_keys
@@ -479,8 +479,8 @@ fi
 if [ ${#KEYS[@]} -eq 0 ]; then
   t "Noch kein Schlüssel eingetragen. Die Erweiterung trägt ihn selbst ein, sobald du ihr Popup öffnest." \
     "No key set up yet. The extension sets it up itself as soon as you open its popup."
-  t "Sonst im Popup unter \"Schlüssel für install.sh\" auf Kopieren klicken und den Befehl hier ausführen." \
-    "Otherwise click Copy in the popup under \"Key for install.sh\" and run the command here."
+  t "Sonst unter Exportieren / Importieren → \"Schlüssel für install.sh\" auf Kopieren klicken und den Befehl hier ausführen." \
+    "Otherwise click Copy under Export / import → \"Key for install.sh\" and run the command here."
 fi
 KWIN_VERSION="$(sed -n 's/^ *"Version": *"\([^"]*\)".*/\1/p' "$DIR/kwin/metadata.json")"
 t "Fertig, KWin-Skript $KWIN_VERSION installiert." "Done, KWin script $KWIN_VERSION installed."

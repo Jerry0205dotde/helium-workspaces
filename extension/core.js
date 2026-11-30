@@ -55,24 +55,39 @@ async function ensureToken() {
 // Schlüssel, und er trägt ihn in kwinrc ein, falls er dort fehlt. Das klappt einmal je
 // Browsersitzung; bis dahin versucht sie es bei jedem Start des Service
 // Workers und jedem Öffnen des Popups. Ohne angemeldeten Host (install.sh noch nicht
-// ausgeführt, anderer Browser) bleibt der Weg über das Popup und install.sh <Schlüssel>.
+// ausgeführt, anderer Browser) bleibt der Weg über die Seite Exportieren / Importieren und
+// install.sh <Schlüssel>.
+// Ergibt, ob der Host angemeldet ist: true, sobald er antwortet, false, wenn der Browser ihn
+// nicht kennt, sonst undefined. nativeHost hält das letzte Ergebnis fest. Ohne Host zeigt das
+// Popup keine Hinweise auf install.sh, etwa in der Erweiterung aus dem Chrome Web Store (#357).
 const NATIVE_HOST = 'helium_workspaces';
 let delivering = null;
 function deliverKey(token) {
   delivering ??= (async () => {
     try {
       const { keyDelivered } = await chrome.storage.session.get('keyDelivered');
-      if (keyDelivered === token) return;
-      const r = await chrome.runtime.sendNativeMessage(NATIVE_HOST, { key: token });
-      if (r?.ok) await chrome.storage.session.set({ keyDelivered: token });
-      else console.warn('[workspaces] Schlüssel nicht eingetragen', r);
+      if (keyDelivered !== token) {
+        const r = await chrome.runtime.sendNativeMessage(NATIVE_HOST, { key: token });
+        if (r?.ok) await chrome.storage.session.set({ keyDelivered: token });
+        else console.warn('[workspaces] Schlüssel nicht eingetragen', r);
+      }
+      await noteNativeHost(true);
+      return true;
     } catch (e) {
       console.debug('[workspaces] Kein Host für den Schlüssel', e);
+      if (!/native messaging host not found/i.test(e?.message)) return undefined;
+      await noteNativeHost(false).catch(() => {});
+      return false;
     } finally {
       delivering = null;
     }
   })();
   return delivering;
+}
+
+async function noteNativeHost(on) {
+  const { nativeHost } = await chrome.storage.local.get('nativeHost');
+  if (nativeHost !== on) await chrome.storage.local.set({ nativeHost: on });
 }
 
 async function saveWorkspaces(workspaces) {

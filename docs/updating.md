@@ -19,14 +19,14 @@ Up to version 0.2.23 the extension's ID depended on the path of its folder. Sinc
 1. **Export before updating:** open **Export / Import** in the workspace list and save the export. Without one, the newest file of the automatic backup in `Downloads/helium-workspaces/` works too, the one with the latest modification date.
 2. **Update** as described in the [README](../README.md#updating): `./install.sh --update`, then **Reload** in `chrome://extensions`. The workspace list then only shows "Default". Do not restart Helium until after the import, otherwise it restores the old stashes as normal windows and they stay visible afterwards.
 3. **Import with Replace:** open **Export / Import**, choose the file from step 1, select **Replace** and click **Import** twice. The extension takes over windows whose tabs all belong to a workspace in the file, tabs and history included: the visible window shows its workspace again, the minimized ones become stashes again. Whatever is missing in them is added from the file.
-4. **Enter the new key:** click **Copy** under **Key for install.sh** in the popup and run the command in the repository folder. Until then the stash windows show up in the taskbar. `install.sh` then lists the old and the new key; `./install.sh --remove <old key>` removes the old one.
+4. **Enter the new key:** open **Export / import**, click **Copy** under **Key for install.sh** and run the command in the repository folder. Until then the stash windows show up in the taskbar. `install.sh` then lists the old and the new key; `./install.sh --remove <old key>` removes the old one.
 5. **Check the settings:** the import takes **Mute stashes**, **Unload stashes after** and **Automatic backup** from a file made by version 0.2.22 or later; otherwise set them again. Set any shortcuts you chose yourself in `chrome://extensions/shortcuts` again. The extension no longer cleans up automatic backups with a date in their name in `Downloads/helium-workspaces/`, made by versions before 0.3.5; they can be deleted by hand.
 
 The profile's settings keep an entry with the old ID and the same folder. On the next start of Helium it keeps the extension from loading: the stash pages show "… is blocked" with `ERR_BLOCKED_BY_CLIENT`, and the extension's icon is missing. The entry does not show up in `chrome://extensions`. So after the import, quit Helium and run `./install.sh` in the repository folder (<kbd>Enter</kbd> keeps the key). It removes the old entry, see [Troubleshooting](./troubleshooting.md#after-a-restart-the-extension-is-gone-and-stashes-show-err_blocked_by_client).
 
 ## Once: from a version with `extension/token.js`
 
-Once, when updating from a version that kept the key in `extension/token.js`: after the reload the extension creates a new key, and the stash windows are visible. So after reloading, click **Copy** under **Key for install.sh** in the popup and run the command in the repository folder. `install.sh` then deletes the old `extension/token.js`.
+Once, when updating from a version that kept the key in `extension/token.js`: after the reload the extension creates a new key, and the stash windows are visible. So after reloading, open **Export / import**, click **Copy** under **Key for install.sh** and run the command in the repository folder. `install.sh` then deletes the old `extension/token.js`.
 
 ## Uninstalling
 

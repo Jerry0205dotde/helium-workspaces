@@ -52,7 +52,7 @@ Every normal window shows exactly one workspace. The tabs of the other workspace
    ```
 
    The last line of output is `Done, KWin script <version> installed.`. The KWin script is then installed, enabled and loaded. `install.sh` answers in German if the session language is German (`LANGUAGE`, `LC_ALL`, `LC_MESSAGES` or `LANG`), otherwise in English. `./install.sh --help` shows all options (in German).
-5. Click the workspace button. The extension then sends its key to `native-host.sh`, which writes it to `kwinrc` (see [The key](./docs/how-it-works.md#the-key)). There is nothing to copy. For a browser that `install.sh` does not know, such as Brave, expand **Key for install.sh** at the bottom, click **Copy** and run the copied command `./install.sh <key>` in the repository folder.
+5. Click the workspace button. The extension then sends its key to `native-host.sh`, which writes it to `kwinrc` (see [The key](./docs/how-it-works.md#the-key)). There is nothing to copy. For a browser that `install.sh` does not know, such as Brave, open **Export / import** in the workspace list, click **Copy** under **Key for install.sh** and run the copied command `./install.sh <key>` in the repository folder.
 6. To check, create a second workspace and switch back and forth. No additional browser window may appear in the taskbar.
 
 Already using the unpacked extension from the repository? The store version has a different ID and starts empty. Switch with an export and an import, as described under [The package](./docs/webstore.md#the-package).

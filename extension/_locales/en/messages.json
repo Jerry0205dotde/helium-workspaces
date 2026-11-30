@@ -125,6 +125,9 @@
   "copyFailed": {
     "message": "Failed"
   },
+  "keyText": {
+    "message": "Only needed if the KWin script does not hide the stash windows, for example in a browser that install.sh does not know, such as Brave. Copy the command and run it in the repository folder. If native-host.sh is set up, the extension writes the key by itself."
+  },
   "keyUnavailable": {
     "message": "Not available: $1"
   },
@@ -738,7 +741,7 @@
     "message": "Incognito workspaces are not backed up automatically, so incognito tabs never end up on disk. Export saves them on request."
   },
   "autoBackupNoHost": {
-    "message": "The helper program for the backup is not set up. Run ./install.sh in the repository folder, after an update ./install.sh --update."
+    "message": "The helper program for the backup (native-host.sh) is not set up. See https://github.com/Jerry0205dotde/helium-workspaces#installation for how to set it up."
   },
   "autoBackupWriteFailed": {
     "message": "The backup could not be written: $1"

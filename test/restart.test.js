@@ -693,12 +693,12 @@ test('Der Schlüssel entsteht bei der Installation und bleibt bei Neustart und N
   const env = await setup(SPEC);
   const { token } = env.b.local.data;
   assert.match(token, /^[0-9a-f]{24}$/);
-  assert.equal(await ok(env.w.request({ type: 'token' })), token);
+  assert.equal((await ok(env.w.request({ type: 'token' }))).token, token);
   await env.b.reloadExtension().settle();
   env.b.restart();
   const w = env.b.startWorker('startup');
   await w.settle();
-  assert.equal(await ok(w.request({ type: 'token' })), token);
+  assert.equal((await ok(w.request({ type: 'token' }))).token, token);
   assert.equal(env.b.local.data.token, token);
 });
 
@@ -709,7 +709,7 @@ test('Ältere Installation ohne Schlüssel bekommt ihn beim nächsten Start des 
   await w.settle();
   const { token } = env.b.local.data;
   assert.match(token, /^[0-9a-f]{24}$/);
-  assert.equal(await ok(w.request({ type: 'token' })), token);
+  assert.equal((await ok(w.request({ type: 'token' }))).token, token);
 });
 
 // native-host.sh trägt den Schlüssel in kwinrc ein, ohne Kopieren aus dem Popup
@@ -721,10 +721,10 @@ test('Der Schlüssel geht an native-host.sh, sobald es ihn gibt, und dann einmal
   const expected = `helium_workspaces ${token}`;
   // Ohne angemeldeten Host bleibt nur das Popup, nichts geht schief
   assert.deepEqual(sent(), []);
-  assert.equal(await ok(env.w.request({ type: 'token' })), token);
+  assert.equal((await ok(env.w.request({ type: 'token' }))).token, token);
   // install.sh hat den Host angemeldet: Das nächste Öffnen des Popups schickt den Schlüssel
   b.nativeHost = () => ({ ok: true, added: true });
-  assert.equal(await ok(env.w.request({ type: 'token' })), token);
+  assert.equal((await ok(env.w.request({ type: 'token' }))).token, token);
   await env.w.settle();
   assert.deepEqual(sent(), [expected]);
   // Weiteres Öffnen, ein neuer Service Worker und Neuladen schicken ihn nicht noch einmal
@@ -751,6 +751,34 @@ test('Der Schlüssel geht an native-host.sh, sobald es ihn gibt, und dann einmal
   await ok(w.request({ type: 'token' }));
   await w.settle();
   assert.equal(sent().length, 4);
+});
+
+// Ohne native-host.sh zeigt das Popup keine Hinweise auf install.sh (#357)
+test('Ob native-host.sh angemeldet ist, steht in state und in der Antwort auf token (#357)', async () => {
+  const env = await setup(SPEC);
+  const { b } = env;
+  const host = async (w) => [(await ok(w.request({ type: 'token' }))).nativeHost, (await ok(w.request({ type: 'state', windowId: env.win }))).nativeHost];
+  assert.deepEqual(await host(env.w), [false, false]);
+  assert.equal(b.local.data.nativeHost, false);
+  // install.sh ausgeführt: Das nächste Öffnen des Popups merkt es
+  b.installHost();
+  assert.deepEqual(await host(env.w), [true, true]);
+  // Bleibt nach einem Neustart, auch wenn der Schlüssel dann schon angekommen ist
+  b.restart();
+  let w = b.startWorker('startup');
+  await w.settle();
+  assert.deepEqual(await host(w), [true, true]);
+  // Ein anderer Fehler sagt nichts darüber, ob der Host angemeldet ist
+  b.restart();
+  b.nativeHost = () => {
+    throw new Error('Access to the specified native messaging host is forbidden.');
+  };
+  w = b.startWorker('startup');
+  await w.settle();
+  assert.deepEqual(await host(w), [undefined, true]);
+  // Host wieder abgemeldet
+  b.nativeHost = null;
+  assert.deepEqual(await host(w), [false, false]);
 });
 
 // Start ohne Sitzungswiederherstellung: B und C liegen nur in der Sicherung. Danach ist die
