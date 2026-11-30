@@ -787,6 +787,8 @@ test('Echter Chromium: Schlüssel und Hinweis auf die Sicherung im Popup erst mi
     const inPage = (expression) =>
       b.withPage(url, async (s) => (await b.send('Runtime.evaluate', { expression, returnByValue: true }, s)).result.value);
     await waitFor(async () => assert.match(await inPage("document.getElementById('key-value').textContent"), /install\.sh/));
+    // Das Popup hat auch state geladen
+    if (file === 'popup.html') await waitFor(async () => assert.equal(await inPage("document.querySelectorAll('#list li').length"), 2));
     return inPage;
   };
   const shown = (inPage, id) => inPage(`!document.getElementById('${id}').hidden`);
@@ -801,7 +803,7 @@ test('Echter Chromium: Schlüssel und Hinweis auf die Sicherung im Popup erst mi
   h.install();
   popup = await open('popup.html', 2);
   await waitFor(async () => assert.equal(await shown(popup, 'key'), true));
-  assert.equal(await shown(popup, 'auto-hint'), true);
+  await waitFor(async () => assert.equal(await shown(popup, 'auto-hint'), true));
   assert.equal(await popup("document.getElementById('key-value').textContent"), `./install.sh ${token}`);
   assert.deepEqual(b.errors, [], 'unbehandelte Fehler im Service Worker');
 });

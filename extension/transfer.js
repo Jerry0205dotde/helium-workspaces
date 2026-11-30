@@ -35,13 +35,14 @@ function syncModes() {
 async function run(statusText, fn) {
   if (busy) return;
   busy = true;
-  for (const b of document.querySelectorAll('button, input, select')) b.disabled = true;
+  // Kopieren gibt showKey() frei, sobald der Schlüssel da ist
+  for (const b of document.querySelectorAll('button:not(#key-copy), input, select')) b.disabled = true;
   $('status').textContent = statusText;
   try {
     await fn();
   } finally {
     busy = false;
-    for (const b of document.querySelectorAll('button, input, select')) b.disabled = false;
+    for (const b of document.querySelectorAll('button:not(#key-copy), input, select')) b.disabled = false;
     $('auto').disabled = autoOff;
     syncModes();
     $('status').textContent = '';

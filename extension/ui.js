@@ -30,8 +30,9 @@ const errorText = (err) => String(err?.message || err || '').replace(/^Error:\s*
 // Absatz, in dem Adressen anklickbar sind, etwa der Verweis auf die Anleitung in autoBackupNoHost
 function linkedText(cls, text) {
   const p = el('p', cls);
-  for (const part of text.split(/(https:\/\/[^\s]*[^\s.,;:)])/)) {
-    if (!part.startsWith('https://')) {
+  // split mit Gruppe: Jeder zweite Teil ist eine Adresse
+  for (const [i, part] of text.split(/(https:\/\/[^\s]*[^\s.,;:)])/).entries()) {
+    if (i % 2 === 0) {
       p.append(part);
       continue;
     }

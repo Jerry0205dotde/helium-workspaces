@@ -567,7 +567,9 @@ function renderKey() {
   keyEl.hidden = !hasHost();
 }
 showKey(document.getElementById('key-value'), document.getElementById('key-copy')).then((r) => {
+  const was = hasHost();
   if (typeof r?.nativeHost === 'boolean') nativeHost = r.nativeHost;
+  if (hasHost() === was) return;
   renderKey();
   if (state) renderAutoHint();
 });

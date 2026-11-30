@@ -254,8 +254,8 @@ if [ -z "$TOKEN" ]; then
   else
     ENTER_DE="trägt die Erweiterung selbst ein"; ENTER_EN="the extension sets it up itself"
   fi
-  read -rp "$(t "Schlüssel aus dem Popup der Erweiterung (Enter: $ENTER_DE): " \
-              "Key from the extension's popup (Enter: $ENTER_EN): ")" TOKEN || true
+  read -rp "$(t "Schlüssel aus Exportieren / Importieren (Enter: $ENTER_DE): " \
+              "Key from Export / import (Enter: $ENTER_EN): ")" TOKEN || true
   TOKEN="${TOKEN:-$OLD}"
   # Während der Frage kann native-host.sh einen Schlüssel eingetragen haben, der bleibt
   read_keys
