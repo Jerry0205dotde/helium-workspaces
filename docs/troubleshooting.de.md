@@ -4,7 +4,7 @@
 
 ## Ablage-Fenster sind in Taskleiste oder Alt+Tab zu sehen
 
-Ein sichtbares Ablage-Fenster hat einen Titel wie `HWS-Ablage 3f9c… · Uni` und als ersten Tab die Seite „Workspace-Ablage“. Nicht schließen, sonst sind die Tabs dieses Workspace zu. Der Reihe nach prüfen:
+Ein sichtbares Ablage-Fenster hat einen Titel wie `HWS-Ablage 3f9c… · Uni` und als ersten Tab die Seite „Workspace-Ablage“. Nicht schließen, sonst sind die Tabs dieses Workspace zu. Ist `install.sh` ausgeführt, weist das Popup auf ein KWin-Skript hin, das nicht läuft, den Schlüssel nicht kennt oder älter als die Erweiterung ist, und nennt den Befehl, der das behebt. Sonst der Reihe nach prüfen:
 
 1. Läuft das KWin-Skript?
 

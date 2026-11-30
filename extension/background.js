@@ -283,6 +283,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         const token = await serial(ensureToken);
         return { token, nativeHost: await deliverKey(token) };
       }
+      case 'kwinStatus':
+        return kwinStatus();
       case 'switch':
         return userAction(() => switchTo(msg.windowId, msg.wsId));
       case 'show':

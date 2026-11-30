@@ -4,7 +4,7 @@
 
 ## Stash windows are visible in the taskbar or Alt+Tab
 
-A visible stash window has a title like `HWS-Ablage 3f9c… · Uni`, and its first tab is the page "Workspace stash". Do not close it, or the tabs of that workspace are closed. Check in this order:
+A visible stash window has a title like `HWS-Ablage 3f9c… · Uni`, and its first tab is the page "Workspace stash". Do not close it, or the tabs of that workspace are closed. If `install.sh` has been run, the popup points out a KWin script that is not running, does not know the key or is older than the extension, and names the command that fixes it. Otherwise check in this order:
 
 1. Is the KWin script running?
 

@@ -811,5 +811,23 @@
   },
   "earlierGone": {
     "message": "This state no longer exists."
+  },
+  "kwinNotLoaded": {
+    "message": "The KWin script is not running"
+  },
+  "kwinNotLoadedHint": {
+    "message": "So the stashes show up in the taskbar and Alt+Tab. Run this command in the repository folder, it loads the script:"
+  },
+  "kwinKeyUnknown": {
+    "message": "The KWin script does not know this profile's key"
+  },
+  "kwinKeyUnknownHint": {
+    "message": "So it does not hide this profile's stashes. Run this command in the repository folder, it sets up the key:"
+  },
+  "kwinOutdated": {
+    "message": "The KWin script ($1) is older than the extension ($2)"
+  },
+  "kwinOutdatedHint": {
+    "message": "Run this command in the repository folder, it pulls the new version and sets up the script again:"
   }
 }

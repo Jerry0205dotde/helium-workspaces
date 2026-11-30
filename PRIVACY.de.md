@@ -23,7 +23,7 @@ Webseiten können diesen Speicher nicht lesen. Er wird gelöscht, wenn du die Er
 
 - **Exportieren** speichert eine Datei mit deinen Workspaces, ihren Tabs und Einstellungen dort, wo du es wählst, über die Download-Funktion des Browsers.
 - **Automatisch sichern** gibt denselben Export per Native Messaging an `native-host.sh` auf deinem Rechner. Das schreibt ihn nach `~/.local/share/helium-workspaces/backups/`, höchstens zehn Dateien je Browserprofil. Das geht nur, wenn du es mit `install.sh` eingerichtet hast.
-- Die Erweiterung schickt ihren Schlüssel an `native-host.sh`, das ihn in `~/.config/kwinrc` einträgt. Das KWin-Skript erkennt daran die Ablage-Fenster dieses Profils und versteckt sie.
+- Die Erweiterung schickt ihren Schlüssel an `native-host.sh`, das ihn in `~/.config/kwinrc` einträgt. Das KWin-Skript erkennt daran die Ablage-Fenster dieses Profils und versteckt sie. Beim Öffnen des Popups fragt die Erweiterung `native-host.sh` außerdem, ob das KWin-Skript läuft, den Schlüssel kennt und welche Version es hat, um im Popup auf ein Problem hinzuweisen. Die Antwort bleibt im Popup.
 
 Nichts davon verlässt deinen Rechner. Lesen können diese Dateien nur Programme, die unter deinem Benutzerkonto laufen, wie bei jeder anderen Datei von dir.
 

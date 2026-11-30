@@ -52,5 +52,5 @@ The tests do not check KWin. After changing that, briefly check by hand:
 - [`kwin/`](./kwin): KWin script that hides the stash windows
 - [`docs/`](./docs): the detailed documentation and the pictures in the README
 - [`install.sh`](./install.sh): set up the KWin script and write the key, remove a key with `--remove`, update with `--update`, remove it again with `--uninstall`
-- [`native-host.sh`](./native-host.sh): native messaging host through which the extension writes its key by itself and which writes the automatic backups
+- [`native-host.sh`](./native-host.sh): native messaging host through which the extension writes its key by itself, which writes the automatic backups and reports the state of the KWin script to the popup
 - [`test/`](./test): automated tests, [`fake-browser.js`](./test/fake-browser.js) replicates the Chrome APIs, [`page.js`](./test/page.js) drives the popup and the import page in Chromium, [`chromium.js`](./test/chromium.js) drives a real Chromium

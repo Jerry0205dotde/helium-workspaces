@@ -7,6 +7,7 @@ const backupErrorEl = document.getElementById('backup-error');
 const autoErrorEl = document.getElementById('auto-error');
 const autoHintEl = document.getElementById('auto-hint');
 const shortcutHintEl = document.getElementById('shortcut-hint');
+const kwinHintEl = document.getElementById('kwin-hint');
 const storageEl = document.getElementById('storage-warning');
 const muteStashEl = document.getElementById('mute-stash');
 const undoEl = document.getElementById('undo');
@@ -17,6 +18,7 @@ let marked = 1; // Anzahl der markierten Tabs, ↪ verschiebt sie alle
 let state;
 let editing = null; // id des Workspace, der gerade bearbeitet wird
 let busy = false; // läuft gerade eine Aktion?
+let kwin = null; // was am KWin-Skript nicht stimmt (kwinStatus in core.js), null wenn nichts
 
 localize();
 listEl.ariaLabel = tr('extName');
@@ -165,6 +167,18 @@ function renderShortcutHint() {
   shortcutHintEl.replaceChildren(el('span', 'tip-text', tr('shortcutHint', names.join(', '))), setup, later);
 }
 
+// Hinweis, wenn das KWin-Skript die Ablagen nicht verstecken kann (#353)
+function renderKwinHint() {
+  kwinHintEl.hidden = !kwin;
+  if (!kwin) return kwinHintEl.replaceChildren();
+  const [msg, hint, cmd] = {
+    notLoaded: [tr('kwinNotLoaded'), tr('kwinNotLoadedHint'), './install.sh'],
+    keyUnknown: [tr('kwinKeyUnknown'), tr('kwinKeyUnknownHint'), `./install.sh ${kwin.token}`],
+    outdated: [tr('kwinOutdated', kwin.installed, kwin.version), tr('kwinOutdatedHint'), './install.sh --update'],
+  }[kwin.problem];
+  kwinHintEl.replaceChildren(el('p', 'msg', msg), el('p', null, hint), el('p', 'detail', cmd));
+}
+
 // Speicher für den Laufzeitzustand: Warnung ab 98 %, sonst ein Hinweis, wenn der Browser
 // nur 1 MB davon hat (Chrome vor Version 112)
 function renderStorage() {
@@ -229,6 +243,7 @@ function render(focus) {
   renderAutoHint();
   renderKey();
   renderShortcutHint();
+  renderKwinHint();
   renderStorage();
   renderUndo();
   muteStashEl.checked = state.muteStash;
@@ -614,4 +629,13 @@ function start() {
   });
 }
 
-start();
+// Erst nach dem ersten Zustand, damit das Popup nicht langsamer öffnet. Nur hier, beim Öffnen:
+// Die Hintergrundlogik fragt native-host.sh nie von sich aus (#353)
+start().then(() =>
+  send({ type: 'kwinStatus' }).then(
+    (s) => {
+      kwin = s;
+      renderKwinHint();
+    },
+    (e) => console.debug('[workspaces] Zustand des KWin-Skripts unbekannt', e),
+  ));
