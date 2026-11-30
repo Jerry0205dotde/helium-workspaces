@@ -227,7 +227,7 @@ test('Wechsel mit „Ablagen stummschalten“: Stummschalten und stashMuted (#34
   });
 });
 
-test('Entlade-Wecker ohne Fälliges: je Lauf eine Abfrage der Fenster (#348)', async (t) => {
+test('Entlade-Wecker ohne Fälliges: kein Lauf, bis die erste Ablage fällig ist (#348)', async () => {
   const env = await setup({ workspaces: { A: many('a', 5), B: ['b1'] } });
   const { b, w, win, ids } = env;
   await ok(w.request({ type: 'unloadAfter', minutes: 120 }));
@@ -244,9 +244,5 @@ test('Entlade-Wecker ohne Fälliges: je Lauf eine Abfrage der Fenster (#348)', a
     localSet: n('storage.local.set'),
     discard: n('tabs.discard'),
   };
-  within(counts, { windowsGetAll: 10, sessionGet: 20, sessionSet: 10, localGet: 20, localSet: 0, discard: 0 });
-
-  await t.test('Ziel: kein Lauf, bis die erste Ablage fällig ist', { todo: '#348' }, () => {
-    within(counts, { windowsGetAll: 0, sessionSet: 0 });
-  });
+  within(counts, { windowsGetAll: 0, sessionGet: 0, sessionSet: 0, localGet: 0, localSet: 0, discard: 0 });
 });

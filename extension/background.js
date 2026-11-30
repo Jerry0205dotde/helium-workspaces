@@ -393,7 +393,7 @@ chrome.runtime.onStartup.addListener(() =>
 serial(ensureToken).then((token) => deliverKey(token, true));
 // onInstalled und onStartup kommen in der Inkognito-Instanz nicht an
 if (INCOGNITO) serial(buildMenus);
-serial(scheduleUnload);
+serial(() => scheduleUnload()); // ohne das Ergebnis der Aufgabe davor als changed
 serial(scheduleAutoBackup);
 reconcileDue().then(
   (due) => due && scheduleReconcile(),

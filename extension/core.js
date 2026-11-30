@@ -58,7 +58,7 @@ async function ensureToken() {
 // ausgeführt, anderer Browser) bleibt der Weg über die Seite Exportieren / Importieren und
 // install.sh <Schlüssel>.
 // Scheitert install.sh (ok: false), etwa ohne KWin per D-Bus, wartet der Start des Service
-// Workers (onStart) KEY_RETRY ab. Mit „Ablagen entladen nach“ startet er jede Minute, und jeder
+// Workers (onStart) KEY_RETRY ab. Er startet oft, nach jeder Ruhe beim nächsten Ereignis, und jeder
 // Versuch startet bash, native-host.sh und install.sh (#350). Das Popup versucht es sofort, auch
 // wenn es den Service Worker erst weckt und so in dessen Start fällt (deliverNow).
 // Ergibt, ob der Host angemeldet ist: true, sobald er antwortet, false, wenn der Browser ihn
