@@ -753,6 +753,51 @@ test('Der Schlüssel geht an native-host.sh, sobald es ihn gibt, und dann einmal
   assert.equal(sent().length, 4);
 });
 
+// Mit „Ablagen entladen nach“ startet der Service Worker jede Minute, jeder Versuch startet install.sh
+test('Scheitert das Eintragen des Schlüssels, versucht es der Start des Service Workers erst zehn Minuten später wieder, das Popup sofort (#350)', async () => {
+  const env = await setup(SPEC);
+  const { b } = env;
+  b.nativeHost = () => ({ ok: false, error: 'install' });
+  b.restart();
+  let w = b.startWorker('startup');
+  await w.settle();
+  const sent = () => b.nativeSent.filter((s) => s.msg.key).length;
+  assert.equal(sent(), 1);
+  for (let i = 0; i < 9; i++) {
+    await w.advance(60000);
+    w = b.startWorker(null);
+    await w.settle();
+  }
+  assert.equal(sent(), 1);
+  // Das Popup wartet nicht, ein Fehlschlag dort verschiebt den nächsten Versuch beim Start
+  await ok(w.request({ type: 'token' }));
+  await w.settle();
+  assert.equal(sent(), 2);
+  await w.advance(9 * 60000);
+  w = b.startWorker(null);
+  await w.settle();
+  assert.equal(sent(), 2);
+  await w.advance(60000);
+  w = b.startWorker(null);
+  await w.settle();
+  assert.equal(sent(), 3);
+  // Klappt es dann, ist für diese Browsersitzung Ruhe
+  b.nativeHost = () => ({ ok: true });
+  await ok(w.request({ type: 'token' }));
+  await w.advance(20 * 60000);
+  w = b.startWorker(null);
+  await w.settle();
+  await ok(w.request({ type: 'token' }));
+  await w.settle();
+  assert.equal(sent(), 4);
+  // Ein neuer Browserstart versucht es sofort
+  b.nativeHost = () => ({ ok: false, error: 'install' });
+  b.restart();
+  w = b.startWorker('startup');
+  await w.settle();
+  assert.equal(sent(), 5);
+});
+
 // Ohne native-host.sh zeigt das Popup keine Hinweise auf install.sh (#357)
 test('Ob native-host.sh angemeldet ist, steht in state und in der Antwort auf token (#357)', async () => {
   const env = await setup(SPEC);
