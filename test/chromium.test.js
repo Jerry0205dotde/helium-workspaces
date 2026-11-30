@@ -1388,6 +1388,20 @@ test('Echter Chromium: Für Inkognito zugelassen, eigene Workspaces ohne Spuren 
   const preview = await inc("return userAction(() => previewImport(JSON.stringify({ format: 'helium-workspaces', version: 1, settings: { autoBackup: 1 }, workspaces: [{ name: 'A privat', color: '#3b82f6', tabs: [] }] })));");
   assert.equal(preview.settings.some((x) => x.changed), false, JSON.stringify(preview.settings));
 
+  // Die Exportseite in Inkognito sperrt „Automatisch sichern“ und sagt gleich, warum (#354)
+  const transfer = `chrome-extension://${b.extId}/transfer.html`;
+  const transferWin = await inc(`return (await chrome.windows.create({ incognito: true, type: 'popup', url: '${transfer}' })).id;`);
+  const auto = await waitFor(async () => {
+    const expression = "({ text: document.getElementById('auto-text').textContent, disabled: document.getElementById('auto').disabled, options: document.querySelectorAll('#auto option').length })";
+    const v = await b.withPage(transfer, async (s) => (await b.send('Runtime.evaluate', { expression, returnByValue: true }, s)).result.value);
+    assert.ok(v.options, 'Auswahl noch nicht geladen');
+    return v;
+  });
+  const lang = await inc('return chrome.i18n.getUILanguage();');
+  assert.equal(auto.disabled, true, 'Auswahl gesperrt');
+  assert.equal(auto.text, messages(lang.startsWith('de') ? 'de' : 'en').autoBackupIncognito.message);
+  await inc(`await chrome.windows.remove(${transferWin});`);
+
   // Schließen des Hauptfensters per X schließt auch die versteckte Ablage: Die Inkognito-Sitzung
   // endet, die nächste beginnt mit dem Profil
   inc('chrome.windows.remove((await scan()).mains[0].id);').catch(() => {});

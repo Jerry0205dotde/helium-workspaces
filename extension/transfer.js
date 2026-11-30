@@ -6,6 +6,7 @@ let text = null; // Inhalt der gewählten Datei oder des früheren Stands
 let earlierAt = null; // Zeitpunkt des gewählten früheren Stands, sonst eine Datei
 let preview = null;
 let busy = false;
+let autoOff = false; // Inkognito: automatische Sicherung nicht wählbar (renderAuto)
 
 const tabs = (n) => plural(n, 'tabs');
 const modeEl = (v) => document.querySelector(`input[name=mode][value=${v}]`);
@@ -41,6 +42,7 @@ async function run(statusText, fn) {
   } finally {
     busy = false;
     for (const b of document.querySelectorAll('button, input, select')) b.disabled = false;
+    $('auto').disabled = autoOff;
     syncModes();
     $('status').textContent = '';
   }
@@ -118,8 +120,12 @@ $('export').addEventListener('click', () =>
 const when = (t) => new Date(t).toLocaleString(tr('lang'), { dateStyle: 'short', timeStyle: 'short' });
 const autoLabel = (d) => (!d ? tr('autoNever') : d === 1 ? tr('autoDaily') : tr('autoWeekly'));
 
+// In Inkognito lehnt die Hintergrundlogik jede Einstellung außer „nie“ ab (setAutoBackup).
+// Die Auswahl ist dort gesperrt und statt des Ordners steht gleich, warum (#354).
 function renderAuto(a) {
-  $('auto-text').textContent = tr('autoText', a.dir, a.keep);
+  autoOff = !!a.incognito;
+  $('auto-text').textContent = autoOff ? tr('autoBackupIncognito') : tr('autoText', a.dir, a.keep);
+  $('auto').disabled = autoOff || busy;
   $('auto').replaceChildren(...a.choices.map((d) => {
     const o = el('option', null, autoLabel(d));
     o.value = String(d);
