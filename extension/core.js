@@ -144,17 +144,25 @@ async function saveSess(s) {
 // Ein Wert aus dem Speicher, den häufige Ereignisse brauchen, im Service Worker gehalten statt
 // je Ereignis gelesen (#349): beim ersten Bedarf nach dem Start gelesen, danach von jedem
 // nachgeführt, der ihn schreibt (set, nachdem das Speichern gelang). Nur dieser Service Worker
-// schreibt ihn. Was get liest, während jemand speichert, gilt danach nicht mehr.
+// schreibt ihn. Was get liest, während jemand speichert, gilt danach nicht mehr. Ein Schub von
+// Ereignissen gleich nach dem Start liest ihn einmal, nicht je Ereignis.
 function kept(load) {
   let value;
   let known = false;
   let gen = 0;
+  let loading = null;
   return {
     async get() {
       if (known) return value;
       const g = gen;
-      const v = await load();
-      if (g !== gen) return known ? value : v;
+      const p = (loading ??= load());
+      let v;
+      try {
+        v = await p;
+      } finally {
+        if (loading === p) loading = null;
+      }
+      if (g !== gen) return value;
       value = v;
       known = true;
       return v;

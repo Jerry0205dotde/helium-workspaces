@@ -90,6 +90,14 @@ test('Tabs schließen und anlegen: stashWins und startCopies nicht je Tab gelese
   }
   await w.advance(MIN);
   within({ stashWins: reads(n, 'local', 'stashWins'), startCopies: reads(n, 'session', 'startCopies'), reconcile: reconcile.calls }, { stashWins: 0, startCopies: 0, reconcile: 0 });
+  // Nach einem Neustart des Service Workers liest ein Schub von Ereignissen einmal je Speicher
+  const w2 = b.startWorker(null);
+  await w2.settle();
+  const m = counter(b);
+  await b.chrome.tabs.remove([10, 11].map((i) => where(env, `a${i}`).tab.id));
+  await Promise.all([0, 1].map((i) => b.chrome.tabs.create({ windowId: win, url: url(`m${i}`), active: false })));
+  await w2.advance(MIN);
+  within({ stashWins: reads(m, 'local', 'stashWins'), startCopies: reads(m, 'session', 'startCopies') }, { stashWins: 1, startCopies: 1 });
 });
 
 test('Service Worker startet ohne Fälliges: die Sicherung nicht gelesen (#349)', async () => {
@@ -124,6 +132,8 @@ test('Entladen von 10 Tabs: ein Vermerk für alle, je Tab höchstens ein Speiche
   const env = await setup({ workspaces: { A: many('a', 10), B: ['b1'] } });
   const { b, w, win, ids } = env;
   await ok(w.request({ type: 'unloadAfter', minutes: 5 }));
+  // Mit „Ablagen stummschalten“ ändert replaceTabId je Tab stashMuted und stashWins
+  await ok(w.request({ type: 'muteStash', on: true }));
   await ok(w.request({ type: 'switch', windowId: win, wsId: ids.B }));
   await w.settle();
   const n = counter(b);
