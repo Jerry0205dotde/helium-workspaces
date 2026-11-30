@@ -50,10 +50,12 @@ async function groupEntry(tabIds, windowId, e, groupId = null) {
 // Laden schon LOAD_AT_ONCE von ihnen, legt recreate keine weiteren an (mindestens aber
 // einen): Die übrigen Einträge kommen nach later, samt den URLs ihrer Geschwister wie bei
 // failed. Der Aufrufer bewahrt sie mit keepLater auf, feedLater legt sie nach und nach an.
+// active: der Tab zum zuletzt aktiven Eintrag (a: true), sofern er angelegt ist (#351).
 async function recreate(list, windowId, pinned = false, join = false, have = [], gone = [], onFail = null, onOpen = null) {
   const ids = [];
   const failed = [];
   const later = [];
+  let active = null; // Tab zum Eintrag mit a: true (#351)
   const groups = new Map();
   const used = new Set(); // in diesem Aufruf belegte Gruppen gehören zu einer anderen Sicherung
   let n = 0;
@@ -78,6 +80,7 @@ async function recreate(list, windowId, pinned = false, join = false, have = [],
       await onOpen?.(i, t);
     }
     ids.push(t.id);
+    if (e.a) active ??= t.id;
     if (!pinned) await unloadLaterAdd(t.id);
     if (e.g && !pinned) {
       if (!groups.has(e.g)) groups.set(e.g, []);
@@ -116,7 +119,7 @@ async function recreate(list, windowId, pinned = false, join = false, have = [],
       }
     }
   }
-  return { ids, failed, later };
+  return { ids, failed, later, active: ids.includes(active) ? active : null };
 }
 
 // Fehlgeschlagene angeheftete Tabs kennzeichnet p

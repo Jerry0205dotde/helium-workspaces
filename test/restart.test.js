@@ -1073,3 +1073,61 @@ test('Tab schließen und sofort die Erweiterung neu laden bringt ihn nicht aus d
   assert.equal(b.tabsByUrl(url('a0')).length, 0, 'geschlossener Tab wurde nach Neuladen neu angelegt');
   check(env, { A: ['a1'], B: ['b0'] });
 });
+
+// Welcher Tab eines Workspace zuletzt aktiv war, steht nur in storage.session (lastTab) und
+// übersteht keinen Browserstart. Die Sicherung markiert ihn deshalb (#351).
+test('Nach einem Browserstart zeigt der Wechsel den zuletzt aktiven Tab des Workspace, nicht den ersten (#351)', async () => {
+  const active = (env, main) => env.b.windows.find((x) => x.id === main).tabs.find((t) => t.active)?.url;
+  for (const restore of ['now', 'none']) {
+    const env = await setup(SPEC);
+    await ok(env.w.request({ type: 'switch', windowId: env.win, wsId: env.ids.B }));
+    await env.b.chrome.tabs.update(where(env, 'b3').tab.id, { active: true });
+    await env.w.settle();
+    await ok(env.w.request({ type: 'switch', windowId: env.win, wsId: env.ids.A }));
+    // Aktivieren allein schreibt die Sicherung nicht (#349), erst die nächste Änderung
+    await env.b.chrome.tabs.update(where(env, 'a3').tab.id, { active: true });
+    await env.b.chrome.tabs.create({ windowId: env.win, url: url('x0'), active: false });
+    await env.w.settle();
+    // Zwei Starts, zwischen denen B nicht gezeigt wird: Die Markierung übersteht die
+    // Sicherungen dazwischen, auch die nach einer Änderung in A
+    for (let i = 1; i <= 2; i++) {
+      env.b.restart({ restore });
+      await env.b.startWorker('startup').settle();
+      const main = env.b.mains()[0].id;
+      assert.equal(shows(env, main), 'A', restore);
+      // Ohne Sitzungswiederherstellung baut der Start A aus der Sicherung auf, mit a3 aktiv
+      assert.equal(active(env, main), url('a3'), `${restore}, Start ${i}`);
+      await env.b.chrome.tabs.create({ windowId: main, url: url(`x${i}`), active: false });
+      await env.w.settle();
+    }
+    const main = env.b.mains()[0].id;
+    await ok(env.w.request({ type: 'switch', windowId: main, wsId: env.ids.B }));
+    assert.equal(active(env, main), url('b3'), restore);
+    check(env, { ...ALL, A: [...SPEC.workspaces.A, 'x0', 'x1', 'x2'] });
+  }
+});
+
+// Nach Schließen per X stellt Chromium nur eine Ablage wieder her, der Abgleich baut das
+// Hauptfenster aus der Sicherung neu auf (#351)
+test('Schließen per X und Neustart: das neu aufgebaute Hauptfenster zeigt den zuletzt aktiven Tab (#351)', async () => {
+  const env = await setup(SPEC);
+  const { b, ids } = env;
+  await ok(env.w.request({ type: 'switch', windowId: env.win, wsId: ids.B }));
+  // Aktivieren allein schreibt die Sicherung nicht (#349), erst die nächste Änderung
+  await b.chrome.tabs.update(where(env, 'b3').tab.id, { active: true });
+  await b.chrome.tabs.create({ windowId: env.win, url: url('x0'), active: false });
+  await env.w.settle();
+  await b.chrome.windows.remove(env.win);
+  await env.w.settle();
+  for (let i = 1; i <= 2; i++) {
+    b.restart();
+    await b.startWorker('startup').settle();
+    const main = b.mains()[0];
+    assert.equal(shows(env, main.id), 'B');
+    assert.equal(main.tabs.find((t) => t.active)?.url, url('b3'), `Start ${i}`);
+    check(env, { ...ALL, B: [...SPEC.workspaces.B, 'x0'] });
+    // Die Sicherung nach dem Aufbau behält die Markierung für den nächsten Start
+    await b.chrome.windows.remove(main.id);
+    await env.w.settle();
+  }
+});

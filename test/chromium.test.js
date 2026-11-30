@@ -554,12 +554,15 @@ test('Echter Chromium: Wechsel, Neuladen, Neustart und Schließen per X', { skip
 
   for (const restore of ['last', 'newtab']) {
     await step(`Schließen per X und Neustart (${restore === 'last' ? '„Dort weitermachen“' : '„Neuer Tab“'})`, async () => {
-      // C ist der vor A zuletzt gezeigte Workspace, B hat mehr Tabs. c1 bekommt einen
-      // zweiten Eintrag im Verlauf.
+      // C ist der vor A zuletzt gezeigte Workspace, B hat mehr Tabs. c2 ist in C zuletzt
+      // aktiv: Nach dem Neustart zeigt der Wechsel zu C ihn statt c1 (#351). c2 bekommt einen
+      // zweiten Eintrag im Verlauf; den eines Tabs im Hintergrund sichert Chrome in der CI
+      // beim Schließen nicht immer.
       await env.switchTo('C');
+      await b.sw('await chrome.tabs.update((await chrome.tabs.query({})).find((t) => t.url === args[0]).id, { active: true });', `${base}c2`);
       if (restore === 'last') {
-        await b.inPage(`${base}c1`, 'history.pushState(null, "", location.href)');
-        assert.equal(await b.historyOf(`${base}c1`), 2);
+        await b.inPage(`${base}c2`, 'history.pushState(null, "", location.href)');
+        assert.equal(await b.historyOf(`${base}c2`), 2);
       }
       const { main } = await env.switchTo('A');
       // Ein noch ausstehender Abgleich nach den Wechseln sähe nach dem Schließen nur Ablagen
@@ -577,9 +580,12 @@ test('Echter Chromium: Wechsel, Neuladen, Neustart und Schließen per X', { skip
         // ist die Ablage von C, dem zuletzt vor A gezeigten Workspace (#191)
         const back = r.st.windows.filter((w) => pageOf(w).url.startsWith(env.stash) && unpinned(w).length > 1);
         assert.deepEqual(back.map((w) => r.st.workspaces.find((x) => `${env.stash}${x.id}` === pageOf(w).url).name), ['C'], env.describe(r.st));
-        assert.equal(await b.historyOf(`${base}c1`), 2, 'c1 hat keinen Verlauf mehr');
+        assert.equal(await b.historyOf(`${base}c2`), 2, 'c2 hat keinen Verlauf mehr');
       }
-      await env.cycle(['B', 'C', 'A']);
+      await env.switchTo('B');
+      const { main: shown } = await env.switchTo('C');
+      assert.equal(await b.sw('return (await chrome.tabs.query({ windowId: args[0], active: true }))[0].url;', shown.id), `${base}c2`, 'aktiver Tab von C');
+      await env.cycle(['A']);
     });
   }
 });
