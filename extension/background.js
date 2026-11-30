@@ -389,7 +389,8 @@ chrome.runtime.onStartup.addListener(() =>
 );
 // Bei jedem Start, damit auch eine ältere Installation ohne Neuladen ihren Schlüssel bekommt.
 // Dann gleich an native-host.sh, außerhalb der Reihe: Bis install.sh fertig ist, vergehen Sekunden.
-serial(ensureToken).then(deliverKey);
+// Nach einem Fehlschlag erst nach einer Weile wieder (#350).
+serial(ensureToken).then((token) => deliverKey(token, true));
 // onInstalled und onStartup kommen in der Inkognito-Instanz nicht an
 if (INCOGNITO) serial(buildMenus);
 serial(scheduleUnload);

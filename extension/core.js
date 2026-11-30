@@ -57,19 +57,31 @@ async function ensureToken() {
 // Workers und jedem Öffnen des Popups. Ohne angemeldeten Host (install.sh noch nicht
 // ausgeführt, anderer Browser) bleibt der Weg über die Seite Exportieren / Importieren und
 // install.sh <Schlüssel>.
+// Scheitert install.sh (ok: false), etwa ohne KWin per D-Bus, wartet der Start des Service
+// Workers (onStart) KEY_RETRY ab. Mit „Ablagen entladen nach“ startet er jede Minute, und jeder
+// Versuch startet bash, native-host.sh und install.sh (#350). Das Popup versucht es sofort, auch
+// wenn es den Service Worker erst weckt und so in dessen Start fällt (deliverNow).
 // Ergibt, ob der Host angemeldet ist: true, sobald er antwortet, false, wenn der Browser ihn
 // nicht kennt, sonst undefined. nativeHost hält das letzte Ergebnis fest. Ohne Host zeigt das
 // Popup keine Hinweise auf install.sh, etwa in der Erweiterung aus dem Chrome Web Store (#357).
 const NATIVE_HOST = 'helium_workspaces';
+const KEY_RETRY = 10 * 60000;
 let delivering = null;
-function deliverKey(token) {
+let deliverNow = false;
+function deliverKey(token, onStart = false) {
+  if (!onStart) deliverNow = true;
   delivering ??= (async () => {
     try {
-      const { keyDelivered } = await chrome.storage.session.get('keyDelivered');
+      const { keyDelivered, keyFailedAt } = await chrome.storage.session.get(['keyDelivered', 'keyFailedAt']);
       if (keyDelivered !== token) {
+        // Ohne Kontakt zum Host bleibt nativeHost, wie es ist
+        if (!deliverNow && Date.now() - keyFailedAt < KEY_RETRY) return undefined;
         const r = await chrome.runtime.sendNativeMessage(NATIVE_HOST, { key: token });
         if (r?.ok) await chrome.storage.session.set({ keyDelivered: token });
-        else console.warn('[workspaces] Schlüssel nicht eingetragen', r);
+        else {
+          console.warn('[workspaces] Schlüssel nicht eingetragen', r);
+          await chrome.storage.session.set({ keyFailedAt: Date.now() });
+        }
       }
       await noteNativeHost(true);
       return true;
@@ -80,6 +92,7 @@ function deliverKey(token) {
       return false;
     } finally {
       delivering = null;
+      deliverNow = false;
     }
   })();
   return delivering;
