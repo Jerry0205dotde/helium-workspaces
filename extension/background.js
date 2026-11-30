@@ -157,7 +157,8 @@ chrome.tabGroups.onUpdated.addListener(() => scheduleSnapshot());
 // wartender Wechsel derselben Art im selben Fenster, ändert ein weiterer Druck nur dessen
 // Ziel, statt einen eigenen Wechsel einzureihen. Relative Schritte addieren sich, bei 1–9
 // zählt der letzte Druck. Ebenso beim Verschieben des aktiven Tabs (tabId, #352), solange
-// derselbe Tab aktiv ist.
+// derselbe Tab aktiv ist. Ein Druck, während dieser Tab schon verschoben wird, tut nichts:
+// Er steht dann nicht mehr im Hauptfenster (moveTabToWs).
 let keyJob = null;
 function keySwitch(windowId, kind, n, tabId) {
   if (keyJob?.windowId === windowId && keyJob.kind === kind && keyJob.tabId === tabId && keyJob.seq === userActions) {

@@ -15,7 +15,7 @@ Die Tastenkürzel und die wichtigsten Aktionen stehen in der [README](../README.
 
 ## Tabs per Tastatur verschieben
 
-Fürs Verschieben schlägt die Erweiterung keine Kürzel vor, weil Chromium höchstens vier pro Erweiterung vorschlägt. Unter `chrome://extensions/shortcuts` lassen sich eigene für **Tab in den nächsten Workspace verschieben**, **Tab in den vorherigen Workspace verschieben** und **Tab verschieben in Workspace 1–9** festlegen. Sie verschieben den aktiven Tab samt den mit ihm markierten, wie ↪ in der Liste; nächster und vorheriger zählen vom Workspace, den das Fenster zeigt, und fangen am Ende der Liste wieder vorne an. Schnell mehrmals gedrückt, geht der Tab direkt in den Workspace, der sich aus allen Drücken ergibt.
+Fürs Verschieben schlägt die Erweiterung keine Kürzel vor, weil Chromium höchstens vier pro Erweiterung vorschlägt. Unter `chrome://extensions/shortcuts` lassen sich eigene für **Tab in den nächsten Workspace verschieben**, **Tab in den vorherigen Workspace verschieben** und **Tab verschieben in Workspace 1–9** festlegen. Sie verschieben den aktiven Tab samt den mit ihm markierten, wie ↪ in der Liste; nächster und vorheriger zählen vom Workspace, den das Fenster zeigt, und fangen am Ende der Liste wieder vorne an.
 
 ## Ablagen entladen
 

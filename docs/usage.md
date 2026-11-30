@@ -15,7 +15,7 @@ The keyboard shortcuts and the most important actions are in the [README](../REA
 
 ## Moving tabs by keyboard
 
-The extension does not suggest a shortcut for moving tabs, because Chromium suggests at most four per extension. At `chrome://extensions/shortcuts` you can set your own for **Move tab to the next workspace**, **Move tab to the previous workspace** and **Move tab to workspace 1–9**. They move the active tab, together with the tabs selected with it, like ↪ in the list; next and previous count from the workspace the window shows and wrap around at the end of the list. Pressed several times in quick succession, the tab goes straight to the workspace the presses add up to.
+The extension does not suggest a shortcut for moving tabs, because Chromium suggests at most four per extension. At `chrome://extensions/shortcuts` you can set your own for **Move tab to the next workspace**, **Move tab to the previous workspace** and **Move tab to workspace 1–9**. They move the active tab, together with the tabs selected with it, like ↪ in the list; next and previous count from the workspace the window shows and wrap around at the end of the list.
 
 ## Unloading stashes
 
