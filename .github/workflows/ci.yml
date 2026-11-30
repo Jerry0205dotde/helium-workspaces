@@ -13,9 +13,19 @@ on:
 permissions:
   contents: read
 
+# Ein neuer Push auf einen PR bricht dessen laufende Prüfung ab, statt einen zweiten vollen Lauf
+# daneben zu starten. Läufe auf main und die wöchentlichen bekommen je eine eigene Gruppe
+# (run_id): Eine gemeinsame Gruppe würde sie hintereinander einreihen, und GitHub verwirft dabei
+# einen wartenden Lauf, sobald ein neuerer kommt, etwa den wöchentlichen mit dem Job helium (#356)
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: blacksmith-2vcpu-ubuntu-2404
+    # Ein Lauf dauert wenige Minuten; hängt Chrome in einem Browsertest, nicht bis zum Limit von 6 h (#356)
+    timeout-minutes: 30
     steps:
       # Volle Historie, damit test/static.test.js die Version mit origin/main vergleichen kann
       - uses: actions/checkout@v5
