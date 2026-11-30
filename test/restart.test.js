@@ -799,11 +799,12 @@ test('Scheitert das Eintragen des Schlüssels, versucht es der Start des Service
   // Weckt erst das Popup den Service Worker, versucht es das Popup trotzdem sofort
   const held = b.fail('storage.session.get', { hold: true, when: (k) => Array.isArray(k) && k.includes('keyFailedAt') });
   w = b.startWorker(null);
-  const popup = w.request({ type: 'token' });
+  const popup = w.send({ type: 'token' });
   await w.advance(0);
+  assert.equal(held.hits, 1);
   held.release();
-  await ok(popup);
   await w.settle();
+  await ok(popup);
   assert.equal(sent(), 6);
   // Ohne Kontakt zum Host bleibt die Angabe, ob er angemeldet ist, wie sie ist
   b.nativeHost = null;
