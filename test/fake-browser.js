@@ -602,6 +602,7 @@ class Browser {
   installHost() {
     this.nativeHost = (msg) => {
       if (msg.key) return { ok: true };
+      if (msg.status) return { ok: true, loaded: true, keyKnown: true, version: MANIFEST.version };
       const file = `${BACKUPS}${msg.profile}/helium-workspaces-auto-${msg.backup}.json`;
       if (this.hostMode === 'fail') return { ok: false, error: 'write', file };
       this.files.set(file, zlib.gunzipSync(Buffer.from(msg.gzip, 'base64')).toString('utf8'));

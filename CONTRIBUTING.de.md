@@ -52,5 +52,5 @@ KWin prüfen die Tests nicht. Nach Änderungen daran kurz von Hand:
 - [`kwin/`](./kwin): KWin-Skript, das die Ablage-Fenster versteckt
 - [`docs/`](./docs): die ausführliche Doku und die Bilder der README
 - [`install.sh`](./install.sh): KWin-Skript einrichten und den Schlüssel eintragen, mit `--remove` einen Schlüssel austragen, mit `--update` aktualisieren, mit `--uninstall` wieder entfernen
-- [`native-host.sh`](./native-host.sh): Native-Messaging-Host, über den die Erweiterung ihren Schlüssel selbst einträgt und die automatischen Sicherungen schreibt
+- [`native-host.sh`](./native-host.sh): Native-Messaging-Host, über den die Erweiterung ihren Schlüssel selbst einträgt, der die automatischen Sicherungen schreibt und dem Popup den Zustand des KWin-Skripts meldet
 - [`test/`](./test): automatische Tests, [`fake-browser.js`](./test/fake-browser.js) bildet die Chrome-APIs nach, [`page.js`](./test/page.js) bedient Popup und Importseite in Chromium, [`chromium.js`](./test/chromium.js) steuert einen echten Chromium

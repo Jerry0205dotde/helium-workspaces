@@ -811,5 +811,23 @@
   },
   "earlierGone": {
     "message": "Diesen Stand gibt es nicht mehr."
+  },
+  "kwinNotLoaded": {
+    "message": "Das KWin-Skript läuft nicht"
+  },
+  "kwinNotLoadedHint": {
+    "message": "Die Ablagen erscheinen deshalb in Taskleiste und Alt+Tab. Im Ordner des Repositorys diesen Befehl ausführen, er lädt das Skript:"
+  },
+  "kwinKeyUnknown": {
+    "message": "Das KWin-Skript kennt den Schlüssel dieses Profils nicht"
+  },
+  "kwinKeyUnknownHint": {
+    "message": "Es versteckt die Ablagen dieses Profils deshalb nicht. Im Ordner des Repositorys diesen Befehl ausführen, er trägt den Schlüssel ein:"
+  },
+  "kwinOutdated": {
+    "message": "Das KWin-Skript ($1) ist älter als die Erweiterung ($2)"
+  },
+  "kwinOutdatedHint": {
+    "message": "Im Ordner des Repositorys diesen Befehl ausführen, er holt den neuen Stand und richtet das Skript neu ein:"
   }
 }

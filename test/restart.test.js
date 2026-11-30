@@ -781,6 +781,42 @@ test('Ob native-host.sh angemeldet ist, steht in state und in der Antwort auf to
   assert.deepEqual(await host(w), [false, false]);
 });
 
+// Hinweis im Popup, wenn das KWin-Skript die Ablagen nicht verstecken kann (#353)
+test('kwinStatus: fragt native-host.sh nach dem Eintragen des Schlüssels und nennt, was am KWin-Skript nicht stimmt', async () => {
+  const env = await setup(SPEC);
+  const { b } = env;
+  const { token } = b.local.data;
+  const { version } = b.chrome.runtime.getManifest();
+  const status = () => ok(env.w.request({ type: 'kwinStatus' }));
+  // Ohne angemeldeten Host bleibt alles wie bisher
+  assert.equal(await status(), null);
+  let answer;
+  b.nativeHost = (msg) => (msg.status ? answer : { ok: true, added: true });
+  const reply = async (a) => {
+    answer = a;
+    b.nativeSent.length = 0;
+    // Aus dem Kontext des Service Workers, für deepEqual als Objekt dieses Kontexts
+    const r = await status();
+    // Zuerst der Schlüssel, damit der Host ihn nicht als unbekannt meldet, während install.sh ihn einträgt.
+    // Einmal je Browsersitzung, danach nur noch die Frage
+    assert.deepEqual(b.nativeSent.at(-1).msg, { status: true, profile: token });
+    return r && { ...r };
+  };
+  assert.equal(await reply({ ok: true, loaded: true, keyKnown: true, version }), null);
+  assert.deepEqual(b.nativeSent.map((s) => s.msg), [{ key: token }, { status: true, profile: token }]);
+  assert.deepEqual(await reply({ ok: true, loaded: false, keyKnown: false, version: '0.1.0' }), { problem: 'notLoaded' });
+  assert.equal(b.nativeSent.length, 1);
+  assert.deepEqual(await reply({ ok: true, loaded: true, keyKnown: false, version }), { problem: 'keyUnknown', token });
+  assert.deepEqual(await reply({ ok: true, loaded: true, keyKnown: true, version: '0.3.9' }),
+    { problem: 'outdated', installed: '0.3.9', version });
+  // Neuer als die Erweiterung (etwa Chrome Web Store noch beim alten Stand) behebt install.sh nicht
+  assert.equal(await reply({ ok: true, loaded: true, keyKnown: true, version: '99.0.0' }), null);
+  // Was der Host nicht feststellen kann, und ein älterer Host, der die Frage nicht kennt: kein Hinweis
+  assert.equal(await reply({ ok: true, loaded: null, keyKnown: null, version: null }), null);
+  assert.equal(await reply({ ok: true }), null);
+  assert.equal(await reply({ ok: false, error: 'key' }), null);
+});
+
 // Start ohne Sitzungswiederherstellung: B und C liegen nur in der Sicherung. Danach ist die
 // Startphase vorbei, in der repairFromBackup fehlende Tabs ergänzt.
 async function onlyBackedUp() {

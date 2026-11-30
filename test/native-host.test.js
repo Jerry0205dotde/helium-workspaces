@@ -22,8 +22,9 @@ const frame = (text) => {
 };
 
 // known: was kreadconfig6 als eingetragene Schlüssel liefert, installExit: Ergebnis von install.sh,
-// env: weitere Umgebungsvariablen, etwa XDG_DATA_HOME für die Sicherungen
-async function host(message, { known = '', installExit = 0, env = {} } = {}) {
+// env: weitere Umgebungsvariablen, etwa XDG_DATA_HOME für die Sicherungen, bins: weitere
+// nachgebildete Programme als Name -> Inhalt, etwa qdbus6
+async function host(message, { known = '', installExit = 0, env = {}, bins = {} } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hws-host-'));
   try {
     const log = path.join(dir, 'log');
@@ -34,6 +35,7 @@ async function host(message, { known = '', installExit = 0, env = {} } = {}) {
     const bin = path.join(dir, 'bin');
     fs.mkdirSync(bin);
     fs.writeFileSync(path.join(bin, 'kreadconfig6'), `#!/bin/bash\n[ "$6" = token ] && echo "${known}"\n`, { mode: 0o755 });
+    for (const [name, body] of Object.entries(bins)) fs.writeFileSync(path.join(bin, name), `#!/bin/bash\n${body}\n`, { mode: 0o755 });
     const child = spawn('bash', [path.join(dir, 'native-host.sh')], {
       env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, XDG_RUNTIME_DIR: dir, ...env },
     });
@@ -70,6 +72,35 @@ test('Ein schon eingetragener Schlüssel ändert nichts', async () => {
     assert.deepEqual(r.reply, { ok: true }, known);
     assert.deepEqual(r.calls, [], known);
   }
+});
+
+// Zustand für den Hinweis im Popup (#353). qdbus6 antwortet wie KWin auf isScriptLoaded, die
+// Version steht im installierten Paket unter XDG_DATA_HOME
+test('Zustand: ob das KWin-Skript läuft, den Schlüssel kennt und welche Version installiert ist, ohne etwas zu ändern', async (t) => {
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'hws-data-'));
+  t.after(() => fs.rmSync(data, { recursive: true, force: true }));
+  const pkg = path.join(data, 'kwin', 'scripts', 'helium-workspaces');
+  fs.mkdirSync(pkg, { recursive: true });
+  fs.copyFileSync(path.join(__dirname, '..', 'kwin', 'metadata.json'), path.join(pkg, 'metadata.json'));
+  const { Version } = JSON.parse(fs.readFileSync(path.join(pkg, 'metadata.json'), 'utf8')).KPlugin;
+  const kwin = (answer) => ({ qdbus6: `[ "$4" = helium-workspaces ] || exit 1\n${answer}` });
+  const ask = (opts, msg = { status: true, profile: KEY }) => host(frame(JSON.stringify(msg)), { env: { XDG_DATA_HOME: data }, ...opts });
+
+  let r = await ask({ known: `${OTHER},${KEY}`, bins: kwin('echo true') });
+  assert.deepEqual(r.reply, { ok: true, loaded: true, keyKnown: true, version: Version });
+  assert.deepEqual(r.calls, [], 'install.sh nicht aufgerufen');
+  // Ein unbekannter Schlüssel wird hier nicht eingetragen
+  r = await ask({ known: OTHER, bins: kwin('echo false') });
+  assert.deepEqual(r.reply, { ok: true, loaded: false, keyKnown: false, version: Version });
+  assert.deepEqual(r.calls, []);
+  // Scheitert kreadconfig6, ist der Schlüssel nicht bekannt, sondern ungeprüft
+  r = await ask({ bins: { ...kwin('echo true'), kreadconfig6: 'exit 1' } });
+  assert.deepEqual(r.reply, { ok: true, loaded: true, keyKnown: null, version: Version });
+  // KWin nicht erreichbar, kein Schlüssel in der Nachricht, Skript nicht installiert: null
+  fs.rmSync(pkg, { recursive: true });
+  r = await ask({ bins: kwin('echo "Service \'org.kde.KWin\' does not exist." >&2; exit 2') }, { status: true });
+  assert.deepEqual(r.reply, { ok: true, loaded: null, keyKnown: null, version: null });
+  assert.deepEqual(r.calls, []);
 });
 
 test('Scheitert install.sh, erfährt es die Erweiterung', async () => {

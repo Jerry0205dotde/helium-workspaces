@@ -27,7 +27,7 @@ async function popup() {
   await page.click(`[data-focus="ed:${A}"]`);
   assert.equal(await page.focused(), `name:${A}`);
   const ws = (name) => env.b.local.data.workspaces.find((w) => w.id === env.ids[name]);
-  const types = () => page.sent.map((m) => m.type).filter((t) => t !== 'state' && t !== 'token');
+  const types = () => page.sent.map((m) => m.type).filter((t) => !['state', 'token', 'kwinStatus'].includes(t));
   return { env, page, A, ws, types };
 }
 
@@ -401,7 +401,7 @@ test('Hinweis auf die automatische Sicherung: Einrichten öffnet Exportieren / I
   page = await browser.open('popup.html', env);
   try {
     await page.click('[data-focus="auto-hide"]');
-    assert.deepEqual(page.sent.map((m) => m.type).filter((t) => t !== 'state' && t !== 'token'), ['hideAutoHint']);
+    assert.deepEqual(page.sent.map((m) => m.type).filter((t) => !['state', 'token', 'kwinStatus'].includes(t)), ['hideAutoHint']);
     assert.equal(await shownBox(page, 'auto-hint'), false);
     assert.equal(env.b.local.data.autoHintOff, true);
   } finally {
@@ -418,7 +418,7 @@ test('Hinweis auf fehlende Tastenkürzel: Festlegen öffnet die Einstellung, Nic
     assert.equal(await shownBox(page, 'shortcut-hint'), true);
     assert.match(await page.text('#shortcut-hint'), /Workspace-Liste öffnen \(Alt\+W\), Zuletzt benutzter Workspace \(Alt\+Q\)/);
     await page.click('[data-focus="shortcut-setup"]');
-    assert.deepEqual(page.sent.map((m) => m.type).filter((t) => t !== 'state' && t !== 'token'), ['openShortcuts']);
+    assert.deepEqual(page.sent.map((m) => m.type).filter((t) => !['state', 'token', 'kwinStatus'].includes(t)), ['openShortcuts']);
     assert.ok(env.b.windows.some((w) => w.tabs.some((t) => t.url === 'chrome://extensions/shortcuts')));
     assert.equal(env.b.local.data.shortcutHint, undefined);
     assert.equal(await page.closed(), true);
@@ -429,12 +429,42 @@ test('Hinweis auf fehlende Tastenkürzel: Festlegen öffnet die Einstellung, Nic
   page = await browser.open('popup.html', env);
   try {
     await page.click('[data-focus="shortcut-hide"]');
-    assert.deepEqual(page.sent.map((m) => m.type).filter((t) => t !== 'state' && t !== 'token'), ['hideShortcutHint']);
+    assert.deepEqual(page.sent.map((m) => m.type).filter((t) => !['state', 'token', 'kwinStatus'].includes(t)), ['hideShortcutHint']);
     assert.equal(await shownBox(page, 'shortcut-hint'), false);
     assert.equal(env.b.local.data.shortcutHint, undefined);
     assert.equal(env.b.tabsByUrl('chrome://extensions/shortcuts').length, 1);
   } finally {
     await page.close();
+  }
+});
+
+test('Hinweis, wenn das KWin-Skript die Ablagen nicht versteckt, mit dem passenden Befehl (#353)', { skip }, async () => {
+  const env = await setup({ workspaces: { A: ['a1'] } });
+  const { token } = env.b.local.data;
+  const { version } = env.b.chrome.runtime.getManifest();
+  const cases = [
+    [{ loaded: false, keyKnown: true, version }, /KWin-Skript läuft nicht.*\.\/install\.sh$/],
+    [{ loaded: true, keyKnown: false, version }, new RegExp(`kennt den Schlüssel dieses Profils nicht.*\\./install\\.sh ${token}$`)],
+    [{ loaded: true, keyKnown: true, version: '0.1.0' }, new RegExp(`KWin-Skript \\(0\\.1\\.0\\) ist älter als die Erweiterung \\(${version.replaceAll('.', '\\.')}\\).*\\./install\\.sh --update$`)],
+    [{ loaded: true, keyKnown: true, version }, null],
+  ];
+  for (const [answer, text] of cases) {
+    env.b.nativeHost = (msg) => (msg.status ? { ok: true, ...answer } : { ok: true });
+    const page = await browser.open('popup.html', env);
+    try {
+      // Erst nach dem Zustand gefragt, damit das Popup nicht langsamer öffnet
+      const types = page.sent.map((m) => m.type);
+      assert.ok(types.indexOf('kwinStatus') > types.indexOf('state'), types.join());
+      assert.equal(types.filter((t) => t === 'kwinStatus').length, 1);
+      assert.equal(await shownBox(page, 'kwin-hint'), !!text, JSON.stringify(answer));
+      if (text) assert.match(await page.text('#kwin-hint'), text);
+      // Neuzeichnen nach einer Aktion behält den Hinweis und fragt nicht noch einmal
+      await page.click('[data-focus="mute-stash"]');
+      assert.equal(await shownBox(page, 'kwin-hint'), !!text);
+      assert.equal(page.sent.filter((m) => m.type === 'kwinStatus').length, 1);
+    } finally {
+      await page.close();
+    }
   }
 });
 

@@ -23,7 +23,7 @@ Web pages cannot read this storage. It is removed when you remove the extension.
 
 - **Export** saves a file with your workspaces, their tabs and settings where you choose, through the browser's download function.
 - **Automatic backup** passes the same export to `native-host.sh` on your computer via native messaging. It writes it to `~/.local/share/helium-workspaces/backups/`, at most ten files per browser profile. This only works if you set it up with `install.sh`.
-- The extension sends its key to `native-host.sh`, which writes it to `~/.config/kwinrc`. The KWin script uses it to recognise the stash windows of this profile and hide them.
+- The extension sends its key to `native-host.sh`, which writes it to `~/.config/kwinrc`. The KWin script uses it to recognise the stash windows of this profile and hide them. When the popup opens, the extension also asks `native-host.sh` whether the KWin script is running, knows the key and which version it has, to point out a problem in the popup. The answer stays in the popup.
 
 None of this leaves your computer. Only programs running under your user account can read these files, as with any other file of yours.
 

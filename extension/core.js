@@ -90,6 +90,41 @@ async function noteNativeHost(on) {
   if (nativeHost !== on) await chrome.storage.local.set({ nativeHost: on });
 }
 
+// Für den Hinweis im Popup, wenn das KWin-Skript die Ablagen nicht verstecken kann (#353):
+// 'notLoaded', 'keyUnknown' oder 'outdated' (installiertes KWin-Skript älter als die Erweiterung),
+// sonst null. Erst nach dem Eintragen des Schlüssels, sonst wäre er unbekannt, während
+// install.sh ihn gerade einträgt. Ohne Host oder mit einem älteren, der die Frage nicht
+// kennt (er lehnt sie ab, weil der Schlüssel in profile steht, nicht in key), und wo der Host
+// etwas nicht feststellen kann (null), bleibt es beim Schweigen.
+async function kwinStatus() {
+  const token = await serial(ensureToken);
+  if ((await deliverKey(token)) === false) return null;
+  let r;
+  try {
+    r = await chrome.runtime.sendNativeMessage(NATIVE_HOST, { status: true, profile: token });
+  } catch (e) {
+    console.debug('[workspaces] Kein Host für den Zustand des KWin-Skripts', e);
+    return null;
+  }
+  if (!r?.ok) return null;
+  const version = chrome.runtime.getManifest().version;
+  if (r.loaded === false) return { problem: 'notLoaded' };
+  if (r.keyKnown === false) return { problem: 'keyUnknown', token };
+  if (typeof r.version === 'string' && olderVersion(r.version, version)) return { problem: 'outdated', installed: r.version, version };
+  return null;
+}
+
+// a < b, Versionen mit bis zu vier Stellen wie in manifest.json
+function olderVersion(a, b) {
+  const pa = a.split('.').map(Number);
+  const pb = b.split('.').map(Number);
+  for (let i = 0; i < 4; i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d) return d < 0;
+  }
+  return false;
+}
+
 async function saveWorkspaces(workspaces) {
   await chrome.storage.local.set({ workspaces });
   await buildMenus();
