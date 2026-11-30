@@ -64,17 +64,57 @@ async function markSnapshotDue() {
 // Während eigener Verschiebungen zählt ein Tab-Ereignis nur: moving() stößt danach einmal
 // snapshotSoon() an, statt dass jedes Ereignis das Abbild auffrischt (#299)
 let changedMoving = false;
-function scheduleSnapshot() {
+// tab: nur die Adresse dieses Tabs hat sich geändert (#347), siehe snapshotSoon
+function scheduleSnapshot(tab = null) {
   changes++;
   if (switching) changedMoving = true;
-  else snapshotSoon();
+  else snapshotSoon(tab);
+}
+
+// Eine Seite, die laufend ihre Adresse ändert (Karten, manche Feeds, auch per
+// history.replaceState), frischte sonst bei jedem Ereignis das Abbild auf und sicherte alle
+// 2 s vollständig (#347). Bei einer reinen Adressänderung übernimmt das Abbild deshalb den
+// Tab aus dem Ereignis, ohne die Fenster abzufragen, und die Sicherung wartet höchstens
+// URL_MAX ms. Jede andere Änderung frischt sofort auf, und ihre Frist von 2 s gilt dann auch
+// für die schon wartenden Adressänderungen.
+const URL_MAX = 15000;
+
+// Kennt das Abbild den Tab nicht (etwa in einer Ablage, die es nicht enthält), frischt es
+// erst auf, wenn IMAGE_QUIET ms lang keine Adressänderung kam, spätestens nach IMAGE_MAX ms
+const IMAGE_QUIET = 200;
+const IMAGE_MAX = 2000;
+let imageTimer = null;
+let imageDue = Infinity;
+function refreshImageSoon() {
+  imageDue = Math.min(imageDue, Date.now() + IMAGE_MAX);
+  clearTimeout(imageTimer);
+  imageTimer = setTimeout(refreshImageNow, Math.max(0, Math.min(IMAGE_QUIET, imageDue - Date.now())));
+}
+function refreshImageNow() {
+  clearTimeout(imageTimer);
+  imageTimer = null;
+  imageDue = Infinity;
+  refreshImage();
+}
+
+function imageTab(tab) {
+  if (isClosing(tab.windowId)) return; // sein Abbild bleibt, wie es war
+  const entry = image.get(tab.windowId);
+  const i = entry?.win.tabs.findIndex((t) => t.id === tab.id) ?? -1;
+  if (i < 0) return refreshImageSoon();
+  if (isStashTab(tab)) return refreshImageNow(); // das Fenster wird zur Ablage
+  // Ein neues Fensterobjekt: snapshot() rechnet womöglich noch mit dem bisherigen
+  entry.win = { ...entry.win, tabs: entry.win.tabs.with(i, tab) };
+  // Eine laufende Abfrage kann älter sein als das Ereignis und den Tab zurücksetzen
+  if (imaging) imageAgain = true;
 }
 
 // Hat die Aktion den Stand inzwischen selbst gesichert, schreibt die verzögerte Sicherung
 // ihn nicht noch einmal
-function snapshotSoon() {
-  refreshImage();
-  debounce('snapshot', 300, () => changes > savedChanges && snapshot().finally(checkSession), 2000);
+function snapshotSoon(tab = null) {
+  if (tab) imageTab(tab);
+  else refreshImageNow();
+  debounce('snapshot', 300, () => changes > savedChanges && snapshot().finally(checkSession), tab ? URL_MAX : 2000);
 }
 
 function noteClosed(tabId, windowId) {

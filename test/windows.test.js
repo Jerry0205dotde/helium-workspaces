@@ -404,10 +404,11 @@ for (const [label, wait] of [
 }
 
 // Eine langsame Antwort (Symbol des neuen Tabs, Gruppenabfrage) darf das Abbild der Tabs
-// nicht verzögern: das Fenster schließt, während sie noch aussteht.
+// nicht verzögern: das Fenster schließt, während sie noch aussteht. Eine Adressänderung
+// fragt nichts ab (#347), deshalb verschiebt die zweite Variante a1 ans Ende.
 for (const [label, api, change] of [
   ['Symbol des neuen Tabs', 'action.setIcon', (b, win) => b.chrome.tabs.create({ windowId: win, url: url('a4'), active: false })],
-  ['Gruppenabfrage', 'tabGroups.query', (b, win, env) => b.chrome.tabs.update(where(env, 'a3').tab.id, { url: url('a4') })],
+  ['Gruppenabfrage', 'tabGroups.query', (b, win, env) => b.chrome.tabs.move(where(env, 'a1').tab.id, { index: -1 })],
 ]) {
   test(`Letztes Fenster geschlossen, während die Antwort „${label}“ aussteht: die Änderung ist nach dem Start da`, async () => {
     const env = await setup(SPEC);
@@ -428,7 +429,7 @@ for (const [label, api, change] of [
 
     const A = api === 'action.setIcon'
       ? ['a5', ...SPEC.workspaces.A.slice(1), 'a4']
-      : ['a5', { url: 'a2', group: 'Mathe', color: 'blue' }, { url: 'a4', group: 'Mathe', color: 'blue' }];
+      : [{ url: 'a2', group: 'Mathe', color: 'blue' }, { url: 'a3', group: 'Mathe', color: 'blue' }, 'a5'];
     b.restart();
     const w2 = b.startWorker('startup');
     await w2.settle();
