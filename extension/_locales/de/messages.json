@@ -125,6 +125,9 @@
   "copyFailed": {
     "message": "Fehlgeschlagen"
   },
+  "keyText": {
+    "message": "Nur nötig, wenn das KWin-Skript die Ablage-Fenster nicht versteckt, etwa in einem Browser, den install.sh nicht kennt, wie Brave. Den Befehl kopieren und im Ordner des Repositorys ausführen. Ist native-host.sh eingerichtet, trägt die Erweiterung den Schlüssel selbst ein."
+  },
   "keyUnavailable": {
     "message": "Nicht verfügbar: $1"
   },
@@ -738,7 +741,7 @@
     "message": "Inkognito-Workspaces werden nicht automatisch gesichert, damit Inkognito-Tabs nie auf der Festplatte landen. Exportieren sichert sie auf Wunsch."
   },
   "autoBackupNoHost": {
-    "message": "Das Hilfsprogramm für die Sicherung ist nicht eingerichtet. Im Ordner des Repositorys ./install.sh ausführen, nach einem Update ./install.sh --update."
+    "message": "Das Hilfsprogramm für die Sicherung (native-host.sh) ist nicht eingerichtet. Wie das geht, steht unter https://github.com/Jerry0205dotde/helium-workspaces/blob/main/README.de.md#installation"
   },
   "autoBackupWriteFailed": {
     "message": "Die Sicherung konnte nicht geschrieben werden: $1"

@@ -54,6 +54,9 @@ p { margin: 0 0 8px; }
 }
 .error .msg { color: var(--danger); font-weight: 600; }
 .error .detail { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; margin: 0; }
+.detail a { color: inherit; }
+.key-line { display: flex; align-items: center; gap: 8px; }
+.key-line code { flex: 1; min-width: 0; overflow-wrap: anywhere; user-select: all; }
 #preview { margin-top: 10px; }
 ul { margin: 0 0 8px; padding: 0; list-style: none; }
 .ws-list li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }

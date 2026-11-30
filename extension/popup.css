@@ -200,6 +200,7 @@ body.busy footer .hint { display: none; }
   color: var(--fg);
   font: inherit;
 }
+.detail a { color: inherit; }
 .key { margin-top: 4px; padding: 0 8px; color: var(--muted); font-size: 12px; }
 .key summary { padding: 4px 0; cursor: pointer; }
 .key-line { display: flex; align-items: center; gap: 6px; padding-bottom: 4px; }

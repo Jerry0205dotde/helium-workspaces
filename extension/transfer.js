@@ -136,7 +136,7 @@ function renderAuto(a) {
   $('auto-info').textContent = !last ? '' : last.file ? tr('autoLast', when(last.at), last.file) : tr('autoLastAt', when(last.at));
   const box = $('auto-error');
   box.hidden = !a.error;
-  box.replaceChildren(...(a.error ? [el('p', 'msg', tr('autoFailed', when(a.error.at))), el('p', 'detail', errorText(a.error.message))] : []));
+  box.replaceChildren(...(a.error ? [el('p', 'msg', tr('autoFailed', when(a.error.at))), linkedText('detail', errorText(a.error.message))] : []));
 }
 
 $('auto').addEventListener('change', () => {
@@ -357,3 +357,8 @@ $('import').addEventListener('click', (e) => {
     }
   });
 });
+
+// ---------------------------------------------------------------- Schlüssel
+
+// Immer hier, auch ohne native-host.sh, etwa für Brave, das install.sh nicht kennt (#357)
+showKey($('key-value'), $('key-copy'));

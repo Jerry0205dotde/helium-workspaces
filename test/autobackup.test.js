@@ -149,13 +149,16 @@ test('Zwei Profile mit demselben Datenordner überschreiben sich nicht (#215)', 
   assert.notEqual((await autoState(a.w)).last.file, (await autoState(b.w)).last.file);
 });
 
-test('Ohne angemeldeten Host: Hinweis auf install.sh, nach install.sh klappt die nächste Stunde ohne Neuladen', async () => {
+// Ohne Repository-Ordner, etwa aus dem Chrome Web Store: Verweis auf die Anleitung (#357)
+test('Ohne angemeldeten Host: Verweis auf die Einrichtung, nach install.sh klappt die nächste Stunde ohne Neuladen', async () => {
   const env = await setup(SPEC);
   const { b, w } = env;
   const s = await enable(w, 1);
   assert.equal(s.last, null);
-  assert.match(s.error.message, /install\.sh/);
-  assert.match((await popupError(env)).message, /install\.sh/);
+  const readme = /https:\/\/github\.com\/Jerry0205dotde\/helium-workspaces\/blob\/main\/README\.de\.md#installation$/;
+  assert.match(s.error.message, readme);
+  assert.doesNotMatch(s.error.message, /Ordner des Repositorys/);
+  assert.match((await popupError(env)).message, readme);
   b.installHost();
   await w.advance(HOUR);
   assert.deepEqual(files(b), [slotOf(b, 1)]);

@@ -879,7 +879,7 @@ test('Enter ohne eingetragenen Schlüssel installiert ohne Schlüssel, die Erwei
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(r.calls, [PROBE, READ_TOKEN, READ_TOKEN, SHOW, `kpackagetool6 --type=KWin/Script -i ${ROOT}/kwin`, ...ENABLE_AND_RELOAD]);
   assert.equal(r.stdout, `Noch kein Schlüssel eingetragen. Die Erweiterung trägt ihn selbst ein, sobald du ihr Popup öffnest.\n` +
-    `Sonst im Popup unter "Schlüssel für install.sh" auf Kopieren klicken und den Befehl hier ausführen.\n${DONE_DE}`);
+    `Sonst unter Exportieren / Importieren → "Schlüssel für install.sh" auf Kopieren klicken und den Befehl hier ausführen.\n${DONE_DE}`);
 });
 
 test('install.sh meldet native-host.sh bei den Browsern an, die es auf dem Gerät gibt', () => {

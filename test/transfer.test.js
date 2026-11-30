@@ -372,3 +372,22 @@ test('Überschreitet ein vorhandener Bestand die Grenzen, warnt der manuelle Exp
     await p.close();
   }
 });
+
+// Für Browser, die install.sh nicht kennt: Das Popup zeigt ihn ohne native-host.sh nicht (#357)
+test('Exportieren / Importieren zeigt den Befehl mit dem Schlüssel auch ohne native-host.sh (#357)', { skip }, async () => {
+  const env = await setup({ workspaces: { A: ['a1'] } });
+  const p = await browser.open('transfer.html', env);
+  try {
+    const { token } = env.b.local.data;
+    assert.equal(await p.text('#key-value'), `./install.sh ${token}`);
+    await p.eval(`(() => {
+      window.__copied = null;
+      navigator.clipboard.writeText = async (t) => { window.__copied = t; };
+    })()`);
+    await p.click('#key-copy');
+    assert.equal(await p.eval('window.__copied'), `./install.sh ${token}`);
+    assert.equal(await p.text('#key-copy'), 'Kopiert');
+  } finally {
+    await p.close();
+  }
+});

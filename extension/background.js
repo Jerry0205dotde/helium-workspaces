@@ -212,12 +212,12 @@ async function noteMissingShortcuts() {
 
 async function stateFor(windowId) {
   // Alles nur gelesen: gleichzeitig statt nacheinander, das Popup wartet darauf (#305)
-  const [cfg, s, { stash, mains }, { backup }, { muteStash, deleted, autoHintOff, shortcutHint }, { backupError }, auto, storage, unloadAfter] = await Promise.all([
+  const [cfg, s, { stash, mains }, { backup }, { muteStash, deleted, autoHintOff, shortcutHint, nativeHost }, { backupError }, auto, storage, unloadAfter] = await Promise.all([
     getConfig(),
     sess(),
     scan(),
     getBackup(),
-    chrome.storage.local.get(['muteStash', 'deleted', 'autoHintOff', 'shortcutHint']),
+    chrome.storage.local.get(['muteStash', 'deleted', 'autoHintOff', 'shortcutHint', 'nativeHost']),
     chrome.storage.session.get('backupError'),
     autoBackupState(),
     sessionUsage(),
@@ -253,6 +253,9 @@ async function stateFor(windowId) {
     autoBackupError: auto.error,
     // Hinweis auf die automatische Sicherung, solange sie aus ist und es sich lohnt
     autoHint: !INCOGNITO && !auto.days && cfg.workspaces.length >= 2 && !autoHintOff,
+    // Ob native-host.sh beim letzten Versuch antwortete. Ohne ihn scheitert die automatische
+    // Sicherung, das Popup zeigt den Hinweis darauf dann nicht. Die Antwort auf token ist neuer.
+    nativeHost: !!nativeHost,
     missingShortcuts: shortcutHint ? await shortcutsStillMissing() : [],
   };
 }
@@ -263,9 +266,9 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       case 'state':
         return stateFor(msg.windowId);
       case 'token': {
+        // Wartet auf native-host.sh. Das Popup fragt state getrennt ab, damit es nicht darauf wartet.
         const token = await serial(ensureToken);
-        deliverKey(token);
-        return token;
+        return { token, nativeHost: await deliverKey(token) };
       }
       case 'switch':
         return userAction(() => switchTo(msg.windowId, msg.wsId));
