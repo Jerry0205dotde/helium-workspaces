@@ -17,7 +17,8 @@ function counter(b) {
   const from = b.calls.length;
   return (name, pred = () => true) => b.calls.slice(from).filter((c) => c.name === name && pred(...c.args)).length;
 }
-const backups = (n) => n('storage.local.set', (items) => 'backup' in items);
+// Volle Sicherungen (snapshot); keepLater und feedInto schreiben backup auch, aber ohne backupWindows
+const backups = (n) => n('storage.local.set', (items) => 'backup' in items && 'backupWindows' in items);
 
 // Zählt die Aufrufe einer Funktion im Service Worker (etwa 'updateAllIcons') und wie viele
 // davon höchstens gleichzeitig liefen (peak). when: Quelltext eines Filters auf die Argumente
@@ -78,25 +79,30 @@ test('Tab aktivieren: ein Lese- und ein Schreibzugriff auf storage.session, kein
   });
 });
 
-test('10 Adressänderungen einer Seite im Abstand von 1 s: Abbild und Sicherungen (#347)', async (t) => {
+test('20 Adressänderungen einer Seite im Abstand von 120 ms: Abbild und Sicherungen (#347)', async (t) => {
   const env = await setup({ workspaces: { A: ['a1', 'a2'], B: ['b1'] } });
   const { b, w, ids } = env;
   await w.settle();
   const id = where(env, 'a1').tab.id;
   const n = counter(b);
-  // Wie eine Karte, die beim Verschieben ihre Adresse ändert (history.replaceState)
-  for (let i = 0; i < 10; i++) {
+  // Wie eine Karte, die beim Verschieben laufend ihre Adresse ändert (history.replaceState):
+  // schneller, als #347 das Abbild entprellen will (150–250 ms), und länger, als die Sicherung
+  // heute höchstens wartet (2 s)
+  for (let i = 0; i < 20; i++) {
     await b.chrome.tabs.update(id, { url: url(`a1-${i}`) });
-    await w.advance(1000);
+    await w.advance(120);
   }
-  const counts = { windowsGetAll: n('windows.getAll'), tabGroupsQuery: n('tabGroups.query'), backups: backups(n) };
-  within(counts, { windowsGetAll: 20, tabGroupsQuery: 20, backups: 10 });
-  // Spätestens eine Minute danach ist die letzte Adresse gesichert
+  const during = { windowsGetAll: n('windows.getAll'), tabGroupsQuery: n('tabGroups.query') };
+  within(during, { windowsGetAll: 21, tabGroupsQuery: 21 });
+  // Danach ist die letzte Adresse gesichert
   await w.advance(MIN);
-  assert.ok(b.local.data.backup[ids.A].shown.some((e) => e.url === url('a1-9')), 'letzte Adresse nicht gesichert');
+  assert.ok(b.local.data.backup[ids.A].shown.some((e) => e.url === url('a1-19')), 'letzte Adresse nicht gesichert');
+  const total = backups(n);
+  within({ backups: total }, { backups: 2 });
 
-  await t.test('Ziel: höchstens eine Sicherung und zwei Abfragen aller Fenster, solange die Seite ihre Adresse ändert', { todo: '#347' }, () => {
-    within(counts, { windowsGetAll: 2, backups: 1 });
+  await t.test('Ziel: das Abbild nicht je Änderung aufgefrischt, eine Sicherung erst danach', { todo: '#347' }, () => {
+    within(during, { windowsGetAll: 2 });
+    assert.equal(total, 1);
   });
 });
 
@@ -115,11 +121,12 @@ test('40 Tabs aus der Sicherung nachlegen: Sicherungen und Symbole (#346)', asyn
   await w.settle();
   check(env, { A: ['a1'], B: tabs });
   const counts = { backups: backups(n), updateAllIcons: icons.calls, windowsGetAll: n('windows.getAll') };
-  within(counts, { backups: 72, updateAllIcons: 34, windowsGetAll: 125 });
+  within(counts, { backups: 37, updateAllIcons: 34, windowsGetAll: 125 });
 
-  // Je Welle von 6 Tabs eine Sicherung und einmal die Symbole, dazu der Wechsel selbst
+  // 7 Wellen zu höchstens 6 Tabs, die erste beim Wechsel: je Welle einmal die Symbole und eine
+  // Sicherung, dazu je Welle höchstens eine nach dem Entladen der fertig geladenen (unloadRestored)
   await t.test('Ziel: Sicherung und Symbole einmal je Welle statt je Tab', { todo: '#346' }, () => {
-    within(counts, { backups: 8, updateAllIcons: 8 });
+    within(counts, { backups: 14, updateAllIcons: 8 });
   });
 });
 
