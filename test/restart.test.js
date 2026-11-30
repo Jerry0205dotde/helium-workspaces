@@ -796,6 +796,21 @@ test('Scheitert das Eintragen des Schlüssels, versucht es der Start des Service
   w = b.startWorker('startup');
   await w.settle();
   assert.equal(sent(), 5);
+  // Weckt erst das Popup den Service Worker, versucht es das Popup trotzdem sofort
+  const held = b.fail('storage.session.get', { hold: true, when: (k) => Array.isArray(k) && k.includes('keyFailedAt') });
+  w = b.startWorker(null);
+  const popup = w.request({ type: 'token' });
+  await w.advance(0);
+  held.release();
+  await ok(popup);
+  await w.settle();
+  assert.equal(sent(), 6);
+  // Ohne Kontakt zum Host bleibt die Angabe, ob er angemeldet ist, wie sie ist
+  b.nativeHost = null;
+  assert.equal((await ok(w.request({ type: 'token' }))).nativeHost, false);
+  w = b.startWorker(null);
+  await w.settle();
+  assert.equal(b.local.data.nativeHost, false);
 });
 
 // Ohne native-host.sh zeigt das Popup keine Hinweise auf install.sh (#357)
