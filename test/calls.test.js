@@ -221,11 +221,11 @@ test('40 Tabs aus der Sicherung nachlegen: Sicherungen und Symbole (#346)', asyn
   await w.settle();
   check(env, { A: ['a1'], B: tabs });
   const counts = { backups: backups(n), updateAllIcons: icons.calls, windowsGetAll: n('windows.getAll') };
-  within(counts, { backups: 37, updateAllIcons: 34, windowsGetAll: 125 });
+  within(counts, { backups: 8, updateAllIcons: 6, windowsGetAll: 61 });
 
   // 7 Wellen zu höchstens 6 Tabs, die erste beim Wechsel: je Welle einmal die Symbole und eine
   // Sicherung, dazu je Welle höchstens eine nach dem Entladen der fertig geladenen (unloadRestored)
-  await t.test('Ziel: Sicherung und Symbole einmal je Welle statt je Tab', { todo: '#346' }, () => {
+  await t.test('Ziel: Sicherung und Symbole einmal je Welle statt je Tab', () => {
     within(counts, { backups: 14, updateAllIcons: 8 });
   });
 });

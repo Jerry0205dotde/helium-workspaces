@@ -183,6 +183,13 @@ function addLater(backup, wsId, later, from = null) {
   return !!b.later;
 }
 
+// Ein fertig geladener Tab macht einen Platz frei. Meist laden mehrere kurz nacheinander
+// fertig: einmal nachlegen, für alle freien Plätze zugleich, statt je Tab samt Symbolen und
+// voller Sicherung (#346). Kurz, damit freie Plätze nicht lange leer bleiben: Bei 30 Tabs in
+// echtem Chromium hielten 300 ms (höchstens 2 s) den Aufbau um zwei Drittel auf, 100 ms
+// (höchstens 500 ms) kaum, bei einem Drittel der Durchläufe
+const scheduleFeed = () => debounce('feed', 100, feedLater, 500);
+
 // Falls kein Tab fertig lädt und feedLater deshalb nicht anstößt
 function feedSoon() {
   clearTimeout(feedTimer);
@@ -199,9 +206,14 @@ let feedTimer = null;
 async function feedLater() {
   clearTimeout(feedTimer);
   const failed = new Map();
-  if ((await getPending()) || (await getPendingStash()) || (await getPendingMove())) return { failed, pinnedFailed: 0 };
-  if ((await chrome.storage.session.get('pendingStart')).pendingStart) return { failed, pinnedFailed: 0 }; // restoreStart setzt fort
-  if ((await chrome.storage.local.get('pendingDelete')).pendingDelete) return { failed, pinnedFailed: 0 }; // resumeDelete zuerst
+  // Alle Vermerke in einem Zugriff je Speicher (#305). restoreStart setzt einen Aufbau nach
+  // dem Start fort, resumeDelete kommt vor allem anderen
+  const { local, session } = await getMarks();
+  if (session.pendingSwitch || local.pendingSwitch || local.pendingStash || local.pendingMove) return { failed, pinnedFailed: 0 };
+  if (session.pendingStart || local.pendingDelete) return { failed, pinnedFailed: 0 };
+  // Nichts zurückgestellt, wie nach den meisten Abgleichen: ohne Blick auf die Fenster (#346)
+  const { backup: before, pinnedLater: pinnedBefore } = await getBackup();
+  if (!local.pendingFeed && !pinnedBefore.length && !Object.values(before).some((b) => b?.later?.length)) return { failed, pinnedFailed: 0 };
   const addFailed = (ws, n) => n && failed.set(ws, (failed.get(ws) || 0) + n);
   let pinnedFailed = 0;
   let changed = false;
