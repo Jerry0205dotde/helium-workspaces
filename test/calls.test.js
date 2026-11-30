@@ -46,7 +46,7 @@ function within(counts, limits) {
   for (const [k, max] of Object.entries(limits)) assert.ok(counts[k] <= max, `${k}: ${counts[k]} statt höchstens ${max}`);
 }
 
-test('Tab aktivieren: ein Lese- und ein Schreibzugriff auf storage.session, keine Fenster (#349)', async (t) => {
+test('Tab aktivieren: ein Lese- und ein Schreibzugriff auf storage.session, nur lastTab, und nur bei Änderung (#349)', async () => {
   const env = await setup({ workspaces: { A: ['a1', 'a2'], B: ['b1'] } });
   const { b, w, win } = env;
   await w.settle();
@@ -70,13 +70,72 @@ test('Tab aktivieren: ein Lese- und ein Schreibzugriff auf storage.session, kein
   const again = counter(b);
   b.fire('tabs.onActivated', { tabId: a2, windowId: win });
   await w.settle();
-  within(count(again), { windowsGetAll: 0, sessionGet: 1, sessionSet: 1, local: 0, tabsGet: 1 });
-  const againSets = again('storage.session.set');
+  within(count(again), { windowsGetAll: 0, sessionGet: 1, sessionSet: 0, local: 0, tabsGet: 0 });
+  assert.deepEqual(written, [['lastTab']]);
+});
 
-  await t.test('Ziel: nur lastTab geschrieben, und nur, wenn er sich ändert', { todo: '#349' }, () => {
-    assert.deepEqual(written, [['lastTab']]);
-    assert.equal(againSets, 0);
-  });
+// Die Abläufe dazu prüft windows.test.js: Ein geschlossener Tab im Hauptfenster löst keinen
+// Abgleich aus, die geschlossene Ablage-Seite einer Ablage schon
+const reads = (n, area, key) => n(`storage.${area}.get`, (k) => [].concat(k ?? []).includes(key));
+
+test('Tabs schließen und anlegen: stashWins und startCopies nicht je Tab gelesen (#349)', async () => {
+  const env = await setup({ workspaces: { A: many('a', 12), B: ['b1'] } });
+  const { b, w, win } = env;
+  await w.settle();
+  const n = counter(b);
+  const reconcile = spy(w, 'reconcile');
+  for (let i = 0; i < 10; i++) {
+    await b.chrome.tabs.remove(where(env, `a${i}`).tab.id);
+    await b.chrome.tabs.create({ windowId: win, url: url(`n${i}`), active: false });
+  }
+  await w.advance(MIN);
+  within({ stashWins: reads(n, 'local', 'stashWins'), startCopies: reads(n, 'session', 'startCopies'), reconcile: reconcile.calls }, { stashWins: 0, startCopies: 0, reconcile: 0 });
+});
+
+test('Service Worker startet ohne Fälliges: die Sicherung nicht gelesen (#349)', async () => {
+  const env = await setup({ workspaces: { A: many('a', 3), B: many('b', 3) } });
+  const { b } = env;
+  // Nach den ersten 20 s (entriesUntil) ist nur noch ein unterbrochener Vermerk fällig
+  await env.w.advance(MIN);
+  const n = counter(b);
+  const w = b.startWorker(null);
+  await w.settle();
+  within({ backup: reads(n, 'local', 'backup'), windowsGetAll: n('windows.getAll') }, { backup: 0, windowsGetAll: 0 });
+});
+
+test('Wechsel legt eine Ablage an: kein Abgleich für das eigene Fenster (#349)', async () => {
+  const env = await setup({ workspaces: { A: ['a1', 'a2'] } });
+  const { b, w, win } = env;
+  const { id } = await ok(w.request({ type: 'create', name: 'B' }));
+  await w.settle();
+  const reconcile = spy(w, 'reconcile');
+  const windows = b.windows.length;
+  await ok(w.request({ type: 'switch', windowId: win, wsId: id }));
+  await w.advance(MIN);
+  assert.equal(b.windows.length, windows + 1, 'Testfehler: keine neue Ablage');
+  within({ reconcile: reconcile.calls }, { reconcile: 0 });
+  // Ein Fenster, das jemand anderes öffnet, bekommt den Abgleich weiter
+  await b.chrome.windows.create({ url: url('x') });
+  await w.advance(MIN);
+  assert.equal(reconcile.calls, 1);
+});
+
+test('Entladen von 10 Tabs: ein Vermerk für alle, je Tab höchstens ein Speichern (#349)', async () => {
+  const env = await setup({ workspaces: { A: many('a', 10), B: ['b1'] } });
+  const { b, w, win, ids } = env;
+  await ok(w.request({ type: 'unloadAfter', minutes: 5 }));
+  await ok(w.request({ type: 'switch', windowId: win, wsId: ids.B }));
+  await w.settle();
+  const n = counter(b);
+  await w.advance(6 * MIN);
+  assert.ok(many('a', 10).every((x) => where(env, x).tab.discarded), 'nicht alle entladen');
+  const counts = {
+    discardingSet: n('storage.local.set', (o) => 'discarding' in o),
+    discardingRemove: n('storage.local.remove', (k) => [].concat(k).includes('discarding')),
+    localSet: n('storage.local.set'),
+  };
+  // Je entladenem Tab mit neuer ID ein Speichern in replaceTabId, dazu Vermerk und Sicherung
+  within(counts, { discardingSet: 1, discardingRemove: 1, localSet: 10 + 1 + 1 });
 });
 
 test('20 Adressänderungen einer Seite im Abstand von 120 ms: Abbild und Sicherungen (#347)', async (t) => {

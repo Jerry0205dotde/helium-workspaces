@@ -16,7 +16,7 @@ async function ensureStash(wsId, restoreBackup) {
   const b = restoreBackup && (await getBackup()).backup[wsId];
   if (b) await chrome.storage.local.set({ pendingStash: { ws: wsId } });
   try {
-    const win = await chrome.windows.create({ url: `${STASH_PAGE}#${wsId}`, focused: false, state: 'minimized' });
+    const win = await createOwnWindow({ url: `${STASH_PAGE}#${wsId}`, focused: false, state: 'minimized' });
     // Helium ab 0.22 legt die angehefteten Tabs erst danach dazu, vor die Ablage-Seite (#265)
     const tabId = (win.tabs.find(isStashTab) || win.tabs[0]).id;
     if (b) await chrome.storage.local.set({ pendingStash: { ws: wsId, windowId: win.id } });
@@ -302,6 +302,7 @@ async function finishSwitch() {
     const wins = backupWindows.filter((e) => e.id !== p.windowId);
     if (entry) wins.push(entry);
     await chrome.storage.local.set({ lastWs: p.to, stashWins, backupWindows: wins });
+    noteStashWins(stashWins);
     await setPending(null);
     return 'forward';
   });
@@ -515,6 +516,7 @@ async function openLinkInWs(url, wsId, fromWindowId) {
     const { stashWins = {} } = await chrome.storage.local.get('stashWins');
     stashWins[st.windowId] = { ...stashWins[st.windowId], link: true };
     await chrome.storage.local.set({ stashWins });
+    noteStashWins(stashWins);
     const t = await chrome.tabs.create({ windowId: st.windowId, url, active: false });
     await noteArrived([t.id]);
     if (fromWindowId !== undefined) await chrome.windows.update(fromWindowId, { focused: true }).catch(() => {});
