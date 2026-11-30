@@ -141,6 +141,66 @@ async function saveSess(s) {
   await chrome.storage.session.set(s);
 }
 
+// Ein Wert aus dem Speicher, den häufige Ereignisse brauchen, im Service Worker gehalten statt
+// je Ereignis gelesen (#349): beim ersten Bedarf nach dem Start gelesen, danach von jedem
+// nachgeführt, der ihn schreibt (set, nachdem das Speichern gelang). Nur dieser Service Worker
+// schreibt ihn. Was get liest, während jemand speichert, gilt danach nicht mehr. Ein Schub von
+// Ereignissen gleich nach dem Start liest ihn einmal, nicht je Ereignis.
+function kept(load) {
+  let value;
+  let known = false;
+  let gen = 0;
+  let loading = null;
+  return {
+    async get() {
+      if (known) return value;
+      const g = gen;
+      const p = (loading ??= load());
+      let v;
+      try {
+        v = await p;
+      } finally {
+        if (loading === p) loading = null;
+      }
+      if (g !== gen) return value;
+      value = v;
+      known = true;
+      return v;
+    },
+    set(v) {
+      gen++;
+      value = v;
+      known = true;
+    },
+  };
+}
+
+// Fenster, die die Erweiterung selbst anlegt (Ablagen in ensureStash), brauchen nicht den
+// Abgleich wie ein neues Fenster (#349). windows.onCreated kommt vor oder nach der Antwort von
+// windows.create: creatingWins hält die laufenden Aufrufe, ownWins ihre IDs, bis das Ereignis kam.
+const creatingWins = new Set();
+const ownWins = new Set();
+
+async function createOwnWindow(opts) {
+  let done;
+  const settled = new Promise((r) => (done = r));
+  creatingWins.add(settled);
+  try {
+    const win = await chrome.windows.create(opts);
+    ownWins.add(win.id);
+    return win;
+  } finally {
+    creatingWins.delete(settled);
+    done();
+  }
+}
+
+// Das Ereignis eines eigenen Fensters kommt, während dessen Aufruf läuft oder danach
+async function onWindowCreated(id) {
+  if (creatingWins.size) await Promise.all([...creatingWins]);
+  if (!ownWins.delete(id)) scheduleReconcile();
+}
+
 // storage.session hat eine feste Größe: 10 MB, in Chrome vor Version 112 nur 1 MB. Ist sie
 // voll, scheitert jedes Speichern des Laufzeitzustands: Wechsel brechen ab, und neue
 // Fenster kommen nicht mehr in die Sicherung. Bei 1 MB zeigt das Popup einen Hinweis,
@@ -208,6 +268,8 @@ async function failedCounts() {
 // zählt das spätere.
 async function setLocal(items) {
   if (!('backup' in items)) return chrome.storage.local.set(items);
+  // Für reconcileDue: ob Tabs zum Nachlegen warten, ohne dafür die ganze Sicherung zu lesen (#349)
+  items = { ...items, hasLater: Object.values(items.backup || {}).some((b) => b?.later?.length > 0) };
   const gen = ++backupGen;
   await chrome.storage.local.set(items);
   if (gen === backupGen) failedCache = { gen: ++backupGen, counts: countFailed(items.backup) };

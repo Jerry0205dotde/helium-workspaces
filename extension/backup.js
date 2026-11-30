@@ -123,6 +123,11 @@ function pinnedOf(mains, groups) {
   return out;
 }
 
+// IDs der Ablage-Fenster aus stashWins als Strings, für tabs.onRemoved (#349). Jeder, der
+// stashWins schreibt, führt sie nach.
+const stashWinIds = kept(async () => new Set(Object.keys((await chrome.storage.local.get('stashWins')).stashWins || {})));
+const noteStashWins = (stashWins) => stashWinIds.set(new Set(Object.keys(stashWins || {})));
+
 // Hält stashWins für eine einzelne Ablage aktuell (beim Anlegen, Ersetzen oder Verschieben),
 // bevor der nächste volle Snapshot läuft.
 async function rememberStashWin(windowId, wsId, tabIds) {
@@ -131,6 +136,7 @@ async function rememberStashWin(windowId, wsId, tabIds) {
   if (cur && cur.ws === wsId && cur.tabs.length === tabIds.length && cur.tabs.every((id, i) => id === tabIds[i])) return;
   stashWins[windowId] = { ws: wsId, tabs: tabIds };
   await chrome.storage.local.set({ stashWins });
+  noteStashWins(stashWins);
 }
 
 // Sichert den Inhalt aller Workspaces, falls ein Fenster verloren geht
@@ -190,6 +196,7 @@ async function snapshot(gone) {
 
   try {
     await setLocal({ backup, stashWins, backupWindows, backupPinned: pinnedOf(mains, groups) });
+    noteStashWins(stashWins);
   } catch (e) {
     // Etwa wegen voller Speichergrenze. Die Sicherung bleibt auf dem alten Stand, das
     // Popup weist darauf hin, bis wieder eine gelingt.

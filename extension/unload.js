@@ -84,11 +84,13 @@ async function restoredLoading() {
 // neue ID wird gleich nachgezogen, nicht erst über tabs.onReplaced: Eine Aktion, die schon
 // in serial() wartet, liefe sonst noch mit der alten. Bis sie in stashWins steht, steht die
 // alte ID in 'discarding'. Lädt die Erweiterung in dieser Lücke neu, erkennt repairStashes
-// daran die Ablage, deren letzter gemerkter Tab gerade entladen wurde (#272).
+// daran die Ablage, deren letzter gemerkter Tab gerade entladen wurde (#272). Den Vermerk
+// setzt der Aufrufer mit markDiscarding(), für mehrere Tabs einmal (#349).
 // Gibt den entladenen Tab zurück, sonst null
+const discardable = (t) => !t.active && !t.discarded && !!t.url;
+
 async function discard(t) {
-  if (t.active || t.discarded || !t.url) return null;
-  await chrome.storage.local.set({ discarding: t.id });
+  if (!discardable(t)) return null;
   ownDiscards.set(t.id, null);
   const d = await chrome.tabs.discard(t.id).catch((e) => console.warn('[workspaces] Tab nicht entladbar:', t.url, e));
   // Erst danach eingetragen: Scheitert replaceTabId, zieht tabs.onReplaced die ID nach
@@ -96,7 +98,6 @@ async function discard(t) {
     await replaceTabId(t.id, d.id);
     ownDiscards.set(t.id, d.id);
   } else ownDiscards.delete(t.id);
-  await chrome.storage.local.remove('discarding');
   if (!d) return null;
   if (t.mutedInfo?.muted) await chrome.tabs.update(d.id, { muted: true }).catch(() => {});
   return d;
@@ -110,6 +111,16 @@ async function discard(t) {
 // tabs.discard, und die neue ID wird hier nachgezogen. Chromium 151 behält die ID beim
 // Entladen; dann kommt kein tabs.onReplaced, und es gibt nichts zu sichern.
 const ownDiscards = new Map();
+
+// Führt fn mit dem Vermerk 'discarding' für die Tabs ids aus, die es entladen kann. Scheitert
+// fn, bleibt der Vermerk, und der Abgleich sichert danach (reconcileDue).
+async function markDiscarding(ids, fn) {
+  if (!ids.length) return fn();
+  await chrome.storage.local.set({ discarding: ids });
+  const r = await fn();
+  await chrome.storage.local.remove('discarding');
+  return r;
+}
 
 async function replacedWhileDiscarding(from, to) {
   const done = ownDiscards.get(from) === to;
@@ -129,7 +140,8 @@ async function loadIfDiscarded(tabId) {
 async function unloadRestored(tabId) {
   if (await getPending()) return;
   const t = await chrome.tabs.get(tabId).catch(() => null);
-  const d = t && (await discard(t));
+  if (!t || !discardable(t)) return;
+  const d = await markDiscarding([t.id], () => discard(t));
   if (d && d.id !== t.id) scheduleSnapshot();
 }
 
@@ -205,19 +217,27 @@ async function unloadStashes() {
   // silentPending je Tab neu lesen: Es kann sich während des Entladens noch füllen
   const heard = (t) => !t.mutedInfo?.muted && (t.audible || recent(silentPending[t.id] ?? silentSince[t.id] ?? -Infinity));
   const next = {};
-  let unloaded = 0;
-  let replaced = false;
+  const due = [];
   for (const [ws, w] of stash) {
     next[ws] = stashedAt[ws] ?? now;
     if (recent(next[ws])) continue;
-    for (const t of stashTabsOf(w)) {
-      if (unloaded >= UNLOAD_BATCH || heard(t) || recent(arrivedAt[t.id] ?? -Infinity)) continue;
-      const d = await discard(t);
-      if (!d) continue;
-      unloaded++;
-      if (d.id !== t.id) replaced = true;
-    }
+    for (const t of stashTabsOf(w)) if (discardable(t) && !heard(t) && !recent(arrivedAt[t.id] ?? -Infinity)) due.push(t);
   }
+  let unloaded = 0;
+  let replaced = false;
+  // Ein Vermerk für alle, die in Frage kommen, statt einer je Tab (#349)
+  await markDiscarding(
+    due.map((t) => t.id),
+    async () => {
+      for (const t of due) {
+        if (unloaded >= UNLOAD_BATCH || heard(t)) continue;
+        const d = await discard(t);
+        if (!d) continue;
+        unloaded++;
+        if (d.id !== t.id) replaced = true;
+      }
+    },
+  );
   if (replaced) scheduleSnapshot();
   // Ältere Zeitpunkte verschonen niemanden mehr
   const fresh = (o) => Object.fromEntries(Object.entries(o).filter(([, at]) => recent(at)));
@@ -236,7 +256,9 @@ async function replaceTabId(from, to) {
     chrome.storage.session.get(sessionKeys),
     chrome.storage.local.get(localKeys),
   ]);
+  // Je Speicher ein Zugriff für alles, was die alte ID enthielt (#349)
   const changed = {};
+  const changedLocal = {};
   for (const [ws, id] of Object.entries(lastTab)) {
     if (id !== from) continue;
     lastTab[ws] = to;
@@ -247,14 +269,13 @@ async function replaceTabId(from, to) {
     delete tabOrigin[from];
     changed.tabOrigin = tabOrigin;
   }
-  if (Object.keys(changed).length) await chrome.storage.session.set(changed);
-  // wie getPending()
+  // wie getPending() und setPending()
   const p = pendingSwitch || local.pendingSwitch || null;
-  if (p?.oldTabs.includes(from)) await setPending({ ...p, oldTabs: p.oldTabs.map(swap) });
-  if (r) await chrome.storage.session.set({ pendingRetry: { ...r, open: r.open.map((x) => ({ ...x, id: swap(x.id) })) } });
-  if (ps) await chrome.storage.session.set({ pendingStart: { ...ps, known: ps.known.map(swap), blank: swap(ps.blank) } });
+  if (p?.oldTabs.includes(from)) changed.pendingSwitch = changedLocal.pendingSwitch = { ...p, oldTabs: p.oldTabs.map(swap) };
+  if (r) changed.pendingRetry = { ...r, open: r.open.map((x) => ({ ...x, id: swap(x.id) })) };
+  if (ps) changed.pendingStart = { ...ps, known: ps.known.map(swap), blank: swap(ps.blank) };
   if (startCopies) {
-    await chrome.storage.session.set({
+    Object.assign(changed, {
       startCopies: startCopies.map((c) => ({ ...c, id: swap(c.id) })),
       startFed: startFed.map((c) => ({ ...c, id: swap(c.id) })),
       startSeen: (startSeen || []).map(swap),
@@ -262,20 +283,17 @@ async function replaceTabId(from, to) {
     });
   }
   const { stashMuted, pendingFeed: f, stashWins, pendingMove, pendingDelete: d } = local;
-  if (stashMuted?.includes(from)) await chrome.storage.local.set({ stashMuted: stashMuted.map(swap) });
-  if (f?.known.includes(from)) await chrome.storage.local.set({ pendingFeed: { ...f, known: f.known.map(swap) } });
-  if (stashWins) {
-    let hit = false;
-    for (const rec of Object.values(stashWins)) {
-      if (rec.tabs?.includes(from)) {
-        rec.tabs = rec.tabs.map(swap);
-        hit = true;
-      }
-    }
-    if (hit) await chrome.storage.local.set({ stashWins });
+  if (stashMuted?.includes(from)) changedLocal.stashMuted = stashMuted.map(swap);
+  if (f?.known.includes(from)) changedLocal.pendingFeed = { ...f, known: f.known.map(swap) };
+  for (const rec of Object.values(stashWins || {})) {
+    if (!rec.tabs?.includes(from)) continue;
+    rec.tabs = rec.tabs.map(swap);
+    changedLocal.stashWins = stashWins;
   }
-  if (pendingMove?.tabs?.includes(from)) await setPendingMove({ ...pendingMove, tabs: pendingMove.tabs.map(swap) });
+  if (pendingMove?.tabs?.includes(from)) changedLocal.pendingMove = { ...pendingMove, tabs: pendingMove.tabs.map(swap) };
   if (d?.groups.some((g) => g.tabIds.includes(from))) {
-    await chrome.storage.local.set({ pendingDelete: { ...d, groups: d.groups.map((g) => ({ ...g, tabIds: g.tabIds.map(swap) })) } });
+    changedLocal.pendingDelete = { ...d, groups: d.groups.map((g) => ({ ...g, tabIds: g.tabIds.map(swap) })) };
   }
+  if (Object.keys(changed).length) await chrome.storage.session.set(changed);
+  if (Object.keys(changedLocal).length) await chrome.storage.local.set(changedLocal);
 }

@@ -34,7 +34,7 @@ importScripts(
 
 // ---------------------------------------------------------------- Ereignisse
 
-chrome.windows.onCreated.addListener(() => scheduleReconcile(), { windowTypes: ['normal'] });
+chrome.windows.onCreated.addListener((win) => onWindowCreated(win.id), { windowTypes: ['normal'] });
 chrome.windows.onRemoved.addListener((id) => serial(() => onWindowRemoved(id)), { windowTypes: ['normal'] });
 
 // Beim Beenden kommen noch Fokuswechsel, deren Speichern dann scheitert. Das ist harmlos.
@@ -58,17 +58,20 @@ chrome.windows.onFocusChanged.addListener((winId) => {
   });
 });
 
+// Geschrieben wird nur lastTab, und nur, wenn er sich ändert: Ein Tastenkürzel wartet hinter
+// jeder Aktivierung, etwa bei gehaltenem Strg+Tab (#349)
 chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
   if (switching) return;
   serial(async () => {
-    const tab = await chrome.tabs.get(tabId).catch(() => null);
-    const s = await sess();
-    const ws = s.windowWs[windowId];
+    const { windowWs = {}, lastTab = {} } = await chrome.storage.session.get(['windowWs', 'lastTab']);
+    const ws = windowWs[windowId];
     if (!ws) return showStashTab(tabId);
+    if (lastTab[ws] === tabId) return;
     // Angeheftete Tabs gehören allen Workspaces und werden beim Wechsel nicht geholt
+    const tab = await chrome.tabs.get(tabId).catch(() => null);
     if (!tab || tab.pinned) return;
-    s.lastTab[ws] = tabId;
-    await saveSess(s);
+    lastTab[ws] = tabId;
+    await chrome.storage.session.set({ lastTab });
   });
 });
 
@@ -96,7 +99,7 @@ chrome.tabs.onCreated.addListener(async (tab) => {
   if (switching) {
     ownTabs.add(tab.id);
     // dropStartCopies speichert sie, bevor ein Neustart des Service Workers sie vergisst
-    if ((await chrome.storage.session.get('startCopies')).startCopies) scheduleReconcile();
+    if (await startCopiesKept.get()) scheduleReconcile();
     return;
   }
   scheduleSnapshot();
@@ -104,7 +107,7 @@ chrome.tabs.onCreated.addListener(async (tab) => {
   if (s.windowWs[tab.windowId]) await setTabIcon(tab.id, s.windowWs[tab.windowId]);
   else await scheduleMute();
   // Wiederhergestellte Tabs ohne neues Fenster: dropStartCopies prüfen
-  if ((await chrome.storage.session.get('startCopies')).startCopies) scheduleReconcile();
+  if (await startCopiesKept.get()) scheduleReconcile();
 });
 
 chrome.tabs.onRemoved.addListener((tabId, info) => {
@@ -119,9 +122,9 @@ chrome.tabs.onRemoved.addListener((tabId, info) => {
   if (!switching) noteClosed(tabId, info.windowId);
   // Nur ein Tab aus einer Ablage kann ihre Ablage-Seite gewesen sein; der Abgleich macht
   // das Fenster dann wieder zur Ablage. Ein Tab im Hauptfenster braucht keinen Abgleich.
-  chrome.storage.local
-    .get('stashWins')
-    .then(({ stashWins }) => stashWins?.[info.windowId] && scheduleReconcile())
+  stashWinIds
+    .get()
+    .then((ids) => ids.has(String(info.windowId)) && scheduleReconcile())
     .catch(() => scheduleReconcile());
 });
 chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
@@ -376,6 +379,7 @@ chrome.runtime.onStartup.addListener(() =>
     // Fenster- und Tab-IDs gelten nur innerhalb einer Browsersitzung. Gelöschte
     // Workspaces lassen sich nur bis zum nächsten Browserstart zurückholen.
     await chrome.storage.local.remove(['stashWins', 'stashMuted', 'deleted', 'pendingFeed', 'pendingStash', 'pendingMove', 'discarding', 'pendingSwitch', 'pendingDelete']);
+    noteStashWins(null);
     // Unterscheidet echten Browserstart vom Neuladen der Erweiterung (repairFromBackup)
     await chrome.storage.session.set({ browserStart: true });
     const { backupWindows } = await chrome.storage.local.get('backupWindows');

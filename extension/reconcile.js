@@ -106,7 +106,7 @@ async function repairStashes() {
     const pinnedBlank = blank && w.tabs.length === 1 && w.tabs[0].pinned && isNewTab(w.tabs[0]) ? w.tabs : [];
     const fed = feeding?.windowId === w.id && feeding.ws === rec.ws;
     // Ein gemerkter Tab wurde gerade entladen und hat eine neue ID, die stashWins noch nicht kennt
-    const replaced = ids.has(discarding);
+    const replaced = [].concat(discarding ?? []).some((id) => ids.has(id));
     // Ein Link wird gerade in die Ablage geöffnet (openLinkInWs), stashWins kennt seinen Tab noch nicht
     if (!blank && !fed && !fromStash && !replaced && !rec.link && !w.tabs.some((t) => ids.has(t.id) || incoming.includes(t.id))) continue;
     await moving(async () => {
@@ -161,13 +161,17 @@ async function unpinMarks(shared) {
 // nach einer gescheiterten Sicherung sichtbar sind oder zurückgestellte Tabs warten (#301).
 async function reconcileDue() {
   const session = ['entriesUntil', 'snapshotDue', 'pendingSwitch', 'pendingStart', 'pendingRetry', 'startCopies', 'keepShown'];
-  const local = ['pendingSwitch', 'pendingStash', 'pendingMove', 'pendingFeed', 'pendingDelete', 'discarding', 'pinnedLater', 'backup'];
+  const local = ['pendingSwitch', 'pendingStash', 'pendingMove', 'pendingFeed', 'pendingDelete', 'discarding', 'pinnedLater', 'hasLater'];
   const { entriesUntil, ...ses } = await chrome.storage.session.get(session);
   if (entriesUntil === undefined || Date.now() <= entriesUntil) return true;
   if (Object.values(ses).some((v) => v !== undefined && v !== null)) return true;
-  const { backup, pinnedLater, ...loc } = await chrome.storage.local.get(local);
+  const { hasLater, pinnedLater, ...loc } = await chrome.storage.local.get(local);
   if (Object.values(loc).some((v) => v !== undefined && v !== null)) return true;
-  return !!pinnedLater?.length || Object.values(backup || {}).some((b) => b.later?.length);
+  if (pinnedLater?.length) return true;
+  // hasLater schreibt setLocal mit jeder Sicherung (#349), eine ältere Version noch nicht
+  if (hasLater !== undefined) return hasLater;
+  const { backup } = await chrome.storage.local.get('backup');
+  return Object.values(backup || {}).some((b) => b.later?.length);
 }
 
 let resumeTries = 0;
@@ -466,6 +470,7 @@ async function buildStart(plan, havePinned = [], haveTabs = [], gonePinned = [],
       startCopiesUntil: Date.now() + 60000,
       startWs: wsId,
     });
+    startCopiesKept.set(true);
   });
 }
 
@@ -522,12 +527,15 @@ async function resumeStart() {
 // Teil der Tabs: Was es über die Kopien hinaus zurückbringt, schließt die seither
 // nachgelegten Tabs (startFed) und wird nicht mehr nachgelegt; der Rest kommt weiter.
 const START_BURST = 5000;
+// Ob startCopies in storage.session steht: Jeder neue Tab fragt das (#349)
+const startCopiesKept = kept(async () => !!(await chrome.storage.session.get('startCopies')).startCopies);
 async function dropStartCopies(s, stash) {
   const keys = ['startCopies', 'startSeen', 'startCopiesUntil', 'startNew', 'startWs', 'startFed'];
   const { startCopies, startSeen, startCopiesUntil, startNew = {}, startWs, startFed = [] } = await chrome.storage.session.get(keys);
   if (!startCopies || !(Date.now() <= startCopiesUntil)) {
     ownTabs.clear();
     if (startCopies) await chrome.storage.session.remove(keys);
+    startCopiesKept.set(false);
     return false;
   }
   const tabs = await chrome.tabs.query({});
@@ -550,6 +558,7 @@ async function dropStartCopies(s, stash) {
   // noch nicht (alle) wiederhergestellt, oder nur einzeln selbst geöffnet
   if (live.length && (missingIn(want, have).length || burst.length < Math.max(live.length, 2))) return false;
   await chrome.storage.session.remove(keys);
+  startCopiesKept.set(false);
   if (!live.length) return false;
   // Von Chromium zurückgebracht, aber keine der Kopien (je Workspace und Adresse gezählt)
   const extra = new Map();
