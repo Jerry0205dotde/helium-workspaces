@@ -79,21 +79,21 @@ function scheduleSnapshot(tab = null) {
 // für die schon wartenden Adressänderungen.
 const URL_MAX = 15000;
 
-// Kennt das Abbild den Tab nicht (etwa in einer Ablage, die es nicht enthält), frischt es
-// erst auf, wenn IMAGE_QUIET ms lang keine Adressänderung kam, spätestens nach IMAGE_MAX ms
-const IMAGE_QUIET = 200;
-const IMAGE_MAX = 2000;
+// Kennt das Abbild das Fenster nicht (etwa eine Ablage, oder nach einem Neustart des
+// Service Workers noch gar keins), frischt es auf, höchstens aber alle IMAGE_GAP ms
+const IMAGE_GAP = 2000;
 let imageTimer = null;
-let imageDue = Infinity;
+let imageAt = -Infinity;
 function refreshImageSoon() {
-  imageDue = Math.min(imageDue, Date.now() + IMAGE_MAX);
-  clearTimeout(imageTimer);
-  imageTimer = setTimeout(refreshImageNow, Math.max(0, Math.min(IMAGE_QUIET, imageDue - Date.now())));
+  if (imageTimer) return;
+  const wait = imageAt + IMAGE_GAP - Date.now();
+  if (wait <= 0) refreshImageNow();
+  else imageTimer = setTimeout(refreshImageNow, wait);
 }
 function refreshImageNow() {
   clearTimeout(imageTimer);
   imageTimer = null;
-  imageDue = Infinity;
+  imageAt = Date.now();
   refreshImage();
 }
 
@@ -101,12 +101,15 @@ function imageTab(tab) {
   if (isClosing(tab.windowId)) return; // sein Abbild bleibt, wie es war
   const entry = image.get(tab.windowId);
   const i = entry?.win.tabs.findIndex((t) => t.id === tab.id) ?? -1;
-  if (i < 0) return refreshImageSoon();
-  if (isStashTab(tab)) return refreshImageNow(); // das Fenster wird zur Ablage
-  // Ein neues Fensterobjekt: snapshot() rechnet womöglich noch mit dem bisherigen
-  entry.win = { ...entry.win, tabs: entry.win.tabs.with(i, tab) };
-  // Eine laufende Abfrage kann älter sein als das Ereignis und den Tab zurücksetzen
-  if (imaging) imageAgain = true;
+  // Ein neuer Tab, den die laufende Abfrage womöglich noch nicht kennt
+  if (i < 0 && entry && imaging) imageAgain = true;
+  else if (i < 0) refreshImageSoon();
+  else {
+    // Ein neues Fensterobjekt: snapshot() rechnet womöglich noch mit dem bisherigen
+    entry.win = { ...entry.win, tabs: entry.win.tabs.with(i, tab) };
+    // Eine laufende Abfrage kann älter sein als das Ereignis und den Tab zurücksetzen
+    if (imaging) imageAgain = true;
+  }
 }
 
 // Hat die Aktion den Stand inzwischen selbst gesichert, schreibt die verzögerte Sicherung
@@ -217,6 +220,7 @@ async function snapshot(gone) {
   const at = changes;
   const cfg = await getConfig();
   const s = await sess();
+  const scanned = changes;
   const { stash, mains: live } = await scan();
   const groupList = await chrome.tabGroups.query({});
   // Ein schließendes Fenster verliert seine Tabs einzeln: stattdessen sein Abbild sichern
@@ -229,7 +233,11 @@ async function snapshot(gone) {
   // Ohne (zugeordnete) Hauptfenster ist der Zustand im Übergang (Start, Beenden,
   // neues Fenster): alte Sicherung behalten, reconcile sichert danach.
   if (!mains.length || mains.some((w) => !s.windowWs[w.id])) return false;
-  if (!gone) remember(live, groupList, true);
+  if (!gone) {
+    remember(live, groupList, true);
+    // Seit scan() eingetroffene Adressänderungen (imageTab) nicht mit live überschreiben
+    if (changes > scanned) refreshImageNow();
+  }
   const { backup } = await getBackup();
   const groups = new Map([...(gone?.groups || []), ...imageGroups, ...groupList.map((g) => [g.id, g])]);
 

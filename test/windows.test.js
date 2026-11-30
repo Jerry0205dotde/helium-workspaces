@@ -453,6 +453,46 @@ test('Nach einem Neustart des Service Workers: Tab geöffnet, dann gleich das le
   check(env, { ...ALL, A: [...SPEC.workspaces.A, 'a4'] });
 });
 
+// Nach dem Neustart ist das Abbild leer: die erste Adressänderung füllt es sofort (#347)
+test('Nach einem Neustart des Service Workers: Adresse geändert, dann gleich das letzte Fenster geschlossen', async () => {
+  const env = await setup(SPEC);
+  const { b, win } = env;
+  const w = b.startWorker();
+  await w.settle();
+  const nav = { url: url('a5') };
+  await b.chrome.tabs.update(where(env, 'a1').tab.id, nav);
+  b.calls = b.calls.filter((c) => !(c.name === 'tabs.update' && c.args[1]?.url === nav.url));
+  await w.advance(50);
+  await b.closeWindowByX(win);
+  await w.settle();
+  assert.equal(b.windows.length, 0, 'Ablage-Fenster wurden nicht geschlossen');
+  b.restart();
+  await b.startWorker('startup').settle();
+  check(env, { ...ALL, A: ['a5', ...SPEC.workspaces.A.slice(1)] });
+});
+
+// Eine Adressänderung, während die Sicherung noch die Gruppen abfragt: deren älterer Stand
+// der Fenster überschreibt sie im Abbild nicht (#347)
+test('Adresse geändert, während die Sicherung läuft, dann gleich das letzte Fenster geschlossen', async () => {
+  const env = await setup(SPEC);
+  const { b, w, win } = env;
+  await w.settle();
+  await b.chrome.tabs.create({ windowId: win, url: url('a4'), active: false });
+  await w.advance(100);
+  const nav = { url: url('a5') };
+  const a1 = where(env, 'a1').tab.id;
+  // Die nächste Gruppenabfrage ist die der verzögerten Sicherung
+  const hit = b.during('tabGroups.query', () => b.chrome.tabs.update(a1, nav));
+  await w.advance(250);
+  assert.equal(hit.hits, 1, 'die Sicherung hat die Gruppen nicht abgefragt');
+  b.calls = b.calls.filter((c) => !(c.name === 'tabs.update' && c.args[1]?.url === nav.url));
+  await b.closeWindowByX(win);
+  await w.settle();
+  b.restart();
+  await b.startWorker('startup').settle();
+  check(env, { ...ALL, A: ['a5', ...SPEC.workspaces.A.slice(1), 'a4'] });
+});
+
 test('Eine veraltete Gruppenantwort überschreibt keine neueren Gruppenangaben im Abbild', async () => {
   const env = await setup(SPEC);
   const { b, w, win } = env;

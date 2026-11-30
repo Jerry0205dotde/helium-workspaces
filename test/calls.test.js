@@ -162,7 +162,7 @@ test('20 Adressänderungen einer Seite im Abstand von 120 ms: Abbild und Sicheru
     await w.advance(120);
   }
   const during = { windowsGetAll: n('windows.getAll'), tabGroupsQuery: n('tabGroups.query') };
-  within(during, { windowsGetAll: 2, tabGroupsQuery: 2 });
+  within(during, { windowsGetAll: 0, tabGroupsQuery: 0 });
   // Danach ist die letzte Adresse gesichert
   await w.advance(MIN);
   assert.ok(b.local.data.backup[ids.A].shown.some((e) => e.url === url('a1-19')), 'letzte Adresse nicht gesichert');
