@@ -156,20 +156,24 @@ chrome.tabGroups.onUpdated.addListener(() => scheduleSnapshot());
 // Schnell wiederholte Tastenkürzel (#300): Ist die zuletzt eingereihte Aktion ein noch
 // wartender Wechsel derselben Art im selben Fenster, ändert ein weiterer Druck nur dessen
 // Ziel, statt einen eigenen Wechsel einzureihen. Relative Schritte addieren sich, bei 1–9
-// zählt der letzte Druck.
+// zählt der letzte Druck. Ebenso beim Verschieben des aktiven Tabs (tabId, #352), solange
+// derselbe Tab aktiv ist.
 let keyJob = null;
-function keySwitch(windowId, kind, n) {
-  if (keyJob?.windowId === windowId && keyJob.kind === kind && keyJob.seq === userActions) {
+function keySwitch(windowId, kind, n, tabId) {
+  if (keyJob?.windowId === windowId && keyJob.kind === kind && keyJob.tabId === tabId && keyJob.seq === userActions) {
     keyJob.n = kind === 'rel' ? keyJob.n + n : n;
     return;
   }
-  const job = { windowId, kind, n };
+  const job = { windowId, kind, n, tabId };
   // Ab dem Start zählt ein weiterer Druck wieder vom Ergebnis dieses Wechsels aus; scheitert
   // userAction() schon vorher, darf kein Druck mehr in diesen Wechsel fallen
   const done = () => keyJob === job && (keyJob = null);
   userAction(async () => {
     done();
-    if (kind === 'idx') await switchToIndex(windowId, job.n);
+    if (tabId !== undefined) {
+      if (kind === 'idx') await moveTabToIndex(tabId, job.n);
+      else if (job.n) await moveTabRelative(tabId, job.n);
+    } else if (kind === 'idx') await switchToIndex(windowId, job.n);
     else if (job.n) await switchRelative(windowId, job.n);
   }).catch(done);
   job.seq = userActions;
@@ -184,6 +188,14 @@ chrome.commands.onCommand.addListener(async (cmd, tab) => {
   if (cmd === 'last-workspace') userAction(() => switchToLast(windowId));
   const nr = /^switch-([1-9])$/.exec(cmd);
   if (nr) keySwitch(windowId, 'idx', nr[1] - 1);
+  // Den aktiven Tab samt den mit ihm markierten verschieben, wie ↪ im Popup (#352)
+  const move = cmd === 'move-tab-next' || cmd === 'move-tab-prev' || /^move-tab-[1-9]$/.test(cmd);
+  if (!move) return;
+  const tabId = tab?.id ?? (await chrome.tabs.query({ active: true, windowId }))[0]?.id;
+  if (tabId === undefined) return;
+  if (cmd === 'move-tab-next') keySwitch(windowId, 'rel', 1, tabId);
+  else if (cmd === 'move-tab-prev') keySwitch(windowId, 'rel', -1, tabId);
+  else keySwitch(windowId, 'idx', cmd.slice(-1) - 1, tabId);
 });
 
 // Chromium vergibt die vorgeschlagenen Kürzel aus dem Manifest nur beim Installieren und nur,

@@ -104,6 +104,7 @@ Die Erweiterung zum Aktualisieren nicht entfernen und neu hinzufügen. Beim Entf
 | Workspace anlegen, umbenennen, Farbe oder Emoji ändern, löschen | in der Liste |
 | Reihenfolge ändern | in der Liste ziehen |
 | Tab in einen anderen Workspace schieben | Rechtsklick irgendwo auf die Seite, auch auf einen Link, ein Bild oder markierten Text → **Tab in Workspace verschieben**, Rechtsklick auf den Tab in der Tab-Leiste → **In Workspace verschieben** (ab Helium 0.22), oder in der Liste auf ↪ neben dem Ziel |
+| Tab per Tastatur schieben | Kürzel für **Tab in den nächsten Workspace verschieben**, **Tab in den vorherigen Workspace verschieben** oder **Tab verschieben in Workspace 1–9** unter `chrome://extensions/shortcuts` selbst festlegen, siehe [Benutzung im Detail](./docs/usage.de.md#tabs-per-tastatur-verschieben) |
 | Link in einem anderen Workspace öffnen | Rechtsklick auf den Link → **Link in Workspace öffnen**. Der Tab öffnet sich im Hintergrund in einem Fenster, das den Workspace zeigt, sonst in seiner Ablage |
 | Mehrere Tabs auf einmal schieben | Tabs mit <kbd>Strg</kbd> / <kbd>Shift</kbd> markieren, dann wie oben. Ganz markierte Gruppen behalten Titel und Farbe. |
 | Ganze Tab-Gruppe schieben | in einem Tab der Gruppe Rechtsklick auf die Seite oder in der Tab-Leiste Rechtsklick auf einen ihrer Tabs (ab Helium 0.22) → **Gruppe in Workspace verschieben** |

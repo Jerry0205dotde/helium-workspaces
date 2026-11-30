@@ -345,6 +345,26 @@ async function switchToLast(windowId) {
 
 // ---------------------------------------------------------------- Tab verschieben
 
+// Tastenkürzel (#352): den Tab in den Workspace step Plätze weiter in der Liste verschieben,
+// gezählt vom Workspace, den sein Fenster zeigt. Zusammengefasste Drücke können mehr als eine
+// Runde ergeben; landet das Ziel wieder beim eigenen Workspace, bleibt der Tab, wo er ist.
+async function moveTabRelative(tabId, step) {
+  await resumeSwitch();
+  const tab = await chrome.tabs.get(tabId);
+  const cfg = await getConfig();
+  const cur = (await sess()).windowWs[tab.windowId] || cfg.lastWs;
+  const i = cfg.workspaces.findIndex((w) => w.id === cur);
+  const n = cfg.workspaces.length;
+  if (n < 2 || i < 0) return;
+  await moveTabToWs(tabId, cfg.workspaces[(((i + step) % n) + n) % n].id);
+}
+
+// Tab in den Workspace an Stelle i der Liste verschieben (Tastenkürzel 1–9)
+async function moveTabToIndex(tabId, i) {
+  const ws = (await getConfig()).workspaces[i];
+  if (ws) await moveTabToWs(tabId, ws.id);
+}
+
 // Verschiebt den Tab und alle mit ihm markierten Tabs (Strg/Shift), mit group seine
 // ganze Tab-Gruppe. Gruppen, die vollständig mitgehen, bleiben samt Titel und Farbe
 // erhalten; einzelne mitgenommene Tabs einer Gruppe verlassen sie.

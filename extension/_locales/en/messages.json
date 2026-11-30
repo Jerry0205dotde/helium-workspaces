@@ -23,6 +23,15 @@
   "cmdSwitch": {
     "message": "Switch to workspace"
   },
+  "cmdMoveNext": {
+    "message": "Move tab to the next workspace"
+  },
+  "cmdMovePrev": {
+    "message": "Move tab to the previous workspace"
+  },
+  "cmdMove": {
+    "message": "Move tab to workspace"
+  },
   "tabs_one": {
     "message": "$1 tab"
   },

@@ -40,6 +40,17 @@
     "switch-6": { "description": "__MSG_cmdSwitch__ 6" },
     "switch-7": { "description": "__MSG_cmdSwitch__ 7" },
     "switch-8": { "description": "__MSG_cmdSwitch__ 8" },
-    "switch-9": { "description": "__MSG_cmdSwitch__ 9" }
+    "switch-9": { "description": "__MSG_cmdSwitch__ 9" },
+    "move-tab-next": { "description": "__MSG_cmdMoveNext__" },
+    "move-tab-prev": { "description": "__MSG_cmdMovePrev__" },
+    "move-tab-1": { "description": "__MSG_cmdMove__ 1" },
+    "move-tab-2": { "description": "__MSG_cmdMove__ 2" },
+    "move-tab-3": { "description": "__MSG_cmdMove__ 3" },
+    "move-tab-4": { "description": "__MSG_cmdMove__ 4" },
+    "move-tab-5": { "description": "__MSG_cmdMove__ 5" },
+    "move-tab-6": { "description": "__MSG_cmdMove__ 6" },
+    "move-tab-7": { "description": "__MSG_cmdMove__ 7" },
+    "move-tab-8": { "description": "__MSG_cmdMove__ 8" },
+    "move-tab-9": { "description": "__MSG_cmdMove__ 9" }
   }
 }
