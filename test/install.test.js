@@ -1078,7 +1078,7 @@ test('--update meldet sich auf Englisch, auch in der geholten Fassung von instal
   const r = run(['--update'], { token: TOKEN, env: { LANG: 'en_US.UTF-8' }, setup: (dir) => repos(dir) });
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /Done, KWin script 1\.1\.0 installed\.\n/);
-  assert.match(r.stdout, /Now click Reload on "Workspaces" in chrome:\/\/extensions\. The popup then shows version 1\.1\.0 in the bottom right\./);
+  assert.match(r.stdout, /For the unpacked extension, now click Reload on "Workspaces for KDE Plasma" in chrome:\/\/extensions\. The popup then shows version 1\.1\.0 in the bottom right\./);
 });
 
 test('Hinweis auf Profile auf Englisch', () => {

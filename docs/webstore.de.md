@@ -16,11 +16,12 @@ Zu beachten:
 
 ## Eintrag im Store
 
-- **Name** und **Kurzbeschreibung**: kommen aus `extName` und `extDescription` in `_locales/*/messages.json`.
+- **Name** und **Kurzbeschreibung**: kommen aus `extName` und `extDescription` in `_locales/*/messages.json`. Der Name „Workspaces für KDE Plasma“ sagt gleich, dass die Ablage-Fenster nur unter KDE Plasma versteckt werden.
 - **Kategorie**: Produktivität → Workflow & Planung
-- **Symbol**: `extension/icons/128.png`
-- **Screenshots**: mindestens einer, 1280×800 oder 640×400: [`docs/webstore/`](./webstore), gebaut aus den Aufnahmen in `docs/`.
-- **Kleine Werbekachel** (440×280): freiwillig, aber ohne sie steht die Erweiterung hinter denen, die eine haben.
+- **Symbol**: `extension/icons/128.png`, Motiv 96×96 mit 16 px transparentem Rand, wie Google es empfiehlt.
+- **Screenshots**: mindestens einer, 1280×800 oder 640×400: [`docs/webstore/`](./webstore), gebaut aus den Aufnahmen in `docs/`. Sie zeigen keine Versionsnummer, damit sie nach Updates nicht veraltet wirken.
+- **Kleine Werbekachel** (440×280): [`promo-de.png`](./webstore/promo-de.png) und [`promo-en.png`](./webstore/promo-en.png). Freiwillig, aber ohne sie steht die Erweiterung hinter denen, die eine haben.
+- **Sichtbarkeit** (*Vertrieb*): öffentlich.
 - **Beschreibung**:
 
   > Workspaces für deine Tabs: mehrere Tab-Sätze im selben Fenster, zum Beispiel „Ich“ und „Uni“, umschaltbar per Klick oder Tastenkürzel. Beim Wechseln wird nichts neu geladen, Videos und Logins laufen weiter.

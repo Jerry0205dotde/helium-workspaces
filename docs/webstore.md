@@ -16,11 +16,12 @@ To keep in mind:
 
 ## Store listing
 
-- **Name** and **summary**: come from `extName` and `extDescription` in `_locales/*/messages.json`.
+- **Name** and **summary**: come from `extName` and `extDescription` in `_locales/*/messages.json`. The name "Workspaces for KDE Plasma" says up front that the stash windows are only hidden on KDE Plasma.
 - **Category**: Productivity → Workflow & Planning
-- **Icon**: `extension/icons/128.png`
-- **Screenshots**: at least one, 1280×800 or 640×400: [`docs/webstore/`](./webstore), built from the recordings in `docs/`.
-- **Small promo tile** (440×280): optional, but without it the extension is listed after those that have one.
+- **Icon**: `extension/icons/128.png`, a 96×96 motif with a 16 px transparent margin, as Google recommends.
+- **Screenshots**: at least one, 1280×800 or 640×400: [`docs/webstore/`](./webstore), built from the recordings in `docs/`. They show no version number, so they do not look outdated after updates.
+- **Small promo tile** (440×280): [`promo-en.png`](./webstore/promo-en.png) and [`promo-de.png`](./webstore/promo-de.png). Optional, but without it the extension is listed after those that have one.
+- **Visibility** (*Distribution*): public.
 - **Description**:
 
   > Workspaces for your tabs: several sets of tabs in the same window, for example "Me" and "Uni", switched by click or keyboard shortcut. Nothing reloads when you switch, so videos and logins keep going.

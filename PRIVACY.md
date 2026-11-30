@@ -2,7 +2,7 @@
 
 **English** · [Deutsch](./PRIVACY.de.md) · [Back to the README](./README.md)
 
-This policy covers the Helium Workspaces browser extension, its KWin script, `install.sh` and `native-host.sh`.
+This policy covers the Helium Workspaces browser extension (in the Chrome Web Store: "Workspaces for KDE Plasma"), its KWin script, `install.sh` and `native-host.sh`.
 
 ## In short
 
