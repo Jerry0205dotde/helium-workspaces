@@ -1444,7 +1444,10 @@ test('Echter Chromium: Für Inkognito zugelassen, eigene Workspaces ohne Spuren 
   await inc(`await chrome.windows.remove(${transferWin});`);
 
   // Schließen des Hauptfensters per X schließt auch die versteckte Ablage: Die Inkognito-Sitzung
-  // endet, die nächste beginnt mit dem Profil
+  // endet, die nächste beginnt mit dem Profil. Vorher den Abgleich abwarten, den der Start nach
+  // dem Neuladen einplant: Liefe er erst nach dem Schließen, fände er nur die Ablage und baute
+  // wie nach einem Neustart ein neues Hauptfenster auf.
+  await waitFor(() => inc("await serial(() => {}); if (due.reconcile) throw new Error('Abgleich steht aus');"));
   inc('chrome.windows.remove((await scan()).mains[0].id);').catch(() => {});
   await waitFor(() => assert.rejects(inc('return 1;')));
   await openIncognito();
