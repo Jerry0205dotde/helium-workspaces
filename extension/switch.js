@@ -5,9 +5,10 @@
 // noteFailed), damit der Vermerk auch ein Neuladen der Erweiterung übersteht (onStartup
 // verwirft ihn). Bis sie vollständig ist, sichert snapshot() nichts, sonst ersetzten ihre
 // ersten Tabs die Sicherung. Endet der Service Worker vorher, lädt die Erweiterung neu oder
-// scheitert der Aufbau, ergänzt resumeStash() den Rest.
-async function ensureStash(wsId, restoreBackup) {
-  const { stash } = await scan();
+// scheitert der Aufbau, ergänzt resumeStash() den Rest. stash: die Ablagen aus einem scan()
+// des Aufrufers, wenn sich die Ablage von wsId seither nicht geändert hat (#345)
+async function ensureStash(wsId, restoreBackup, stash = null) {
+  stash ??= (await scan()).stash;
   const w = stash.get(wsId);
   if (w) {
     await rememberStashWin(w.id, wsId, stashTabsOf(w).map((t) => t.id));
@@ -169,64 +170,73 @@ async function switchTo(windowId, targetWs, shown = () => {}, read = null) {
   await saveSess(s);
   const p = { windowId, from: cur, to: targetWs, oldTabs: oldTabs.map((t) => t.id) };
 
-  // 1. Tabs des Ziel-Workspace holen (zuerst, damit das Fenster nie leer wird)
   let failed = null;
-  try {
-    // Im try: Scheitert nur das Schreiben in storage.local, räumt finishSwitch() den Vermerk
-    // in storage.session wieder ab
-    await setPending(p);
-    await moving(async () => {
-      let brought = [];
-      // Nach einem Browserstart fehlt lastTab: dann der in der Sicherung markierte Tab (#351)
-      let marked = null;
-      const tStash = stash.get(targetWs);
-      if (tStash) {
-        const tabs = stashTabsOf(tStash);
-        brought = await moveOrdered(tabs, windowId);
-        if (!brought.includes(s.lastTab[targetWs])) marked = markedTab(savedOf((await getBackup()).backup[targetWs]), tabs)?.id;
-      } else if (!mains.some((w) => w.id !== windowId && s.windowWs[w.id] === targetWs)) {
-        // Nur wiederherstellen, wenn die Tabs nicht schon lebend in einem anderen Fenster sind
-        const { backup } = await getBackup();
-        const b = backup[targetWs];
-        if (b) {
-          await setPending({ ...p, restoring: true });
-          const r = await recreate(savedOf(b), windowId, false, false, [], [], noteFailed);
-          brought = r.ids;
-          marked = r.active;
-          await keepFailed(targetWs, r.failed);
-          await keepLater(targetWs, r.later, 'saved');
-          await setPending(p);
-        }
-      }
-      if (!brought.length) {
-        const t = await chrome.tabs.create({ windowId, active: true });
-        brought = [t.id];
-      }
-      const want = s.lastTab[targetWs];
-      const show = brought.includes(want) ? want : (marked ?? brought[0]);
-      await chrome.tabs.update(show, { active: true });
-      await loadIfDiscarded(show);
-    });
-  } catch (err) {
-    console.warn('[workspaces] Wechsel unterbrochen, schließe ihn anhand der Fenster ab:', err);
-    failed = err;
-  }
-
-  // 2. Alte Tabs in die Ablage des alten Workspace (nach einem Fehler nur, was davon übrig ist)
   let done;
+  let saved = false;
   try {
-    // Endet der Service Worker nach dem Abschluss, aber vor snapshot() (etwa nach der frühen
-    // Antwort ans Popup), holt der Abgleich die Sicherung nach
-    await markSnapshotDue();
-    done = await finishSwitch();
-    if (!failed || done === 'forward') shown();
-  } catch (err) {
-    scheduleReconcile(); // erneut versuchen, bis dahin keine Snapshots
-    throw err;
+    try {
+      // Holen und Ablegen in einem moving(): Dazwischen frischte sonst jedes Tab-Ereignis das
+      // Abbild aller Fenster auf, das snapshot() danach ohnehin neu liest (#345)
+      await moving(async () => {
+        // 1. Tabs des Ziel-Workspace holen (zuerst, damit das Fenster nie leer wird)
+        try {
+          // Im try: Scheitert nur das Schreiben in storage.local, räumt finishSwitch() den Vermerk
+          // in storage.session wieder ab
+          await setPending(p);
+          let brought = [];
+          // Nach einem Browserstart fehlt lastTab: dann der in der Sicherung markierte Tab (#351)
+          let marked = null;
+          const tStash = stash.get(targetWs);
+          if (tStash) {
+            const tabs = stashTabsOf(tStash);
+            brought = await moveOrdered(tabs, windowId);
+            if (!brought.includes(s.lastTab[targetWs])) marked = markedTab(savedOf((await getBackup()).backup[targetWs]), tabs)?.id;
+          } else if (!mains.some((w) => w.id !== windowId && s.windowWs[w.id] === targetWs)) {
+            // Nur wiederherstellen, wenn die Tabs nicht schon lebend in einem anderen Fenster sind
+            const { backup } = await getBackup();
+            const b = backup[targetWs];
+            if (b) {
+              await setPending({ ...p, restoring: true });
+              const r = await recreate(savedOf(b), windowId, false, false, [], [], noteFailed);
+              brought = r.ids;
+              marked = r.active;
+              await keepFailed(targetWs, r.failed);
+              await keepLater(targetWs, r.later, 'saved');
+              await setPending(p);
+            }
+          }
+          if (!brought.length) {
+            const t = await chrome.tabs.create({ windowId, active: true });
+            brought = [t.id];
+          }
+          const want = s.lastTab[targetWs];
+          const show = brought.includes(want) ? want : (marked ?? brought[0]);
+          await chrome.tabs.update(show, { active: true });
+          await loadIfDiscarded(show);
+        } catch (err) {
+          console.warn('[workspaces] Wechsel unterbrochen, schließe ihn anhand der Fenster ab:', err);
+          failed = err;
+        }
+
+        // 2. Alte Tabs in die Ablage des alten Workspace (nach einem Fehler nur, was davon übrig ist)
+        try {
+          // Endet der Service Worker nach dem Abschluss, aber vor snapshot() (etwa nach der frühen
+          // Antwort ans Popup), holt der Abgleich die Sicherung nach
+          await markSnapshotDue();
+          done = await finishSwitch();
+          if (!failed || done === 'forward') shown();
+        } catch (err) {
+          scheduleReconcile(); // erneut versuchen, bis dahin keine Snapshots
+          throw err;
+        }
+      }, true);
+    } finally {
+      await updateIcons(windowId);
+    }
+    saved = await snapshot();
   } finally {
-    await updateIcons(windowId);
+    movedSaved(saved);
   }
-  await snapshot();
   if (failed && done !== 'forward') throw failed;
 }
 
@@ -284,8 +294,12 @@ async function finishSwitch() {
     }
     // Vor dem Verschieben: Eine leere Seite in einer Gruppe ginge sonst mit in die Ablage
     if (blanks.length) await chrome.tabs.remove(blanks.map((t) => t.id)).catch(() => {}); // schon geschlossen
+    // Ablage des alten Workspace: Fenster-ID für den Eintrag in stashWins unten
+    let fromStash = stash.get(p.from)?.id;
     if (oldLeft.length) {
-      const st = await ensureStash(p.from, false);
+      // Verschoben wurden bisher nur Tabs der Ablage des Ziels
+      const st = await ensureStash(p.from, false, stash);
+      fromStash = st.windowId;
       await moveOrdered(oldLeft, st.windowId);
       await chrome.tabs.update(st.tabId, { active: true });
       const { stashedAt = {} } = await chrome.storage.session.get('stashedAt');
@@ -299,11 +313,15 @@ async function finishSwitch() {
     // Die neue Zuordnung steht sonst nur in storage.session, bis der nächste Snapshot läuft.
     // Lädt die Erweiterung vorher neu, ordnete der Abgleich das Fenster nach backupWindows
     // dem alten Workspace zu und erkennte die Ablagen an stashWins nicht wieder (#270).
-    const now = await scan();
+    // Nur die drei beteiligten Fenster abfragen, nicht alle samt Tabs (#345). Ein Fenster ohne
+    // Tabs gibt es nicht mehr.
+    const tabsIn = (id) => (id === undefined ? [] : chrome.tabs.query({ windowId: id }).catch(() => []));
+    const [mainTabs, fromTabs, toTabs] = await Promise.all([p.windowId, fromStash, stash.get(p.to)?.id].map(tabsIn));
     const { stashWins = {}, backupWindows = [] } = await chrome.storage.local.get(['stashWins', 'backupWindows']);
-    for (const [ws, w] of now.stash) if (ws === p.from || ws === p.to) stashWins[w.id] = { ws, tabs: stashTabsOf(w).map((t) => t.id) };
-    const shown = now.mains.find((w) => w.id === p.windowId);
-    const entry = shown && { id: p.windowId, ws: p.to, urls: movableTabsOf(shown).map(urlOf) };
+    for (const [ws, id, tabs] of [[p.from, fromStash, fromTabs], [p.to, stash.get(p.to)?.id, toTabs]]) {
+      if (stashWsOf({ tabs }) === ws) stashWins[id] = { ws, tabs: stashTabsOf({ tabs }).map((t) => t.id) };
+    }
+    const entry = mainTabs.length && { id: p.windowId, ws: p.to, urls: movableTabsOf({ tabs: mainTabs }).map(urlOf) };
     const wins = backupWindows.filter((e) => e.id !== p.windowId);
     if (entry) wins.push(entry);
     await chrome.storage.local.set({ lastWs: p.to, stashWins, backupWindows: wins });
@@ -383,7 +401,7 @@ async function moveTabToWs(tabId, wsId, group = false) {
   const tab = await chrome.tabs.get(tabId);
   const s = await sess();
   if (s.windowWs[tab.windowId] === wsId) return;
-  const { mains } = await scan();
+  const { stash, mains } = await scan();
   const main = mains.find((w) => w.id === tab.windowId);
   if (!main) return;
   const picked = (t) =>
@@ -392,47 +410,54 @@ async function moveTabToWs(tabId, wsId, group = false) {
 
   await markSnapshotDue();
   let failed = null;
-  try {
-    await moving(async () => {
-      // Fenster darf nicht leer werden
-      const left = main.tabs.filter((t) => !ids.has(t.id));
-      const movesUnpinned = main.tabs.some((t) => ids.has(t.id) && !t.pinned);
-      if (!left.length || (movesUnpinned && !left.some((t) => !t.pinned))) {
-        await chrome.tabs.create({ windowId: tab.windowId, active: true });
-      }
-      // Von rechts nach links lösen: Ein gelöster Tab rückt hinter die angehefteten, so
-      // behalten mehrere ihre Reihenfolge
-      for (const t of [...main.tabs].reverse()) if (ids.has(t.id) && t.pinned) await chrome.tabs.update(t.id, { pinned: false });
-
-      // Nach dem Lösen haben sich die Positionen verschoben, deshalb frisch lesen
-      const all = await chrome.tabs.query({ windowId: tab.windowId });
-      // Ein einzeln verschobener Tab verlässt seine Gruppe, auch wenn er ihr letzter ist
-      const whole = (gid) => gid >= 0 && (group || ids.size > 1) && all.every((t) => t.groupId !== gid || ids.has(t.id));
-      const list = all.filter((t) => ids.has(t.id)).map((t) => ({ ...t, groupId: whole(t.groupId) ? t.groupId : -1 }));
-
-      const shownIn = mains.find((w) => s.windowWs[w.id] === wsId);
-      if (shownIn) {
-        await setPendingMove({ fromWindowId: main.id, to: wsId, targetWindowId: shownIn.id, isStash: false, tabs: list.map((t) => t.id), group: !!group });
-        await moveOrdered(list, shownIn.id);
-      } else {
-        const st = await ensureStash(wsId, true);
-        await setPendingMove({ fromWindowId: main.id, to: wsId, targetWindowId: st.windowId, isStash: true, tabs: list.map((t) => t.id), group: !!group });
-        await moveOrdered(list, st.windowId);
-      }
-    });
-  } catch (err) {
-    console.warn('[workspaces] Verschieben unterbrochen, schließe es anhand der Fenster ab:', err);
-    failed = err;
-  }
-
   let done;
+  let saved = false;
   try {
-    done = await finishMove(true);
-  } catch (err) {
-    scheduleReconcile();
-    throw err;
+    // Verschieben und Abschluss in einem moving(), wie in switchTo() (#345)
+    await moving(async () => {
+      try {
+        // Fenster darf nicht leer werden
+        const left = main.tabs.filter((t) => !ids.has(t.id));
+        const movesUnpinned = main.tabs.some((t) => ids.has(t.id) && !t.pinned);
+        if (!left.length || (movesUnpinned && !left.some((t) => !t.pinned))) {
+          await chrome.tabs.create({ windowId: tab.windowId, active: true });
+        }
+        // Von rechts nach links lösen: Ein gelöster Tab rückt hinter die angehefteten, so
+        // behalten mehrere ihre Reihenfolge
+        for (const t of [...main.tabs].reverse()) if (ids.has(t.id) && t.pinned) await chrome.tabs.update(t.id, { pinned: false });
+
+        // Nach dem Lösen haben sich die Positionen verschoben, deshalb frisch lesen
+        const all = await chrome.tabs.query({ windowId: tab.windowId });
+        // Ein einzeln verschobener Tab verlässt seine Gruppe, auch wenn er ihr letzter ist
+        const whole = (gid) => gid >= 0 && (group || ids.size > 1) && all.every((t) => t.groupId !== gid || ids.has(t.id));
+        const list = all.filter((t) => ids.has(t.id)).map((t) => ({ ...t, groupId: whole(t.groupId) ? t.groupId : -1 }));
+
+        const shownIn = mains.find((w) => s.windowWs[w.id] === wsId);
+        if (shownIn) {
+          await setPendingMove({ fromWindowId: main.id, to: wsId, targetWindowId: shownIn.id, isStash: false, tabs: list.map((t) => t.id), group: !!group });
+          await moveOrdered(list, shownIn.id);
+        } else {
+          // Bisher geändert hat sich nur das Quellfenster
+          const st = await ensureStash(wsId, true, stash);
+          await setPendingMove({ fromWindowId: main.id, to: wsId, targetWindowId: st.windowId, isStash: true, tabs: list.map((t) => t.id), group: !!group });
+          await moveOrdered(list, st.windowId);
+        }
+      } catch (err) {
+        console.warn('[workspaces] Verschieben unterbrochen, schließe es anhand der Fenster ab:', err);
+        failed = err;
+      }
+
+      try {
+        done = await finishMove(true);
+      } catch (err) {
+        scheduleReconcile();
+        throw err;
+      }
+    }, true);
+    saved = await snapshot();
+  } finally {
+    movedSaved(saved);
   }
-  await snapshot();
   if (failed && done !== 'forward') throw failed;
 }
 
