@@ -258,6 +258,10 @@ async function finishSwitch() {
       await setPending(null);
       return main ? 'back' : 'gone';
     }
+    // Das Abbild zeigt ab hier die angekommenen Tabs des Ziels mit, wie zuvor das Auffrischen
+    // nach Schritt 1 in switchTo(). Schließt das letzte Fenster, bevor es unten den Endstand
+    // bekommt, sicherte onWindowRemoved() sonst nur die Tabs von p.from unter p.to (#345).
+    remember([main]);
 
     const tStash = stash.get(p.to);
     if (tStash) {
@@ -320,8 +324,7 @@ async function finishSwitch() {
       ...[p.windowId, fromStash, stash.get(p.to)?.id].map(tabsIn),
       chrome.tabGroups.query({ windowId: p.windowId }).catch(() => []),
     ]);
-    // Das Abbild zeigt sonst bis zum snapshot() danach die Tabs von p.from. Schließt das letzte
-    // Fenster vorher, sicherte onWindowRemoved() sie unter p.to.
+    // Endstand fürs Abbild, bis snapshot() danach alle Fenster liest
     if (mainTabs.length) remember([{ id: p.windowId, incognito: INCOGNITO, tabs: mainTabs }], mainGroups);
     const { stashWins = {}, backupWindows = [] } = await chrome.storage.local.get(['stashWins', 'backupWindows']);
     for (const [ws, id, tabs] of [[p.from, fromStash, fromTabs], [p.to, stash.get(p.to)?.id, toTabs]]) {
