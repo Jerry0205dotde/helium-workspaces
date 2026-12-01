@@ -9,14 +9,15 @@ let switching = 0; // > 0, solange wir selbst Tabs verschieben
 // Dabei selbst angelegte Tabs; dropStartCopies merkt sie sich als nicht wiederhergestellt
 const ownTabs = new Set();
 
-// Führt fn aus, während die Tab-Ereignisse die eigenen Änderungen übergehen
-async function moving(fn) {
+// Führt fn aus, während die Tab-Ereignisse die eigenen Änderungen übergehen. thenSnapshot: Der
+// Aufrufer ruft danach snapshot() und movedSaved() auf, die das Abbild ohnehin auffrischen (#345)
+async function moving(fn, thenSnapshot = false) {
   switching++;
   try {
     return await fn();
   } finally {
     switching--;
-    if (!switching && changedMoving) {
+    if (!switching && changedMoving && !thenSnapshot) {
       changedMoving = false;
       snapshotSoon();
     }

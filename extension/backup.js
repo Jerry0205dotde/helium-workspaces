@@ -120,6 +120,15 @@ function snapshotSoon(tab = null) {
   debounce('snapshot', 300, () => changes > savedChanges && snapshot().finally(checkSession), tab ? URL_MAX : 2000);
 }
 
+// Nach moving(fn, true) und dem snapshot() danach (saved: dessen Ergebnis). Hat er gesichert,
+// hat er auch das Abbild aufgefrischt, und die Tab-Ereignisse der Verschiebung sind darin
+// enthalten. Sonst (er sicherte nichts oder warf) holt snapshotSoon() beides nach.
+function movedSaved(saved) {
+  if (switching || !changedMoving) return;
+  changedMoving = false;
+  if (!saved) snapshotSoon();
+}
+
 function noteClosed(tabId, windowId) {
   const t = image.get(windowId)?.win.tabs.find((x) => x.id === tabId);
   closedTabs.push({ tabId, windowId, url: savedUrls.get(tabId) ?? (t ? urlOf(t) : null), at: changes });

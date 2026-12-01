@@ -437,6 +437,65 @@ for (const [label, api, change] of [
   });
 }
 
+// Nach dem Wechsel frischt erst snapshot() alle Fenster auf (#345). Schließt das letzte Fenster
+// vorher, während noch die Symbole gesetzt werden, zeigt das Abbild schon die Tabs des Ziels
+test('Letztes Fenster geschlossen, während nach einem Wechsel die Symbole gesetzt werden: beide Workspaces bleiben', async () => {
+  const env = await setup(SPEC);
+  const { b, w, win, ids } = env;
+  await w.settle();
+  // Wie Chromium: Tab-Ereignisse mitten im Verschieben
+  b.during(
+    'tabs.move',
+    (tabIds) => {
+      for (const id of [].concat(tabIds)) b.fire('tabs.onMoved', id, { windowId: win, fromIndex: 0, toIndex: 0 });
+    },
+    { times: Infinity },
+  );
+  const held = b.fail('action.setIcon', { hold: true });
+  w.request({ type: 'switch', windowId: win, wsId: ids.B });
+  await w.advance(50);
+  assert.equal(held.hits, 1, 'action.setIcon wurde nicht aufgerufen');
+  assert.equal(shows(env, win), 'B');
+  await b.closeWindowByX(win);
+  held.release();
+  await w.settle();
+  b.restart();
+  const w2 = b.startWorker('startup');
+  await w2.settle();
+  check(env, ALL);
+});
+
+// Dasselbe, aber das Fenster schließt schon, während finishSwitch() die alten Tabs ablegt: Die
+// Tabs des Ziels gehen nicht verloren (die alten stehen dann wie bisher in beiden Workspaces)
+test('Letztes Fenster geschlossen, während der Wechsel die alten Tabs ablegt: die Tabs des Ziels bleiben', async () => {
+  const env = await setup(SPEC);
+  const { b, w, win, ids } = env;
+  await w.settle();
+  b.during(
+    'tabs.move',
+    (tabIds) => {
+      for (const id of [].concat(tabIds)) b.fire('tabs.onMoved', id, { windowId: win, fromIndex: 0, toIndex: 0 });
+    },
+    { times: Infinity },
+  );
+  // Gelesen, nachdem die alten Tabs in der Ablage sind
+  const held = b.fail('storage.session.get', { hold: true, when: (k) => k === 'stashedAt' });
+  w.request({ type: 'switch', windowId: win, wsId: ids.B });
+  await w.advance(50);
+  assert.equal(held.hits, 1, 'stashedAt wurde nicht gelesen');
+  await b.closeWindowByX(win);
+  held.release();
+  await w.settle();
+  // Auch die Gruppe des Ziels bleibt samt Titel und Farbe
+  const b1 = b.local.data.backup[ids.B].shown.find((e) => e.url === url('b1'));
+  assert.deepEqual([b1?.gt, b1?.gc], ['Lesen', 'red']);
+  b.restart();
+  const w2 = b.startWorker('startup');
+  await w2.settle();
+  const open = new Set(b.windows.flatMap((x) => x.tabs.map((t) => t.url)));
+  for (const x of [...SPEC.workspaces.B, ...SPEC.workspaces.A]) assert.ok(open.has(url(x.url ?? x)), `${x.url ?? x} fehlt`);
+});
+
 test('Nach einem Neustart des Service Workers: Tab geöffnet, dann gleich das letzte Fenster geschlossen', async () => {
   const env = await setup(SPEC);
   const { b, win } = env;

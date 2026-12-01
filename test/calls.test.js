@@ -230,6 +230,43 @@ test('40 Tabs aus der Sicherung nachlegen: Sicherungen und Symbole (#346)', asyn
   });
 });
 
+test('Wechsel und Verschieben: höchstens drei volle Abfragen der Fenster (#345)', async () => {
+  const N = 20;
+  const spec = { A: many('a', N), B: many('b', N), C: ['c1'] };
+  const env = await setup({ workspaces: spec });
+  const { b, w, win, ids } = env;
+  await w.settle();
+  // Wie Chromium: Tab-Ereignisse mitten im Verschieben, die sonst das Abbild auffrischen
+  b.during(
+    'tabs.move',
+    (tabIds) => {
+      for (const id of [].concat(tabIds)) b.fire('tabs.onMoved', id, { windowId: win, fromIndex: 0, toIndex: 0 });
+    },
+    { times: Infinity },
+  );
+  // Was finishSwitch() vor der Sicherung in stashWins und backupWindows schreibt, stimmt mit
+  // dem überein, was snapshot() danach aus allen Fenstern liest
+  const early = (from) => b.calls.slice(from).filter((c) => c.name === 'storage.local.set' && 'lastWs' in c.args[0]).at(-1).args[0];
+  for (const name of ['B', 'A']) {
+    const from = b.calls.length;
+    const n = counter(b);
+    await ok(w.request({ type: 'switch', windowId: win, wsId: ids[name] }));
+    await w.settle();
+    check(env, spec);
+    within({ windowsGetAll: n('windows.getAll') }, { windowsGetAll: 3 });
+    const { stashWins, backupWindows } = early(from);
+    const saved = b.local.data;
+    for (const id of Object.keys(stashWins)) assert.deepEqual(stashWins[id], saved.stashWins[id], `stashWins[${id}]`);
+    assert.equal(Object.keys(stashWins).length, Object.keys(saved.stashWins).length);
+    assert.deepEqual(backupWindows, saved.backupWindows);
+  }
+  const n = counter(b);
+  await ok(w.request({ type: 'moveTab', tabId: where(env, 'a3').tab.id, wsId: ids.C }));
+  await w.settle();
+  check(env, { ...spec, A: spec.A.filter((x) => x !== 'a3'), C: ['c1', 'a3'] });
+  within({ windowsGetAll: n('windows.getAll') }, { windowsGetAll: 3 });
+});
+
 test('Wechsel mit „Ablagen stummschalten“: Stummschalten und stashMuted (#344)', async (t) => {
   const N = 20;
   const env = await setup({ workspaces: { A: many('a', N), B: many('b', N) } });
@@ -244,7 +281,7 @@ test('Wechsel mit „Ablagen stummschalten“: Stummschalten und stashMuted (#34
   assert.ok(many('a', N).every((x) => where(env, x).tab.mutedInfo?.muted));
   assert.ok(many('b', N).every((x) => !where(env, x).tab.mutedInfo?.muted));
   const counts = { muteCalls: mute.calls, windowsGetAll: n('windows.getAll'), stashMuted: n('storage.local.set', (o) => 'stashMuted' in o) };
-  within(counts, { muteCalls: 2 * N, windowsGetAll: 6, stashMuted: 1 });
+  within(counts, { muteCalls: 2 * N, windowsGetAll: 4, stashMuted: 1 });
   const peak = mute.peak;
   // Umbenennen ändert an der Stummschaltung nichts
   const rename = counter(b);
