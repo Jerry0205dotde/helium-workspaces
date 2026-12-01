@@ -486,6 +486,9 @@ test('Letztes Fenster geschlossen, während der Wechsel die alten Tabs ablegt: d
   await b.closeWindowByX(win);
   held.release();
   await w.settle();
+  // Auch die Gruppe des Ziels bleibt samt Titel und Farbe
+  const b1 = b.local.data.backup[ids.B].shown.find((e) => e.url === url('b1'));
+  assert.deepEqual([b1?.gt, b1?.gc], ['Lesen', 'red']);
   b.restart();
   const w2 = b.startWorker('startup');
   await w2.settle();

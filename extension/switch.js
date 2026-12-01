@@ -248,8 +248,12 @@ async function finishSwitch() {
   const p = await getPending();
   if (!p) return null;
   return moving(async () => {
-    const s = await sess();
-    const { stash, mains } = await scan();
+    // Die Gruppen fürs Abbild unten; scheitert die Abfrage, behält es die bekannten (null)
+    const [s, { stash, mains }, mainGroups] = await Promise.all([
+      sess(),
+      scan(),
+      chrome.tabGroups.query({ windowId: p.windowId }).catch(() => null),
+    ]);
     const main = mains.find((w) => w.id === p.windowId);
     const old = new Set(p.oldTabs);
     const tabs = main ? movableTabsOf(main) : [];
@@ -261,7 +265,7 @@ async function finishSwitch() {
     // Das Abbild zeigt ab hier die angekommenen Tabs des Ziels mit, wie zuvor das Auffrischen
     // nach Schritt 1 in switchTo(). Schließt das letzte Fenster, bevor es unten den Endstand
     // bekommt, sicherte onWindowRemoved() sonst nur die Tabs von p.from unter p.to (#345).
-    remember([main]);
+    remember([main], mainGroups);
 
     const tStash = stash.get(p.to);
     if (tStash) {
@@ -320,12 +324,12 @@ async function finishSwitch() {
     // Nur die drei beteiligten Fenster abfragen, nicht alle samt Tabs (#345). Ein Fenster ohne
     // Tabs gibt es nicht mehr.
     const tabsIn = (id) => (id === undefined ? [] : chrome.tabs.query({ windowId: id }).catch(() => []));
-    const [mainTabs, fromTabs, toTabs, mainGroups] = await Promise.all([
+    const [mainTabs, fromTabs, toTabs, endGroups] = await Promise.all([
       ...[p.windowId, fromStash, stash.get(p.to)?.id].map(tabsIn),
-      chrome.tabGroups.query({ windowId: p.windowId }).catch(() => []),
+      chrome.tabGroups.query({ windowId: p.windowId }).catch(() => null),
     ]);
     // Endstand fürs Abbild, bis snapshot() danach alle Fenster liest
-    if (mainTabs.length) remember([{ id: p.windowId, incognito: INCOGNITO, tabs: mainTabs }], mainGroups);
+    if (mainTabs.length) remember([{ id: p.windowId, incognito: INCOGNITO, tabs: mainTabs }], endGroups);
     const { stashWins = {}, backupWindows = [] } = await chrome.storage.local.get(['stashWins', 'backupWindows']);
     for (const [ws, id, tabs] of [[p.from, fromStash, fromTabs], [p.to, stash.get(p.to)?.id, toTabs]]) {
       if (stashWsOf({ tabs }) === ws) stashWins[id] = { ws, tabs: stashTabsOf({ tabs }).map((t) => t.id) };
