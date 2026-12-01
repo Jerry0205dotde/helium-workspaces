@@ -437,6 +437,34 @@ for (const [label, api, change] of [
   });
 }
 
+// Nach dem Wechsel frischt erst snapshot() alle Fenster auf (#345). Schließt das letzte Fenster
+// vorher, während noch die Symbole gesetzt werden, zeigt das Abbild schon die Tabs des Ziels
+test('Letztes Fenster geschlossen, während nach einem Wechsel die Symbole gesetzt werden: beide Workspaces bleiben', async () => {
+  const env = await setup(SPEC);
+  const { b, w, win, ids } = env;
+  await w.settle();
+  // Wie Chromium: Tab-Ereignisse mitten im Verschieben
+  b.during(
+    'tabs.move',
+    (tabIds) => {
+      for (const id of [].concat(tabIds)) b.fire('tabs.onMoved', id, { windowId: win, fromIndex: 0, toIndex: 0 });
+    },
+    { times: Infinity },
+  );
+  const held = b.fail('action.setIcon', { hold: true });
+  w.request({ type: 'switch', windowId: win, wsId: ids.B });
+  await w.advance(50);
+  assert.equal(held.hits, 1, 'action.setIcon wurde nicht aufgerufen');
+  assert.equal(shows(env, win), 'B');
+  await b.closeWindowByX(win);
+  held.release();
+  await w.settle();
+  b.restart();
+  const w2 = b.startWorker('startup');
+  await w2.settle();
+  check(env, ALL);
+});
+
 test('Nach einem Neustart des Service Workers: Tab geöffnet, dann gleich das letzte Fenster geschlossen', async () => {
   const env = await setup(SPEC);
   const { b, win } = env;

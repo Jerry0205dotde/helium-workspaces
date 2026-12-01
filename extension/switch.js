@@ -316,7 +316,13 @@ async function finishSwitch() {
     // Nur die drei beteiligten Fenster abfragen, nicht alle samt Tabs (#345). Ein Fenster ohne
     // Tabs gibt es nicht mehr.
     const tabsIn = (id) => (id === undefined ? [] : chrome.tabs.query({ windowId: id }).catch(() => []));
-    const [mainTabs, fromTabs, toTabs] = await Promise.all([p.windowId, fromStash, stash.get(p.to)?.id].map(tabsIn));
+    const [mainTabs, fromTabs, toTabs, mainGroups] = await Promise.all([
+      ...[p.windowId, fromStash, stash.get(p.to)?.id].map(tabsIn),
+      chrome.tabGroups.query({ windowId: p.windowId }).catch(() => []),
+    ]);
+    // Das Abbild zeigt sonst bis zum snapshot() danach die Tabs von p.from. Schließt das letzte
+    // Fenster vorher, sicherte onWindowRemoved() sie unter p.to.
+    if (mainTabs.length) remember([{ id: p.windowId, incognito: INCOGNITO, tabs: mainTabs }], mainGroups);
     const { stashWins = {}, backupWindows = [] } = await chrome.storage.local.get(['stashWins', 'backupWindows']);
     for (const [ws, id, tabs] of [[p.from, fromStash, fromTabs], [p.to, stash.get(p.to)?.id, toTabs]]) {
       if (stashWsOf({ tabs }) === ws) stashWins[id] = { ws, tabs: stashTabsOf({ tabs }).map((t) => t.id) };
