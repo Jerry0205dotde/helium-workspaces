@@ -62,8 +62,11 @@ async function restoredLoading() {
   let n = 0;
   let wait = Infinity;
   const gone = [];
-  for (const id of ids) {
-    const t = await chrome.tabs.get(id).catch(() => null);
+  // Alle Tabs zugleich abfragen statt einen nach dem anderen (#346)
+  const list = [...ids];
+  const tabs = await Promise.all(list.map((id) => chrome.tabs.get(id).catch(() => null)));
+  for (const [i, id] of list.entries()) {
+    const t = tabs[i];
     // Geschlossen, solange der Service Worker nicht lief, oder von Chromium entladen und
     // dabei mit neuer ID versehen: der Tab lädt nie mehr fertig
     if (!t) {
@@ -76,7 +79,8 @@ async function restoredLoading() {
     n++;
     wait = Math.min(wait, left);
   }
-  for (const id of gone) await unloadLaterTake(id);
+  // Auf einmal austragen, ein Schreibzugriff statt einer je Tab
+  if (gone.filter((id) => ids.delete(id)).length) await saveUnloadLater(ids);
   return { n, wait };
 }
 

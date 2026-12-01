@@ -136,7 +136,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
   if (info.audible === false) noteSilent(tabId);
   if (info.status === 'complete' && (await unloadLaterTake(tabId))) {
     serial(() => unloadRestored(tabId));
-    serial(feedLater); // ein Platz zum Laden ist frei geworden
+    scheduleFeed(); // ein Platz zum Laden ist frei geworden
   }
   // Chromium setzt Symbol, Titel und Plakette eines Tabs beim Laden einer Seite zurück
   if (info.status === 'complete') {
