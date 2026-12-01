@@ -64,17 +64,60 @@ async function markSnapshotDue() {
 // Während eigener Verschiebungen zählt ein Tab-Ereignis nur: moving() stößt danach einmal
 // snapshotSoon() an, statt dass jedes Ereignis das Abbild auffrischt (#299)
 let changedMoving = false;
-function scheduleSnapshot() {
+// tab: nur die Adresse dieses Tabs hat sich geändert (#347), siehe snapshotSoon
+function scheduleSnapshot(tab = null) {
   changes++;
   if (switching) changedMoving = true;
-  else snapshotSoon();
+  else snapshotSoon(tab);
+}
+
+// Eine Seite, die laufend ihre Adresse ändert (Karten, manche Feeds, auch per
+// history.replaceState), frischte sonst bei jedem Ereignis das Abbild auf und sicherte alle
+// 2 s vollständig (#347). Bei einer reinen Adressänderung übernimmt das Abbild deshalb den
+// Tab aus dem Ereignis, ohne die Fenster abzufragen, und die Sicherung wartet höchstens
+// URL_MAX ms. Jede andere Änderung frischt sofort auf, und ihre Frist von 2 s gilt dann auch
+// für die schon wartenden Adressänderungen.
+const URL_MAX = 15000;
+
+// Kennt das Abbild das Fenster nicht (etwa eine Ablage, oder nach einem Neustart des
+// Service Workers noch gar keins), frischt es auf, höchstens aber alle IMAGE_GAP ms
+const IMAGE_GAP = 2000;
+let imageTimer = null;
+let imageAt = -Infinity;
+function refreshImageSoon() {
+  if (imageTimer) return;
+  const wait = imageAt + IMAGE_GAP - Date.now();
+  if (wait <= 0) refreshImageNow();
+  else imageTimer = setTimeout(refreshImageNow, wait);
+}
+function refreshImageNow() {
+  clearTimeout(imageTimer);
+  imageTimer = null;
+  imageAt = Date.now();
+  refreshImage();
+}
+
+function imageTab(tab) {
+  if (isClosing(tab.windowId)) return; // sein Abbild bleibt, wie es war
+  const entry = image.get(tab.windowId);
+  const i = entry?.win.tabs.findIndex((t) => t.id === tab.id) ?? -1;
+  // Ein neuer Tab, den die laufende Abfrage womöglich noch nicht kennt
+  if (i < 0 && entry && imaging) imageAgain = true;
+  else if (i < 0) refreshImageSoon();
+  else {
+    // Ein neues Fensterobjekt: snapshot() rechnet womöglich noch mit dem bisherigen
+    entry.win = { ...entry.win, tabs: entry.win.tabs.with(i, tab) };
+    // Eine laufende Abfrage kann älter sein als das Ereignis und den Tab zurücksetzen
+    if (imaging) imageAgain = true;
+  }
 }
 
 // Hat die Aktion den Stand inzwischen selbst gesichert, schreibt die verzögerte Sicherung
 // ihn nicht noch einmal
-function snapshotSoon() {
-  refreshImage();
-  debounce('snapshot', 300, () => changes > savedChanges && snapshot().finally(checkSession), 2000);
+function snapshotSoon(tab = null) {
+  if (tab) imageTab(tab);
+  else refreshImageNow();
+  debounce('snapshot', 300, () => changes > savedChanges && snapshot().finally(checkSession), tab ? URL_MAX : 2000);
 }
 
 function noteClosed(tabId, windowId) {
@@ -177,6 +220,7 @@ async function snapshot(gone) {
   const at = changes;
   const cfg = await getConfig();
   const s = await sess();
+  const scanned = changes;
   const { stash, mains: live } = await scan();
   const groupList = await chrome.tabGroups.query({});
   // Ein schließendes Fenster verliert seine Tabs einzeln: stattdessen sein Abbild sichern
@@ -189,7 +233,11 @@ async function snapshot(gone) {
   // Ohne (zugeordnete) Hauptfenster ist der Zustand im Übergang (Start, Beenden,
   // neues Fenster): alte Sicherung behalten, reconcile sichert danach.
   if (!mains.length || mains.some((w) => !s.windowWs[w.id])) return false;
-  if (!gone) remember(live, groupList, true);
+  if (!gone) {
+    remember(live, groupList, true);
+    // Seit scan() eingetroffene Adressänderungen (imageTab) nicht mit live überschreiben
+    if (changes > scanned) refreshImageNow();
+  }
   const { backup } = await getBackup();
   const groups = new Map([...(gone?.groups || []), ...imageGroups, ...groupList.map((g) => [g.id, g])]);
 

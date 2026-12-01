@@ -332,15 +332,16 @@ function userActionShown(fn) {
   return Promise.race([early, userAction(() => fn(shown))]);
 }
 
-// Zusammenfassen von Ereignissen, aber spätestens nach maxMs ausführen.
+// Zusammenfassen von Ereignissen, aber spätestens maxMs nach dem Aufruf ausführen. Bei
+// verschiedenen maxMs gilt die früheste Frist (due: Zeitpunkt, solange einer aussteht).
 const timers = {};
-const firstCall = {};
+const due = {};
 function debounce(name, ms, fn, maxMs = Infinity) {
-  firstCall[name] ??= Date.now();
+  due[name] = Math.min(due[name] ?? Infinity, Date.now() + maxMs);
   clearTimeout(timers[name]);
-  const wait = Math.max(0, Math.min(ms, firstCall[name] + maxMs - Date.now()));
+  const wait = Math.max(0, Math.min(ms, due[name] - Date.now()));
   timers[name] = setTimeout(() => {
-    delete firstCall[name];
+    delete due[name];
     serial(fn);
   }, wait);
 }

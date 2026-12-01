@@ -567,7 +567,7 @@ test('Echter Chromium: Wechsel, Neuladen, Neustart und Schließen per X', { skip
       const { main } = await env.switchTo('A');
       // Ein noch ausstehender Abgleich nach den Wechseln sähe nach dem Schließen nur Ablagen
       // und baute ein neues Hauptfenster auf
-      await waitFor(() => b.sw("await serial(() => {}); if (firstCall.reconcile) throw new Error('Abgleich steht aus');"));
+      await waitFor(() => b.sw("await serial(() => {}); if (due.reconcile) throw new Error('Abgleich steht aus');"));
       // Das letzte Hauptfenster schließen (wie per X): Die Erweiterung schließt die
       // Ablagen mit, damit sich der Browser beendet
       b.sw('await chrome.windows.remove(args[0]);', main.id).catch(() => {});
@@ -1444,7 +1444,10 @@ test('Echter Chromium: Für Inkognito zugelassen, eigene Workspaces ohne Spuren 
   await inc(`await chrome.windows.remove(${transferWin});`);
 
   // Schließen des Hauptfensters per X schließt auch die versteckte Ablage: Die Inkognito-Sitzung
-  // endet, die nächste beginnt mit dem Profil
+  // endet, die nächste beginnt mit dem Profil. Vorher den Abgleich abwarten, den der Start nach
+  // dem Neuladen einplant: Liefe er erst nach dem Schließen, fände er nur die Ablage und baute
+  // wie nach einem Neustart ein neues Hauptfenster auf.
+  await waitFor(() => inc("await serial(() => {}); if (due.reconcile) throw new Error('Abgleich steht aus');"));
   inc('chrome.windows.remove((await scan()).mains[0].id);').catch(() => {});
   await waitFor(() => assert.rejects(inc('return 1;')));
   await openIncognito();

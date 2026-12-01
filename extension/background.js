@@ -131,7 +131,8 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
   // Chromium setzt Symbol, Titel und Plakette eines Tabs beim Laden einer Seite zurück,
   // auch in einer Ablage. Verworfen, bevor etwas anderes wartet
   if (info.status || info.url) forgetTabIcon(tabId);
-  if (info.url || info.pinned !== undefined || info.groupId !== undefined) scheduleSnapshot();
+  if (info.pinned !== undefined || info.groupId !== undefined) scheduleSnapshot();
+  else if (info.url) scheduleSnapshot(tab);
   if (info.audible === false) noteSilent(tabId);
   if (info.status === 'complete' && (await unloadLaterTake(tabId))) {
     serial(() => unloadRestored(tabId));

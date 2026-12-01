@@ -148,7 +148,7 @@ test('Entladen von 10 Tabs: ein Vermerk für alle, je Tab höchstens ein Speiche
   within(counts, { discardingSet: 1, discardingRemove: 1, localSet: 10 + 1 + 1 });
 });
 
-test('20 Adressänderungen einer Seite im Abstand von 120 ms: Abbild und Sicherungen (#347)', async (t) => {
+test('20 Adressänderungen einer Seite im Abstand von 120 ms: Abbild und Sicherungen (#347)', async () => {
   const env = await setup({ workspaces: { A: ['a1', 'a2'], B: ['b1'] } });
   const { b, w, ids } = env;
   await w.settle();
@@ -162,17 +162,48 @@ test('20 Adressänderungen einer Seite im Abstand von 120 ms: Abbild und Sicheru
     await w.advance(120);
   }
   const during = { windowsGetAll: n('windows.getAll'), tabGroupsQuery: n('tabGroups.query') };
-  within(during, { windowsGetAll: 21, tabGroupsQuery: 21 });
+  within(during, { windowsGetAll: 0, tabGroupsQuery: 0 });
   // Danach ist die letzte Adresse gesichert
   await w.advance(MIN);
   assert.ok(b.local.data.backup[ids.A].shown.some((e) => e.url === url('a1-19')), 'letzte Adresse nicht gesichert');
   const total = backups(n);
-  within({ backups: total }, { backups: 2 });
+  assert.equal(total, 1, 'eine Sicherung erst nach den Adressänderungen');
+});
 
-  await t.test('Ziel: das Abbild nicht je Änderung aufgefrischt, eine Sicherung erst danach', { todo: '#347' }, () => {
-    within(during, { windowsGetAll: 2 });
-    assert.equal(total, 1);
-  });
+test('Neuer Tab, während eine Seite laufend ihre Adresse ändert: nach höchstens 2 s gesichert (#347)', async () => {
+  const env = await setup({ workspaces: { A: ['a1', 'a2'], B: ['b1'] } });
+  const { b, w, win, ids } = env;
+  await w.settle();
+  const id = where(env, 'a1').tab.id;
+  const saved = () => b.local.data.backup[ids.A].shown.map((e) => e.url);
+  for (let i = 0; i < 5; i++) {
+    await b.chrome.tabs.update(id, { url: url(`a1-${i}`) });
+    await w.advance(120);
+  }
+  await b.chrome.tabs.create({ windowId: win, url: url('a3'), active: false });
+  // Die Adressänderungen gehen weiter, die Frist des neuen Tabs bleibt
+  for (let i = 5; i < 25; i++) {
+    await b.chrome.tabs.update(id, { url: url(`a1-${i}`) });
+    await w.advance(120);
+  }
+  assert.ok(saved().includes(url('a3')), 'neuer Tab nach 2,4 s nicht gesichert');
+});
+
+test('Adressänderungen in einer Ablage: die Fenster höchstens alle 2 s abgefragt (#347)', async () => {
+  const env = await setup({ workspaces: { A: ['a1'], B: ['b1', 'b2'] } });
+  const { b, w, ids } = env;
+  await w.settle();
+  const at = where(env, 'b1');
+  assert.equal(at.stash, true, 'Testfehler: b1 liegt nicht in einer Ablage');
+  const n = counter(b);
+  for (let i = 0; i < 20; i++) {
+    await b.chrome.tabs.update(at.tab.id, { url: url(`b1-${i}`) });
+    await w.advance(120);
+  }
+  within({ windowsGetAll: n('windows.getAll') }, { windowsGetAll: 2 });
+  await w.advance(MIN);
+  assert.ok(b.local.data.backup[ids.B].stash.some((e) => e.url === url('b1-19')), 'letzte Adresse nicht gesichert');
+  assert.equal(backups(n), 1);
 });
 
 test('40 Tabs aus der Sicherung nachlegen: Sicherungen und Symbole (#346)', async (t) => {

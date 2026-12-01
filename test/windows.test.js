@@ -404,10 +404,11 @@ for (const [label, wait] of [
 }
 
 // Eine langsame Antwort (Symbol des neuen Tabs, Gruppenabfrage) darf das Abbild der Tabs
-// nicht verzögern: das Fenster schließt, während sie noch aussteht.
+// nicht verzögern: das Fenster schließt, während sie noch aussteht. Eine Adressänderung
+// fragt nichts ab (#347), deshalb verschiebt die zweite Variante a1 ans Ende.
 for (const [label, api, change] of [
   ['Symbol des neuen Tabs', 'action.setIcon', (b, win) => b.chrome.tabs.create({ windowId: win, url: url('a4'), active: false })],
-  ['Gruppenabfrage', 'tabGroups.query', (b, win, env) => b.chrome.tabs.update(where(env, 'a3').tab.id, { url: url('a4') })],
+  ['Gruppenabfrage', 'tabGroups.query', (b, win, env) => b.chrome.tabs.move(where(env, 'a1').tab.id, { index: -1 })],
 ]) {
   test(`Letztes Fenster geschlossen, während die Antwort „${label}“ aussteht: die Änderung ist nach dem Start da`, async () => {
     const env = await setup(SPEC);
@@ -428,7 +429,7 @@ for (const [label, api, change] of [
 
     const A = api === 'action.setIcon'
       ? ['a5', ...SPEC.workspaces.A.slice(1), 'a4']
-      : ['a5', { url: 'a2', group: 'Mathe', color: 'blue' }, { url: 'a4', group: 'Mathe', color: 'blue' }];
+      : [{ url: 'a2', group: 'Mathe', color: 'blue' }, { url: 'a3', group: 'Mathe', color: 'blue' }, 'a5'];
     b.restart();
     const w2 = b.startWorker('startup');
     await w2.settle();
@@ -450,6 +451,46 @@ test('Nach einem Neustart des Service Workers: Tab geöffnet, dann gleich das le
   await b.startWorker('startup').settle();
   // Die Gruppe „Mathe“ behält Titel und Farbe
   check(env, { ...ALL, A: [...SPEC.workspaces.A, 'a4'] });
+});
+
+// Nach dem Neustart ist das Abbild leer: die erste Adressänderung füllt es sofort (#347)
+test('Nach einem Neustart des Service Workers: Adresse geändert, dann gleich das letzte Fenster geschlossen', async () => {
+  const env = await setup(SPEC);
+  const { b, win } = env;
+  const w = b.startWorker();
+  await w.settle();
+  const nav = { url: url('a5') };
+  await b.chrome.tabs.update(where(env, 'a1').tab.id, nav);
+  b.calls = b.calls.filter((c) => !(c.name === 'tabs.update' && c.args[1]?.url === nav.url));
+  await w.advance(50);
+  await b.closeWindowByX(win);
+  await w.settle();
+  assert.equal(b.windows.length, 0, 'Ablage-Fenster wurden nicht geschlossen');
+  b.restart();
+  await b.startWorker('startup').settle();
+  check(env, { ...ALL, A: ['a5', ...SPEC.workspaces.A.slice(1)] });
+});
+
+// Eine Adressänderung, während die Sicherung noch die Gruppen abfragt: deren älterer Stand
+// der Fenster überschreibt sie im Abbild nicht (#347)
+test('Adresse geändert, während die Sicherung läuft, dann gleich das letzte Fenster geschlossen', async () => {
+  const env = await setup(SPEC);
+  const { b, w, win } = env;
+  await w.settle();
+  await b.chrome.tabs.create({ windowId: win, url: url('a4'), active: false });
+  await w.advance(100);
+  const nav = { url: url('a5') };
+  const a1 = where(env, 'a1').tab.id;
+  // Die nächste Gruppenabfrage ist die der verzögerten Sicherung
+  const hit = b.during('tabGroups.query', () => b.chrome.tabs.update(a1, nav));
+  await w.advance(250);
+  assert.equal(hit.hits, 1, 'die Sicherung hat die Gruppen nicht abgefragt');
+  b.calls = b.calls.filter((c) => !(c.name === 'tabs.update' && c.args[1]?.url === nav.url));
+  await b.closeWindowByX(win);
+  await w.settle();
+  b.restart();
+  await b.startWorker('startup').settle();
+  check(env, { ...ALL, A: ['a5', ...SPEC.workspaces.A.slice(1), 'a4'] });
 });
 
 test('Eine veraltete Gruppenantwort überschreibt keine neueren Gruppenangaben im Abbild', async () => {
