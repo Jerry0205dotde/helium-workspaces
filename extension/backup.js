@@ -94,6 +94,30 @@ function serTab(t, groups) {
   return e;
 }
 
+// Der zuletzt aktive Tab eines Workspace trägt in der Sicherung a: true. lastTab in
+// storage.session übersteht keinen Browserstart; danach zeigt ein Wechsel diesen Tab statt
+// des ersten (#351). Gibt den Tab aus tabs zum markierten Eintrag in entries: dieselbe
+// Adresse, so oft davor wie in entries, sonst ihr erstes Vorkommen.
+function markedTab(entries, tabs) {
+  const i = entries.findIndex((e) => e.a);
+  if (i < 0) return null;
+  const { url } = entries[i];
+  const same = tabs.filter((t) => urlOf(t) === url);
+  return same[entries.slice(0, i).filter((e) => e.url === url).length] || same[0] || null;
+}
+
+// Der zuletzt aktive unter den Tabs eines Workspace: der aktive in einem Fenster, das ihn
+// zeigt (bevorzugt lastTab), sonst lastTab, sonst der in der bisherigen Sicherung markierte
+function lastActiveOf(tabs, last, old) {
+  return tabs.find((t) => t.id === last && t.active) || tabs.find((t) => t.active) || tabs.find((t) => t.id === last) || markedTab(savedOf(old), tabs);
+}
+
+// Die Tabs eines Workspace für die Sicherung, der zuletzt aktive mit a: true
+function serMarked(tabs, groups, last, old) {
+  const act = lastActiveOf(tabs, last, old);
+  return tabs.map((t) => (t === act ? { ...serTab(t, groups), a: true } : serTab(t, groups)));
+}
+
 // Zurückgestellte Einträge (keepLater) übernehmen den Gruppenschlüssel ihrer schon
 // angelegten Geschwister (gs, gleicher Titel und gleiche Farbe) aus saved. Sonst bildeten
 // sie beim nächsten Aufbau aus der Sicherung eine zweite Gruppe neben ihnen.
@@ -173,10 +197,9 @@ async function snapshot(gone) {
     const { sw, showing } = windowsOf(ws.id, s, stash, mains);
     if (!sw && !showing.length) continue; // nichts Lebendes → alten Stand behalten
     const { failed, later } = backup[ws.id] || {};
-    const b = {
-      stash: sw ? stashTabsOf(sw).map((t) => serTab(t, groups)) : [],
-      shown: showing.flatMap((w) => movableTabsOf(w).map((t) => serTab(t, groups))),
-    };
+    const shownTabs = showing.flatMap(movableTabsOf);
+    const all = serMarked([...shownTabs, ...(sw ? stashTabsOf(sw) : [])], groups, s.lastTab[ws.id], backup[ws.id]);
+    const b = { stash: all.slice(shownTabs.length), shown: all.slice(0, shownTabs.length) };
     if (failed?.length) b.failed = failed;
     if (later?.length) b.later = relink(later, savedOf(b));
     backup[ws.id] = b;

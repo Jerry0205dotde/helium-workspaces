@@ -308,12 +308,21 @@ async function reconcile() {
       await keepFailed(target, [...asPinned(p.failed), ...r.failed]);
       await keepLater(target, r.later, 'shown');
       let ids = r.ids;
+      // Der zuletzt aktive Tab des Workspace (#351), ein Link vom Start geht vor
+      let active = r.active;
       const st = stash.get(target);
-      if (st) ids = ids.concat(await moveOrdered(stashTabsOf(st), win.id));
+      if (st) {
+        const tabs = stashTabsOf(st);
+        ids = ids.concat(await moveOrdered(tabs, win.id));
+        active ??= markedTab(backup[target]?.stash || [], tabs)?.id;
+      }
       const links = foreign.filter((t) => !isNewTab(t));
-      if (links.length) ids = (await moveOrdered(links, win.id)).concat(ids);
+      if (links.length) {
+        ids = (await moveOrdered(links, win.id)).concat(ids);
+        active = null;
+      }
       if (ids.length) {
-        await chrome.tabs.update(ids[0], { active: true });
+        await chrome.tabs.update(active ?? ids[0], { active: true });
         await chrome.tabs.remove(blank);
       }
       for (const t of foreign) if (isNewTab(t)) await chrome.tabs.remove(t.id).catch(() => {});
@@ -449,7 +458,8 @@ async function buildStart(plan, havePinned = [], haveTabs = [], gonePinned = [],
     await chrome.storage.session.set({ startChecked: true });
     const ids = r.ids;
     if (plan.blank && ids.length) {
-      await chrome.tabs.update(ids[0], { active: true });
+      // Der zuletzt aktive Tab des Workspace, falls er schon angelegt ist (#351)
+      await chrome.tabs.update(r.active ?? ids[0], { active: true });
       await chrome.tabs.remove(plan.blank).catch(() => {});
     }
     // Für dropStartCopies: die angelegten Kopien und alle Tabs, die es jetzt schon gibt.

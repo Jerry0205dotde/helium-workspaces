@@ -177,9 +177,13 @@ async function switchTo(windowId, targetWs, shown = () => {}, read = null) {
     await setPending(p);
     await moving(async () => {
       let brought = [];
+      // Nach einem Browserstart fehlt lastTab: dann der in der Sicherung markierte Tab (#351)
+      let marked = null;
       const tStash = stash.get(targetWs);
       if (tStash) {
-        brought = await moveOrdered(stashTabsOf(tStash), windowId);
+        const tabs = stashTabsOf(tStash);
+        brought = await moveOrdered(tabs, windowId);
+        if (!brought.includes(s.lastTab[targetWs])) marked = markedTab(savedOf((await getBackup()).backup[targetWs]), tabs)?.id;
       } else if (!mains.some((w) => w.id !== windowId && s.windowWs[w.id] === targetWs)) {
         // Nur wiederherstellen, wenn die Tabs nicht schon lebend in einem anderen Fenster sind
         const { backup } = await getBackup();
@@ -188,6 +192,7 @@ async function switchTo(windowId, targetWs, shown = () => {}, read = null) {
           await setPending({ ...p, restoring: true });
           const r = await recreate(savedOf(b), windowId, false, false, [], [], noteFailed);
           brought = r.ids;
+          marked = r.active;
           await keepFailed(targetWs, r.failed);
           await keepLater(targetWs, r.later, 'saved');
           await setPending(p);
@@ -198,7 +203,7 @@ async function switchTo(windowId, targetWs, shown = () => {}, read = null) {
         brought = [t.id];
       }
       const want = s.lastTab[targetWs];
-      const show = brought.includes(want) ? want : brought[0];
+      const show = brought.includes(want) ? want : (marked ?? brought[0]);
       await chrome.tabs.update(show, { active: true });
       await loadIfDiscarded(show);
     });

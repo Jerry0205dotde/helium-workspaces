@@ -79,9 +79,11 @@ async function deleteWorkspaces(ids) {
   const wins = [...gone].map((id) => [id, stash.get(id)]).filter(([, w]) => w);
   if (wins.length) {
     const groups = new Map((await chrome.tabGroups.query({})).map((g) => [g.id, g]));
+    // Die Wechsel oben haben lastTab der gelöschten Workspaces womöglich noch gesetzt
+    const { lastTab } = await sess();
     for (const [id, w] of wins) {
       const { failed, later } = backup[id] || {};
-      const tabs = stashTabsOf(w).map((t) => serTab(t, groups));
+      const tabs = serMarked(stashTabsOf(w), groups, lastTab[id], backup[id]);
       backup[id] = { stash: tabs, shown: [], ...(failed?.length ? { failed } : {}), ...(later?.length ? { later: relink(later, tabs) } : {}) };
     }
     await setLocal({ backup });
