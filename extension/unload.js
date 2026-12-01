@@ -153,16 +153,31 @@ async function getUnloadAfter() {
   return UNLOAD_CHOICES.includes(unloadAfter) ? unloadAfter : 0;
 }
 
-// Ein Wecker prüft jede Minute, solange die Option eingeschaltet ist
-async function scheduleUnload() {
+// Der Wecker klingelt einmal, wenn die nächste Ablage oder der nächste Tab fällig wird, sonst
+// nach unloadAfter Minuten, und frühestens in UNLOAD_WAIT (Chromes kürzester Abstand). Jeder
+// Lauf von unloadStashes stellt ihn neu (#348); vorher weckte er den Service Worker jede
+// Minute. Solange die Option an ist, steht also immer ein Wecker, höchstens unloadAfter
+// Minuten entfernt: Eine neue Ablage ist frühestens dann fällig, und Ablagen, die ohne
+// Wechsel entstehen (Abgleich nach dem Start, Import), findet spätestens dieser Lauf.
+const UNLOAD_WAIT = 30000;
+
+function setUnloadAlarm(at) {
+  return chrome.alarms.create('unload', { when: Math.max(at, Date.now() + UNLOAD_WAIT) });
+}
+
+// changed: Die Einstellung hat sich geändert, die Ablagen werden gleich geprüft. Beim Start
+// des Service Workers nur, wenn der Wecker fehlt (Browserstart, Neuladen der Erweiterung,
+// ein abgebrochener Lauf).
+async function scheduleUnload(changed) {
   if (!(await getUnloadAfter())) return chrome.alarms.clear('unload');
-  if (!(await chrome.alarms.get('unload'))) await chrome.alarms.create('unload', { periodInMinutes: 1 });
+  if (changed) return unloadStashes();
+  if (!(await chrome.alarms.get('unload'))) await setUnloadAlarm(Date.now());
 }
 
 async function setUnloadAfter(minutes) {
   if (!UNLOAD_CHOICES.includes(minutes)) throw new Error(tr('unloadInvalid'));
   await chrome.storage.local.set({ unloadAfter: minutes });
-  await scheduleUnload();
+  await scheduleUnload(true);
 }
 
 // Wann ein Tab zuletzt Ton abgespielt hat, steht in silentSince in storage.session: der
@@ -189,12 +204,13 @@ function noteSilent(tabId) {
 // stashedAt, sonst entlüde ihn schon der nächste Wecker (#291). Der Zeitpunkt steht in
 // arrivedAt in storage.session; Einträge, die länger zurückliegen als die längste
 // angebotene Zeit, verschonen niemanden mehr und fallen weg.
-async function noteArrived(tabIds) {
+async function noteArrived(tabIds, wsId) {
   const now = Date.now();
-  const { arrivedAt = {} } = await chrome.storage.session.get('arrivedAt');
+  const { arrivedAt = {}, stashedAt = {} } = await chrome.storage.session.get(['arrivedAt', 'stashedAt']);
   const keep = Object.fromEntries(Object.entries(arrivedAt).filter(([, at]) => now - at < Math.max(...UNLOAD_CHOICES) * 60000));
   for (const id of tabIds) keep[id] = now;
-  await chrome.storage.session.set({ arrivedAt: keep });
+  // Eine gerade erst angelegte Ablage zählt ab jetzt, nicht erst ab dem nächsten Wecker
+  await chrome.storage.session.set({ arrivedAt: keep, stashedAt: { [wsId]: now, ...stashedAt } });
 }
 
 // Entlädt die Tabs der Ablagen, deren Workspace seit unloadAfter Minuten nicht mehr
@@ -209,28 +225,55 @@ const UNLOAD_BATCH = 10;
 
 async function unloadStashes() {
   const minutes = await getUnloadAfter();
-  if (!minutes || (await getPending())) return;
+  if (!minutes) return chrome.alarms.clear('unload');
+  // Wartet ein Wechsel oder bricht der Lauf ab, prüft der Wecker in UNLOAD_WAIT noch mal
+  let due = Date.now();
+  try {
+    if (!(await getPending())) due = await unloadDue(minutes);
+  } finally {
+    if (due !== null) await setUnloadAlarm(due);
+  }
+}
+
+// Gibt zurück, wann der nächste Tab fällig wird, höchstens unloadAfter Minuten entfernt, oder
+// null, wenn ein weiterer Schritt eingereiht ist
+async function unloadDue(minutes) {
   const { stash } = await scan();
   const { stashedAt = {}, silentSince = {}, arrivedAt = {} } = await chrome.storage.session.get(['stashedAt', 'silentSince', 'arrivedAt']);
   const now = Date.now();
   const recent = (at) => now - at < minutes * 60000;
-  // silentPending je Tab neu lesen: Es kann sich während des Entladens noch füllen
-  const heard = (t) => !t.mutedInfo?.muted && (t.audible || recent(silentPending[t.id] ?? silentSince[t.id] ?? -Infinity));
   const next = {};
-  const due = [];
+  // Seit wann der Tab zählt: ab der Ablage, seinem Ankommen oder dem letzten Ton. silentPending
+  // je Tab neu lesen: Es kann sich während des Entladens noch füllen.
+  const since = (ws, t) => {
+    const heard = t.mutedInfo?.muted ? -Infinity : t.audible ? now : (silentPending[t.id] ?? silentSince[t.id] ?? -Infinity);
+    return Math.max(next[ws], arrivedAt[t.id] ?? -Infinity, heard);
+  };
+  let due = now + minutes * 60000;
+  const ready = [];
   for (const [ws, w] of stash) {
     next[ws] = stashedAt[ws] ?? now;
-    if (recent(next[ws])) continue;
-    for (const t of stashTabsOf(w)) if (discardable(t) && !heard(t) && !recent(arrivedAt[t.id] ?? -Infinity)) due.push(t);
+    for (const t of stashTabsOf(w)) {
+      if (t.active || t.discarded) continue;
+      const at = since(ws, t);
+      if (recent(at)) due = Math.min(due, at + minutes * 60000);
+      else if (discardable(t)) ready.push([ws, t]);
+    }
   }
   let unloaded = 0;
   let replaced = false;
-  // Ein Vermerk für alle, die in Frage kommen, statt einer je Tab (#349)
+  // Ein Vermerk für alle, die in Frage kommen, statt einer je Tab (#349). Ein Tab, der nicht
+  // entladen werden kann, kommt erst wieder dran, wenn der Wecker ohnehin klingelt.
   await markDiscarding(
-    due.map((t) => t.id),
+    ready.map(([, t]) => t.id),
     async () => {
-      for (const t of due) {
-        if (unloaded >= UNLOAD_BATCH || heard(t)) continue;
+      for (const [ws, t] of ready) {
+        if (unloaded >= UNLOAD_BATCH) break;
+        const at = since(ws, t);
+        if (recent(at)) {
+          due = Math.min(due, at + minutes * 60000);
+          continue;
+        }
         const d = await discard(t);
         if (!d) continue;
         unloaded++;
@@ -242,7 +285,9 @@ async function unloadStashes() {
   // Ältere Zeitpunkte verschonen niemanden mehr
   const fresh = (o) => Object.fromEntries(Object.entries(o).filter(([, at]) => recent(at)));
   await chrome.storage.session.set({ stashedAt: next, silentSince: fresh({ ...silentSince, ...silentPending }), arrivedAt: fresh(arrivedAt) });
-  if (unloaded >= UNLOAD_BATCH) serial(unloadStashes);
+  if (unloaded < UNLOAD_BATCH) return due;
+  serial(unloadStashes);
+  return null;
 }
 
 // Ein Tab hat durch Entladen eine neue ID bekommen: gemerkte IDs nachziehen. Gespeichert

@@ -154,7 +154,7 @@ async function unpinMarks(shared) {
 }
 
 // Der Service Worker startet nicht nur nach Browserstart oder Neuladen der Erweiterung, sondern
-// bei jedem Ereignis nach etwa 30 s Ruhe, mit „Ablagen entladen nach“ jede Minute. Ein voller
+// bei jedem Ereignis nach etwa 30 s Ruhe und für „Ablagen entladen nach“. Ein voller
 // Abgleich ist beim Start nur nötig, solange storage.session leer ist oder die ersten 20 s nach
 // dem Start laufen (entriesUntil), eine Aktion unterbrochen wurde (ein pending*-Vermerk,
 // snapshotDue, discarding), Kopien aus dem Aufbau nach dem Start noch offen sind, die Ablagen

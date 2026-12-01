@@ -936,8 +936,8 @@ class Browser {
         ),
       },
       alarms: {
-        create: api('alarms.create', (name, { periodInMinutes, delayInMinutes = periodInMinutes } = {}) => {
-          b.alarms.set(name, { name, scheduledTime: b.now + delayInMinutes * 60000, periodInMinutes });
+        create: api('alarms.create', (name, { when, periodInMinutes, delayInMinutes = periodInMinutes } = {}) => {
+          b.alarms.set(name, { name, scheduledTime: when ?? b.now + delayInMinutes * 60000, periodInMinutes });
         }),
         get: api('alarms.get', (name) => b.alarms.get(name)),
         clear: api('alarms.clear', (name) => b.alarms.delete(name)),

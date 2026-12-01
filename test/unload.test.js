@@ -65,6 +65,65 @@ test('Ablagen werden nach der eingestellten Zeit entladen, Gruppen, Sicherung un
   check(env, ALL);
 });
 
+test('Der Wecker klingelt erst, wenn die erste Ablage fällig ist, ohne Fälliges nur alle unloadAfter Minuten (#348)', async () => {
+  const env = await setup(SPEC);
+  const { b, w, win, ids } = env;
+  await ok(w.request({ type: 'unloadAfter', minutes: 15 }));
+  await ok(w.request({ type: 'switch', windowId: win, wsId: ids.B }));
+  assert.equal(b.alarms.get('unload').periodInMinutes, undefined);
+  const runs = () => b.calls.filter((c) => c.name === 'windows.getAll').length;
+  let before = runs();
+  await w.advance(14 * MIN);
+  assert.equal(runs(), before, 'Wecker hat vor der Zeit geprüft');
+  await w.advance(2 * MIN);
+  assert.deepEqual(discarded(env, ['a1', 'a2', 'a3', 'a4']), [true, true, true, true]);
+  // Nichts mehr zu entladen: ein Lauf je 15 Minuten
+  before = runs();
+  await w.advance(60 * MIN);
+  assert.ok(runs() - before <= 4, `${runs() - before} Läufe in 60 Minuten`);
+  check(env, ALL);
+});
+
+test('Ein Start des Service Workers prüft die Ablagen nicht, solange der Wecker steht (#348)', async () => {
+  const env = await setup(SPEC);
+  const { b, w, win, ids } = env;
+  await ok(w.request({ type: 'unloadAfter', minutes: 15 }));
+  await ok(w.request({ type: 'switch', windowId: win, wsId: ids.B }));
+  await w.advance(1 * MIN);
+  const alarm = { ...b.alarms.get('unload') };
+  const n = b.calls.length;
+  const w2 = b.startWorker(null);
+  await w2.settle();
+  assert.deepEqual(b.alarms.get('unload'), alarm);
+  assert.equal(b.calls.slice(n).filter((c) => c.name === 'storage.session.set' && 'stashedAt' in c.args[0]).length, 0, 'Ablagen beim Start geprüft');
+  await w2.advance(15 * MIN);
+  assert.deepEqual(discarded(env, ['a1', 'a2', 'a3', 'a4']), [true, true, true, true]);
+});
+
+test('Ein Tab in einem Workspace ohne Ablage zählt ab seinem Ankommen, nicht ab dem nächsten Wecker (#348)', async () => {
+  const env = await setup({ workspaces: { A: ['a1', 'a2'], B: ['b1'] } });
+  const { b, w } = env;
+  await ok(w.request({ type: 'unloadAfter', minutes: 15 }));
+  const C = (await ok(w.request({ type: 'create', name: 'C' }))).id;
+  await w.advance(5 * MIN);
+  await ok(w.request({ type: 'moveTab', tabId: where(env, 'a2').tab.id, wsId: C }));
+  assert.equal(where(env, 'a2').stash, true);
+  await w.advance(16 * MIN);
+  assert.equal(!!where(env, 'a2').tab.discarded, true);
+  assert.ok(b.alarms.has('unload'));
+});
+
+test('Ein Wecker im alten Takt jede Minute stellt sich beim ersten Klingeln um (#348)', async () => {
+  const env = await setup(SPEC);
+  const { b, w, win, ids } = env;
+  await ok(w.request({ type: 'unloadAfter', minutes: 15 }));
+  await ok(w.request({ type: 'switch', windowId: win, wsId: ids.B }));
+  await b.chrome.alarms.create('unload', { periodInMinutes: 1 });
+  await w.advance(1 * MIN);
+  assert.equal(b.alarms.get('unload').periodInMinutes, undefined);
+  assert.equal(b.alarms.get('unload').scheduledTime > b.now + 13 * MIN, true);
+});
+
 test('Bleibt der entladene Tab beim Wechsel über das Popup entladen, lädt die Erweiterung ihn (#217)', async () => {
   const env = await setup(SPEC);
   const { b, w, win, ids } = env;
@@ -124,7 +183,10 @@ test('Wird ein Tab still, während der Wecker die Ablagen schon prüft, bleibt e
   await ok(w.request({ type: 'unloadAfter', minutes: 5 }));
   b.setAudible(where(env, 'a4').tab.id, true);
   await ok(w.request({ type: 'switch', windowId: win, wsId: ids.B }));
-  await w.advance(4 * MIN);
+  // Der Wecker für die Ablage von B aus dem Einschalten klingelt kurz vor 5 Minuten und findet
+  // noch nichts Fälliges; der nächste kommt frühestens 30 s später
+  await w.advance(5 * MIN);
+  assert.deepEqual(discarded(env, ['a1', 'a4']), [false, false]);
   b.during('windows.getAll', () => b.setAudible(where(env, 'a4').tab.id, false));
   await w.advance(1 * MIN);
   assert.deepEqual(discarded(env, ['a1', 'a4']), [true, false], 'gerade still gewordener Tab wurde entladen');

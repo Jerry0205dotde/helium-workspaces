@@ -890,7 +890,7 @@ test('Einstellungen kommen mit dem Export in ein neues Profil, bei beiden Arten'
     assert.equal(res.settings, 3, mode);
     assert.deepEqual(settingsOf(dst.b), SETTINGS, mode);
     // Die Wecker laufen wie nach dem Einstellen im Popup bzw. auf der Exportseite
-    assert.equal(dst.b.alarms.get('unload')?.periodInMinutes, 1, mode);
+    assert.ok(dst.b.alarms.has('unload'), mode);
     assert.equal(dst.b.alarms.get('autoBackup')?.periodInMinutes, 60, mode);
     // Die Ablagen sind stumm. Importierte Workspaces bekommen ihre Ablage beim Wechseln.
     for (const name of ['C', 'A']) await ok(dst.w.request({ type: 'switch', windowId: dst.win, wsId: dst.ids[name] }));

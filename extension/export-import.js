@@ -89,7 +89,7 @@ async function applySettings(settings) {
   const changed = Object.entries(settings).filter(([k, v]) => now[k] !== v);
   if (!changed.length) return 0;
   await chrome.storage.local.set(Object.fromEntries(changed));
-  await scheduleUnload();
+  await scheduleUnload(changed.some(([k]) => k === 'unloadAfter'));
   await scheduleAutoBackup();
   return changed.length;
 }
