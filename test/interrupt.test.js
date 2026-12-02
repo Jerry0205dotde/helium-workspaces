@@ -86,6 +86,8 @@ for (const link of [false, true]) {
         const t = env.b.newTab(url('l1'));
         st.tabs.push(t);
         for (const x of st.tabs) x.active = x === t;
+        // Fertig geladene Tabs stoßen sonst eine Sicherung an, die eine fehlende verdeckt
+        env.b.holdLoads = true;
       }
       return env;
     },

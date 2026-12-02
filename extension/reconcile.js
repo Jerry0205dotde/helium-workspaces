@@ -342,19 +342,19 @@ async function reconcile() {
   // Hat Chromium die Sitzung nachträglich wiederhergestellt, enthält die Sicherung womöglich
   // schon die doppelten Tabs. repairFromBackup würde die geschlossenen Kopien dann als
   // verloren ergänzen; der Snapshot am Ende bringt sie auf den Stand. Steht noch eine
-  // Sicherung aus (snapshotDue), ist die alte veraltet: Ein verschobener Tab entstünde im
+  // Sicherung aus (snapshotDue: true), ist die alte veraltet: Ein verschobener Tab entstünde im
   // alten Workspace neu. Der Snapshot am Ende holt sie nach (#268). Sind die Ablagen nach
   // einer gescheiterten Sicherung sichtbar (shown), fehlen die Tabs des geschlossenen
   // Fensters nur, bis ein neues Fenster sie bekommt; ergänzt kämen sie doppelt (#290).
   const { snapshotDue } = await chrome.storage.session.get('snapshotDue');
   if (await dropStartCopies(s, stash)) changed = true;
-  else if (starting && browserStart && !snapshotDue && !shown && (await moving(() => repairFromBackup(cfg, s, stash, mains)))) changed = true;
+  else if (starting && browserStart && snapshotDue !== true && !shown && (await moving(() => repairFromBackup(cfg, s, stash, mains)))) changed = true;
   s.tabOrigin = {};
   await saveSess(s);
   if (await resumeFeed()) changed = true;
 
   // Symbole der Tabs setzen onCreated und onAttached; neu sind sie nur bei Änderungen
-  if (changed) await updateAllIcons();
+  if (changed || snapshotDue === 'start') await updateAllIcons();
   await checkSession();
   // Endete der Service Worker mitten im Entladen, kennt stashWins die neue Tab-ID nicht (#272)
   if (changed || snapshotDue || (await chrome.storage.local.get('discarding')).discarding !== undefined) await snapshot();
@@ -492,9 +492,13 @@ async function buildStart(plan, havePinned = [], haveTabs = [], gonePinned = [],
       await chrome.tabs.update(ids.includes(active) ? active : ids[0], { active: true });
       await chrome.tabs.remove(plan.blank).catch(() => {});
     }
-    // Der Rest ist ohne Folgen für die Sicherung
+    // Der Rest ist ohne Folgen für die Sicherung. Endet der Service Worker vor dem Snapshot am
+    // Ende von reconcile(), holt der nächste Abgleich ihn samt Symbolen nach (#341): Beim
+    // Neuaufbau steht die Zuordnung des Fensters schon, sonst sähe er nichts Neues. 'start'
+    // statt true, das repairFromBackup sperrte (#268); ein ausstehendes true bleibt.
+    const { snapshotDue } = await chrome.storage.session.get('snapshotDue');
+    await chrome.storage.session.set({ startChecked: true, ...(snapshotDue === true ? {} : { snapshotDue: 'start' }) });
     await chrome.storage.session.remove('pendingStart');
-    await chrome.storage.session.set({ startChecked: true });
     // Kopien gibt es nur nach einem Start, bei dem Chromium die Fenster selbst wiederherstellen kann
     if (plan.rebuild) return;
     // Für dropStartCopies: die angelegten Kopien und alle Tabs, die es jetzt schon gibt.
