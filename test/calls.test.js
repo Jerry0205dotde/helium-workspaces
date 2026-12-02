@@ -282,6 +282,8 @@ test('Wechsel mit „Ablagen stummschalten“: Stummschalten und stashMuted (#34
   assert.ok(many('b', N).every((x) => !where(env, x).tab.mutedInfo?.muted));
   const counts = { muteCalls: mute.calls, windowsGetAll: n('windows.getAll'), stashMuted: n('storage.local.set', (o) => 'stashMuted' in o) };
   within(counts, { muteCalls: 2 * N, windowsGetAll: 4, stashMuted: 1 });
+  // Gleich viele Tabs wie vorher, aber andere: stashMuted nennt jetzt die von A
+  assert.deepEqual(new Set(b.local.data.stashMuted), new Set(many('a', N).map((x) => where(env, x).tab.id)));
   const peak = mute.peak;
   // Umbenennen ändert an der Stummschaltung nichts
   const rename = counter(b);
