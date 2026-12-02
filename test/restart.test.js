@@ -567,6 +567,23 @@ test('Neuladen der Erweiterung: leere Ablage bleibt Ablage statt eines weiteren 
   await cycle(env);
 });
 
+// Ablagen ohne Ablage-Seite erkennt nur der Abgleich nach einem Neuladen an ihren Tabs (#372).
+// Ein neues Fenster kurz nach einem Browserstart bleibt ein Hauptfenster, auch wenn es genau die
+// Tabs einer Ablage enthält, die Chromium nicht wiederhergestellt hat.
+test('Neues Fenster kurz nach dem Browserstart mit den Tabs einer Ablage bleibt Hauptfenster (#372)', async () => {
+  const env = await setup({ workspaces: { A: ['a1'], C: ['c1'] } });
+  const { b, ids } = env;
+  b.restart({ restore: 'none' });
+  await b.startWorker('startup').settle();
+  assert.ok(b.now <= b.session.data.entriesUntil, 'Testfehler: der Start ist schon vorbei');
+  const win = (await b.chrome.windows.create({ url: url('c1') })).id;
+  await b.worker.settle();
+  const w = b.windows.find((x) => x.id === win);
+  assert.equal(b.stashOf(w), null, 'neues Fenster wurde zur Ablage');
+  assert.notEqual(w.state, 'minimized', 'neues Fenster wurde minimiert');
+  assert.ok(b.session.data.windowWs[win], 'neues Fenster ist keinem Workspace zugeordnet');
+});
+
 test('Neuladen nach einem Wechsel, bevor ein Snapshot ihn gesichert hat: kein Tausch der Workspaces (#270)', async () => {
   const env = await setup(SPEC);
   const { b, ids } = env;

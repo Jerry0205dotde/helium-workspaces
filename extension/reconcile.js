@@ -77,18 +77,29 @@ function assignWindows(wins, s, cfg, entries, guessed = new Set()) {
 // Ablage-Fenster, deren Ablage-Seite fehlt (z. B. weil die Erweiterung neu geladen
 // wurde und Chromium dabei ihre Seiten schließt), wieder zu Ablagen machen.
 async function repairStashes() {
-  const keys = ['stashWins', 'pendingStash', 'pendingMove', 'pendingFeed', 'discarding', 'pendingSwitch'];
-  const { stashWins, pendingStash, pendingMove, pendingFeed: feeding, discarding, pendingSwitch } = await chrome.storage.local.get(keys);
-  if (!stashWins && !pendingStash?.windowId && !pendingMove?.isStash) return false;
+  const keys = ['stashWins', 'pendingStash', 'pendingMove', 'pendingFeed', 'discarding', 'pendingSwitch', 'pendingStart'];
+  const { stashWins, pendingStash, pendingMove, pendingFeed: feeding, discarding, pendingSwitch, pendingStart } = await chrome.storage.local.get(keys);
+  // Nur ein Abgleich nach einem Neuladen, bevor er entriesUntil setzt, sucht Ablagen auch an
+  // ihren Tabs (#372). Nach einem Browserstart behält Chromium die Ablage-Seiten.
+  const reloadedNow = async () => {
+    const { entriesUntil, browserStart } = await chrome.storage.session.get(['entriesUntil', 'browserStart']);
+    return entriesUntil === undefined && !browserStart;
+  };
+  let reloaded = null;
+  if (!stashWins && !pendingStash?.windowId && !pendingMove?.isStash && !(reloaded = await reloadedNow())) return false;
   const cfg = await getConfig();
   const s = await sess();
-  const { mains } = await scan();
+  const { stash, mains } = await scan();
+  // Hauptfenster begonnener Aktionen bleiben es
+  const busy = [pendingStart?.windowId, pendingSwitch?.windowId, pendingMove?.fromWindowId, !pendingMove?.isStash && pendingMove?.targetWindowId];
+  const unknown = mains.filter((w) => !s.windowWs[w.id] && !stashWins?.[w.id] && !busy.includes(w.id));
+  const known = unknown.length && (reloaded ?? (await reloadedNow())) ? await stashesByTabs(unknown, cfg, stash, stashWins, mains) : new Map();
   let repaired = false;
   for (const w of mains) {
     if (s.windowWs[w.id]) continue;
     const fromStash = pendingStash?.windowId === w.id ? { ws: pendingStash.ws, tabs: [] } : null;
     const fromMove = pendingMove?.isStash && pendingMove.targetWindowId === w.id ? { ws: pendingMove.to, tabs: [] } : null;
-    const rec = stashWins?.[w.id] || fromStash || fromMove;
+    const rec = stashWins?.[w.id] || fromStash || fromMove || known.get(w.id);
     if (!rec || !cfg.workspaces.some((x) => x.id === rec.ws)) continue;
     // War die Ablage leer, hat Chromium statt ihrer Ablage-Seite eine neue Tab-Seite
     // geladen, damit das Fenster offen bleibt. Diese gehört nicht in den Workspace; war die
@@ -108,7 +119,7 @@ async function repairStashes() {
     // Ein gemerkter Tab wurde gerade entladen und hat eine neue ID, die stashWins noch nicht kennt
     const replaced = [].concat(discarding ?? []).some((id) => ids.has(id));
     // Ein Link wird gerade in die Ablage geöffnet (openLinkInWs), stashWins kennt seinen Tab noch nicht
-    if (!blank && !fed && !fromStash && !replaced && !rec.link && !w.tabs.some((t) => ids.has(t.id) || incoming.includes(t.id))) continue;
+    if (!blank && !fed && !fromStash && !replaced && !rec.link && !rec.byTabs && !w.tabs.some((t) => ids.has(t.id) || incoming.includes(t.id))) continue;
     await moving(async () => {
       await chrome.tabs.create({ windowId: w.id, url: `${STASH_PAGE}#${rec.ws}`, index: 0, active: true });
       // Erst lösen, sonst legte Helium ab 0.22 eine angeheftete wieder an
@@ -119,6 +130,63 @@ async function repairStashes() {
     repaired = true;
   }
   return repaired;
+}
+
+// Erkennt Ablage-Fenster ohne Eintrag in stashWins nach einem Neuladen der Erweiterung an ihren
+// Tabs (#372): Nach einem Browserstart entfernt onStartup die Einträge, weil Fenster- und Tab-IDs
+// nur innerhalb einer Sitzung gelten, und erst der Abgleich (noteStashes) oder snapshot()
+// schreibt sie neu. Lädt die Erweiterung dazwischen neu, schließt Chromium die Ablage-Seiten.
+// Ein Fenster gilt dann als Ablage eines Workspace ohne Ablage, wenn es alle gesicherten Tabs
+// dieser Ablage enthält, diese mehr als die Hälfte seiner Tabs ausmachen und es zu keiner
+// anderen gesicherten Ablage und keinem gesicherten Hauptfenster (gezeigte Tabs eines Workspace
+// oder backupWindows) ebenso gut passt. Ein Link vom
+// Start darf dazugekommen sein. Passen mehrere Fenster zur selben Ablage, gilt nur ein einzelnes
+// minimiertes. Fenster, die die letzte Sicherung in dieser Sitzung als Hauptfenster kennt,
+// bleiben es. Gibt die Fenster-IDs mit { ws, tabs: [], byTabs: true } zurück.
+async function stashesByTabs(unknown, cfg, stash, stashWins, mains) {
+  const found = new Map();
+  const [{ backup }, { backupWindows = [] }] = await Promise.all([getBackup(), chrome.storage.local.get('backupWindows')]);
+  const wins = unknown.filter((w) => !backupWindows.some((e) => e.id === w.id));
+  // Workspaces, deren Ablage noch eine Ablage-Seite oder einen Eintrag hat
+  const has = new Set([...stash.keys(), ...mains.filter((w) => stashWins?.[w.id]).map((w) => stashWins[w.id].ws)]);
+  const urls = (list) => list.filter((u) => u && !isNewTab({ url: u }));
+  const lists = [
+    ...cfg.workspaces.flatMap((ws) => [
+      { ws: ws.id, stash: true, urls: urls((backup[ws.id]?.stash || []).map((e) => e.url)) },
+      { ws: ws.id, stash: false, urls: urls((backup[ws.id]?.shown || []).map((e) => e.url)) },
+    ]),
+    ...backupWindows.map((e) => ({ ws: e.ws, stash: false, urls: urls(e.urls || []) })),
+  ].filter((l) => l.urls.length);
+  const candidates = new Map();
+  for (const w of wins) {
+    const own = urls(movableTabsOf(w).map(urlOf));
+    let best = null;
+    let tie = false;
+    for (const l of lists) {
+      const left = new Map();
+      for (const u of own) left.set(u, (left.get(u) || 0) + 1);
+      let hits = 0;
+      for (const u of l.urls) {
+        if (!(left.get(u) > 0)) continue;
+        left.set(u, left.get(u) - 1);
+        hits++;
+      }
+      const missing = l.urls.length - hits;
+      if (!hits) continue;
+      if (!best || hits > best.hits || (hits === best.hits && missing < best.missing)) {
+        best = { ...l, hits, missing };
+        tie = false;
+      } else if (hits === best.hits && missing === best.missing) tie = true;
+    }
+    if (!best?.stash || tie || best.missing || best.hits * 2 <= own.length || has.has(best.ws)) continue;
+    candidates.set(best.ws, [...(candidates.get(best.ws) || []), w]);
+  }
+  for (const [ws, list] of candidates) {
+    const minimized = list.filter((w) => w.state === 'minimized');
+    const w = list.length === 1 ? list[0] : minimized.length === 1 ? minimized[0] : null;
+    if (w) found.set(w.id, { ws, tabs: [], byTabs: true });
+  }
+  return found;
 }
 
 // Ältere Versionen hefteten die Ablage-Seite an. Helium ab 0.22 teilt angeheftete Tabs
@@ -161,7 +229,7 @@ async function unpinMarks(shared) {
 // nach einer gescheiterten Sicherung sichtbar sind oder zurückgestellte Tabs warten (#301).
 async function reconcileDue() {
   const session = ['entriesUntil', 'snapshotDue', 'pendingSwitch', 'pendingStart', 'pendingRetry', 'startCopies', 'keepShown'];
-  const local = ['pendingSwitch', 'pendingStash', 'pendingMove', 'pendingFeed', 'pendingDelete', 'discarding', 'pinnedLater', 'hasLater'];
+  const local = ['pendingSwitch', 'pendingStash', 'pendingMove', 'pendingFeed', 'pendingDelete', 'pendingStart', 'discarding', 'pinnedLater', 'hasLater'];
   const { entriesUntil, ...ses } = await chrome.storage.session.get(session);
   if (entriesUntil === undefined || Date.now() <= entriesUntil) return true;
   if (Object.values(ses).some((v) => v !== undefined && v !== null)) return true;
@@ -257,6 +325,10 @@ async function reconcile() {
     await chrome.windows.remove(d.id).catch(() => {});
     changed = true;
   }
+  if (dups.length) ({ stash, mains } = await scan());
+  // Die Ablagen gleich vermerken, nicht erst mit dem ersten Snapshot: Lädt die Erweiterung
+  // davor neu, schließt Chromium ihre Ablage-Seiten (#372)
+  if (starting) await noteStashes(stash);
 
   // Ablagen, deren Workspace fehlt, als Workspace zurückholen
   for (const wsId of stash.keys()) {
@@ -395,12 +467,12 @@ async function rebuildMain(wsId, stash, foreign, s) {
     active: markedTab(b?.stash || [], moved)?.id ?? null,
     rebuild: true,
   };
-  await chrome.storage.session.set({ pendingStart: plan });
+  await setStartPlan(plan);
   try {
     const win = await moving(() => chrome.windows.create({ focused: true }));
     Object.assign(plan, startWindow(win, plan));
     s.windowWs[win.id] = wsId;
-    await chrome.storage.session.set({ pendingStart: plan, windowWs: s.windowWs });
+    await setStartPlan(plan, { windowWs: s.windowWs });
     await buildStart(plan);
   } catch (err) {
     scheduleReconcile(); // setzt den Aufbau fort, bis dahin keine Snapshots
@@ -417,9 +489,10 @@ function startWindow(win, plan) {
 // Legt die gesicherten Tabs von wsId und die angehefteten Tabs im ersten Fenster an,
 // soweit sie nicht schon offen sind (z. B. von Chromium wiederhergestellte angeheftete
 // Tabs). Ein beim Start übergebener Link bleibt aktiv; eine einzelne neue Tab-Seite wird
-// ersetzt. Der Plan steht bis zum Abschluss in storage.session ('pendingStart'): Bis dahin
-// sichert snapshot() nichts, und endet der Service Worker mittendrin, setzt resumeStart den
-// Aufbau fort, statt dass der nächste Snapshot die Sicherung durch den Teilstand ersetzt (#185).
+// ersetzt. Der Plan steht bis zum Abschluss in 'pendingStart' (getStartPlan): Bis dahin
+// sichert snapshot() nichts, und endet der Service Worker mittendrin oder lädt die Erweiterung
+// neu (#372), setzt resumeStart den Aufbau fort, statt dass der nächste Snapshot die Sicherung
+// durch den Teilstand ersetzt (#185).
 async function restoreStart(wins, wsId) {
   const win = wins[0];
   const { backup, backupPinned } = await getBackup();
@@ -442,7 +515,7 @@ async function restoreStart(wins, wsId) {
     // Was danach in failed steht, hat ein abgebrochener Aufbau schon aufbewahrt
     failedBefore: backup[wsId]?.failed?.length || 0,
   };
-  await chrome.storage.session.set({ pendingStart: plan });
+  await setStartPlan(plan);
   try {
     await buildStart(plan);
   } catch (err) {
@@ -453,10 +526,33 @@ async function restoreStart(wins, wsId) {
   return true;
 }
 
+// Der Plan des Aufbaus nach dem Start (restoreStart, rebuildMain) steht wie ein Wechsel (setPending)
+// in storage.session und zusätzlich in storage.local, damit er auch ein Neuladen der Erweiterung
+// übersteht (#372, onStartup verwirft ihn). Es gilt der in storage.session. Scheitert das
+// Speichern in storage.local, etwa an der vollen Speichergrenze, fehlt er dort, statt veraltet
+// zu bleiben. more: was mit dem Plan zugleich in storage.session gehört.
+async function getStartPlan() {
+  const { pendingStart } = await chrome.storage.session.get('pendingStart');
+  return pendingStart || (await chrome.storage.local.get('pendingStart')).pendingStart || null;
+}
+
+async function setStartPlan(plan, more = {}) {
+  if (!plan) {
+    await chrome.storage.local.remove('pendingStart');
+    await chrome.storage.session.remove('pendingStart');
+    return;
+  }
+  await chrome.storage.session.set({ pendingStart: plan, ...more });
+  await chrome.storage.local.set({ pendingStart: plan }).catch(async (e) => {
+    console.warn('[workspaces] Aufbau nach dem Start nur in storage.session vermerkt', e);
+    await chrome.storage.local.remove('pendingStart').catch(() => {});
+  });
+}
+
 // Merkt im Plan von restoreStart, dass Eintrag i (e) nicht angelegt werden konnte (wie noteFailed)
 const noteStartFailed = (key) => async (i, e) => {
-  const { pendingStart: p } = await chrome.storage.session.get('pendingStart');
-  if (p) await chrome.storage.session.set({ pendingStart: { ...p, [key]: [...(p[key] || []), { i, url: e.url }] } });
+  const p = await getStartPlan();
+  if (p) await setStartPlan({ ...p, [key]: [...(p[key] || []), { i, url: e.url }] });
 };
 
 // Führt den Plan von restoreStart aus. havePinned/haveTabs: die von einem abgebrochenen
@@ -498,7 +594,7 @@ async function buildStart(plan, havePinned = [], haveTabs = [], gonePinned = [],
     // statt true, das repairFromBackup sperrte (#268); ein ausstehendes true bleibt.
     const { snapshotDue } = await chrome.storage.session.get('snapshotDue');
     await chrome.storage.session.set({ startChecked: true, ...(snapshotDue === true ? {} : { snapshotDue: 'start' }) });
-    await chrome.storage.session.remove('pendingStart');
+    await setStartPlan(null);
     // Kopien gibt es nur nach einem Start, bei dem Chromium die Fenster selbst wiederherstellen kann
     if (plan.rebuild) return;
     // Für dropStartCopies: die angelegten Kopien und alle Tabs, die es jetzt schon gibt.
@@ -527,7 +623,7 @@ async function buildStart(plan, havePinned = [], haveTabs = [], gonePinned = [],
 // jedem Abgleich): Tabs, die seither im Fenster dazugekommen sind und der Reihe nach zu den
 // geplanten Einträgen passen, sind schon angelegt. Gescheiterte Einträge bekommen keinen.
 async function resumeStart() {
-  const { pendingStart: plan } = await chrome.storage.session.get('pendingStart');
+  const plan = await getStartPlan();
   if (!plan) return false;
   const { mains } = await scan();
   let win = mains.find((w) => w.id === plan.windowId);
@@ -536,10 +632,10 @@ async function resumeStart() {
   if (plan.windowId === null) {
     win = mains[0] ?? (await moving(() => chrome.windows.create({ focused: true })));
     Object.assign(plan, startWindow(win, plan));
-    await chrome.storage.session.set({ pendingStart: plan });
+    await setStartPlan(plan);
   }
   if (!win) {
-    await chrome.storage.session.remove('pendingStart');
+    await setStartPlan(null);
     return false;
   }
   // Der abgebrochene Abgleich hat die Zuordnung des Fensters womöglich nicht mehr gespeichert

@@ -253,8 +253,8 @@ const savedOf = (b) => [...(b?.shown || []), ...(b?.stash || []), ...(b?.later |
 // Speicher statt einzeln nacheinander (#305).
 async function getMarks() {
   const [local, session] = await Promise.all([
-    chrome.storage.local.get(['pendingSwitch', 'pendingStash', 'pendingMove', 'pendingDelete', 'pendingFeed', 'discarding']),
-    chrome.storage.session.get(['pendingSwitch', 'pendingStart', 'pendingRetry']),
+    chrome.storage.local.get(['pendingSwitch', 'pendingStash', 'pendingMove', 'pendingDelete', 'pendingFeed', 'discarding', 'pendingStart']),
+    chrome.storage.session.get(['pendingSwitch', 'pendingRetry', 'pendingStart']),
   ]);
   return { local, session };
 }
