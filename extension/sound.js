@@ -17,14 +17,22 @@ async function syncMute() {
     const { stash, mains } = await scan();
     const ours = new Set(stashMuted);
     const keep = new Set();
+    // Alle Tabs gleichzeitig umschalten statt einzeln nacheinander: Bei 100 Tabs je Workspace
+    // hielt das jeden Wechsel um 160 ms auf (#344)
+    const mute = [];
     for (const t of muteStash ? [...stash.values()].flatMap(stashTabsOf) : []) {
       if (ours.has(t.id) && mutedByUs(t)) keep.add(t.id);
-      else if (!t.mutedInfo?.muted && (await chrome.tabs.update(t.id, { muted: true }).catch(() => null))) keep.add(t.id);
+      else if (!t.mutedInfo?.muted) mute.push(chrome.tabs.update(t.id, { muted: true }).then((r) => r && keep.add(t.id), () => {}));
     }
-    for (const t of [...stash.values(), ...mains].flatMap((w) => w.tabs)) {
-      if (ours.has(t.id) && !keep.has(t.id) && mutedByUs(t)) await chrome.tabs.update(t.id, { muted: false }).catch(() => {});
-    }
-    if (keep.size || stashMuted.length) await chrome.storage.local.set({ stashMuted: [...keep] });
+    await Promise.all(mute);
+    await Promise.all(
+      [...stash.values(), ...mains]
+        .flatMap((w) => w.tabs)
+        .filter((t) => ours.has(t.id) && !keep.has(t.id) && mutedByUs(t))
+        .map((t) => chrome.tabs.update(t.id, { muted: false }).catch(() => {})),
+    );
+    // Nur bei Änderung schreiben, nicht nach jedem Umbenennen oder Umsortieren (#344)
+    if (keep.size !== ours.size || [...keep].some((id) => !ours.has(id))) await chrome.storage.local.set({ stashMuted: [...keep] });
   } catch (e) {
     console.warn('[workspaces] Stummschalten der Ablagen', e);
   }
@@ -55,7 +63,7 @@ const silencedOf = (wsId, s, stash, mains, muteStash) =>
 async function muteWs(wsId) {
   const s = await sess();
   const { stash, mains } = await scan();
-  for (const t of audibleOf(wsId, s, stash, mains)) await chrome.tabs.update(t.id, { muted: true });
+  await Promise.all(audibleOf(wsId, s, stash, mains).map((t) => chrome.tabs.update(t.id, { muted: true })));
 }
 
 // Klick auf 🔇 im Popup: gibt den stummen Tabs ihren Ton zurück
@@ -63,5 +71,5 @@ async function unmuteWs(wsId) {
   const s = await sess();
   const { stash, mains } = await scan();
   const { muteStash } = await chrome.storage.local.get('muteStash');
-  for (const t of silencedOf(wsId, s, stash, mains, !!muteStash)) await chrome.tabs.update(t.id, { muted: false });
+  await Promise.all(silencedOf(wsId, s, stash, mains, !!muteStash).map((t) => chrome.tabs.update(t.id, { muted: false })));
 }

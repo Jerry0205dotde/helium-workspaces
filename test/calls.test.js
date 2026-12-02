@@ -267,7 +267,7 @@ test('Wechsel und Verschieben: höchstens drei volle Abfragen der Fenster (#345)
   within({ windowsGetAll: n('windows.getAll') }, { windowsGetAll: 3 });
 });
 
-test('Wechsel mit „Ablagen stummschalten“: Stummschalten und stashMuted (#344)', async (t) => {
+test('Wechsel mit „Ablagen stummschalten“: Stummschalten und stashMuted (#344)', async () => {
   const N = 20;
   const env = await setup({ workspaces: { A: many('a', N), B: many('b', N) } });
   const { b, w, win, ids } = env;
@@ -282,17 +282,16 @@ test('Wechsel mit „Ablagen stummschalten“: Stummschalten und stashMuted (#34
   assert.ok(many('b', N).every((x) => !where(env, x).tab.mutedInfo?.muted));
   const counts = { muteCalls: mute.calls, windowsGetAll: n('windows.getAll'), stashMuted: n('storage.local.set', (o) => 'stashMuted' in o) };
   within(counts, { muteCalls: 2 * N, windowsGetAll: 4, stashMuted: 1 });
+  // Gleich viele Tabs wie vorher, aber andere: stashMuted nennt jetzt die von A
+  assert.deepEqual(new Set(b.local.data.stashMuted), new Set(many('a', N).map((x) => where(env, x).tab.id)));
   const peak = mute.peak;
   // Umbenennen ändert an der Stummschaltung nichts
   const rename = counter(b);
   await ok(w.request({ type: 'update', wsId: ids.A, patch: { name: 'X' } }));
   const renamed = { muteCalls: rename('tabs.update'), stashMuted: rename('storage.local.set', (o) => 'stashMuted' in o) };
-  within(renamed, { muteCalls: 0, stashMuted: 1 });
-
-  await t.test('Ziel: alle Tabs einer Ablage gleichzeitig umgeschaltet, stashMuted nur bei Änderung', { todo: '#344' }, () => {
-    assert.ok(peak >= N, `höchstens ${peak} gleichzeitig umgeschaltet statt ${N}`);
-    assert.equal(renamed.stashMuted, 0);
-  });
+  within(renamed, { muteCalls: 0, stashMuted: 0 });
+  // Alle Tabs einer Ablage gleichzeitig umgeschaltet statt einzeln nacheinander
+  assert.ok(peak >= N, `höchstens ${peak} gleichzeitig umgeschaltet statt ${N}`);
 });
 
 test('Entlade-Wecker ohne Fälliges: kein Lauf, bis die erste Ablage fällig ist (#348)', async () => {
