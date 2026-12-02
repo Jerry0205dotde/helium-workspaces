@@ -51,7 +51,10 @@ async function deleteWs(id) {
 // Löscht mehrere Workspaces in einem Zug, beim Ersetzen per Import alle alten: 'deleted' sammelt
 // sie, damit sich der ganze Vorgang zurücknehmen lässt. Sicherung, Liste und Menüs werden nur
 // einmal geschrieben, nicht für jeden Workspace (#303). Einer bleibt immer übrig.
-async function deleteWorkspaces(ids) {
+// saved: Sicherung je Workspace, die statt seiner Ablage gilt. Beim Ersetzen zeigt ein
+// übernommenes Hauptfenster schon einen neuen Workspace; die Tabs des alten stehen dann
+// nur in seinem Stand von vor der Übernahme, nicht in der übrig gebliebenen Ablage (#342).
+async function deleteWorkspaces(ids, saved = new Map()) {
   await resumeSwitch();
   const cfg = await getConfig();
   const gone = new Set();
@@ -77,17 +80,16 @@ async function deleteWorkspaces(ids) {
   // Die Sicherung kann den Ablagen bis zu zwei Sekunden hinterherhinken: ihren Stand vor dem
   // Schließen sichern. Nicht wiederhergestellte Einträge bleiben dabei erhalten.
   const wins = [...gone].map((id) => [id, stash.get(id)]).filter(([, w]) => w);
-  if (wins.length) {
+  const own = [...gone].filter((id) => saved.has(id));
+  const fresh = wins.filter(([id]) => !saved.has(id));
+  if (fresh.length) {
     const groups = new Map((await chrome.tabGroups.query({})).map((g) => [g.id, g]));
     // Die Wechsel oben haben lastTab der gelöschten Workspaces womöglich noch gesetzt
     const { lastTab } = await sess();
-    for (const [id, w] of wins) {
-      const { failed, later } = backup[id] || {};
-      const tabs = serMarked(stashTabsOf(w), groups, lastTab[id], backup[id]);
-      backup[id] = { stash: tabs, shown: [], ...(failed?.length ? { failed } : {}), ...(later?.length ? { later: relink(later, tabs) } : {}) };
-    }
-    await setLocal({ backup });
+    for (const [id, w] of fresh) backup[id] = backupOf(w, [], groups, lastTab[id], backup[id]);
   }
+  for (const id of own) backup[id] = saved.get(id);
+  if (fresh.length || own.length) await setLocal({ backup });
   // Scheitert eine Ablage, bleiben ihr Workspace und die noch nicht geschlossenen bestehen
   const done = [...gone].filter((id) => !stash.has(id));
   let error;

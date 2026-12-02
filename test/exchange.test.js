@@ -461,6 +461,26 @@ test('Rückgängig nach dem Ersetzen holt alle alten Workspaces vorn zurück, di
   await cycle(now, ['A', 'B', 'C'], expected);
 });
 
+test('Rückgängig nach dem Ersetzen holt auch den Workspace des übernommenen Fensters samt Tabs zurück (#342)', async () => {
+  // A ist zu sehen und hat seit dem Zurückwechseln eine leere Ablage
+  const env = await setup({ workspaces: { A: ['a1', 'a2', 'a3', 'a4'], B: ['b1', 'b2'] } });
+  const { b } = env;
+  const res = await importFile(env, fileOf([{ name: 'Neu', color: '#abcdef', tabs: ['a1', 'a2', 'a3', 'a4', 'n1'].map((n) => tab(n)) }]), 'replace', true);
+  assert.equal(res.kept, 4);
+  const now = envOf(b);
+  assert.equal(shows(now, now.win), 'Neu');
+
+  await request(now, { type: 'undoDelete' });
+  await now.w.settle();
+  const count = Object.fromEntries((await request(now, { type: 'state', windowId: now.win })).workspaces.map((w) => [w.name, w.count]));
+  assert.deepEqual(count, { A: 4, B: 2, Neu: 5 });
+  // Ein Wechsel zu A zeigt dessen Tabs wieder
+  await ok(now.w.request({ type: 'switch', windowId: now.win, wsId: now.ids.A }));
+  assert.equal(shows(now, now.win), 'A');
+  const urls = b.mains()[0].tabs.map((t) => t.url).filter((u) => u !== NEWTAB);
+  assert.deepEqual(urls, ['a1', 'a2', 'a3', 'a4'].map(url));
+});
+
 test('Nach dem Ersetzen hat das Importfenster wieder den Fokus, seine Meldung bleibt sichtbar', async () => {
   // Frisches Profil mit einer geöffneten Seite: Der angezeigte Workspace hat noch keine Ablage
   const env = await fresh();
