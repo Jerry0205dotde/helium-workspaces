@@ -230,7 +230,8 @@ async function rememberStashWin(windowId, wsId, tabIds) {
 // Trägt die Ablagen aus scan() in stashWins ein, soweit sie dort fehlen oder andere Tabs haben.
 // Der Abgleich nach einem Start tut das vor dem ersten Snapshot (#372). Fehlt stashWins und gibt
 // es keine Ablage, bleibt es leer: Bis zum ersten Snapshot erkennt repairStashes Ablagen dann
-// noch an ihren Tabs.
+// noch an ihren Tabs. Scheitert das Speichern, etwa an der vollen Speichergrenze, läuft der
+// Abgleich trotzdem weiter.
 async function noteStashes(stash) {
   if (!stash.size) return;
   const { stashWins = {} } = await chrome.storage.local.get('stashWins');
@@ -243,8 +244,12 @@ async function noteStashes(stash) {
     changed = true;
   }
   if (!changed) return;
-  await chrome.storage.local.set({ stashWins });
-  noteStashWins(stashWins);
+  try {
+    await chrome.storage.local.set({ stashWins });
+    noteStashWins(stashWins);
+  } catch (e) {
+    console.warn('[workspaces] Ablagen nicht vermerkt', e);
+  }
 }
 
 // Sichert den Inhalt aller Workspaces, falls ein Fenster verloren geht

@@ -77,16 +77,23 @@ function assignWindows(wins, s, cfg, entries, guessed = new Set()) {
 // Ablage-Fenster, deren Ablage-Seite fehlt (z. B. weil die Erweiterung neu geladen
 // wurde und Chromium dabei ihre Seiten schließt), wieder zu Ablagen machen.
 async function repairStashes() {
-  const keys = ['stashWins', 'pendingStash', 'pendingMove', 'pendingFeed', 'discarding', 'pendingSwitch'];
-  const { stashWins, pendingStash, pendingMove, pendingFeed: feeding, discarding, pendingSwitch } = await chrome.storage.local.get(keys);
-  // Bis zum ersten Snapshot nach einem Browserstart fehlt stashWins: onStartup entfernt es (#372)
-  const starting = async () => !(Date.now() > (await chrome.storage.session.get('entriesUntil')).entriesUntil);
-  if (!stashWins && !pendingStash?.windowId && !pendingMove?.isStash && !(await starting())) return false;
+  const keys = ['stashWins', 'pendingStash', 'pendingMove', 'pendingFeed', 'discarding', 'pendingSwitch', 'pendingStart'];
+  const { stashWins, pendingStash, pendingMove, pendingFeed: feeding, discarding, pendingSwitch, pendingStart } = await chrome.storage.local.get(keys);
+  // Nur ein Abgleich nach einem Neuladen, bevor er entriesUntil setzt, sucht Ablagen auch an
+  // ihren Tabs (#372). Nach einem Browserstart behält Chromium die Ablage-Seiten.
+  const reloadedNow = async () => {
+    const { entriesUntil, browserStart } = await chrome.storage.session.get(['entriesUntil', 'browserStart']);
+    return entriesUntil === undefined && !browserStart;
+  };
+  let reloaded = null;
+  if (!stashWins && !pendingStash?.windowId && !pendingMove?.isStash && !(reloaded = await reloadedNow())) return false;
   const cfg = await getConfig();
   const s = await sess();
   const { stash, mains } = await scan();
-  const unknown = mains.filter((w) => !s.windowWs[w.id] && !stashWins?.[w.id]);
-  const known = unknown.length && (await starting()) ? await stashesByTabs(unknown, cfg, stash, stashWins, mains) : new Map();
+  // Hauptfenster begonnener Aktionen bleiben es
+  const busy = [pendingStart?.windowId, pendingSwitch?.windowId, pendingMove?.fromWindowId, !pendingMove?.isStash && pendingMove?.targetWindowId];
+  const unknown = mains.filter((w) => !s.windowWs[w.id] && !stashWins?.[w.id] && !busy.includes(w.id));
+  const known = unknown.length && (reloaded ?? (await reloadedNow())) ? await stashesByTabs(unknown, cfg, stash, stashWins, mains) : new Map();
   let repaired = false;
   for (const w of mains) {
     if (s.windowWs[w.id]) continue;
@@ -125,13 +132,14 @@ async function repairStashes() {
   return repaired;
 }
 
-// Erkennt Ablage-Fenster ohne Eintrag in stashWins in den ersten 20 s nach einem Start an ihren
+// Erkennt Ablage-Fenster ohne Eintrag in stashWins nach einem Neuladen der Erweiterung an ihren
 // Tabs (#372): Nach einem Browserstart entfernt onStartup die Einträge, weil Fenster- und Tab-IDs
 // nur innerhalb einer Sitzung gelten, und erst der Abgleich (noteStashes) oder snapshot()
 // schreibt sie neu. Lädt die Erweiterung dazwischen neu, schließt Chromium die Ablage-Seiten.
 // Ein Fenster gilt dann als Ablage eines Workspace ohne Ablage, wenn es alle gesicherten Tabs
 // dieser Ablage enthält, diese mehr als die Hälfte seiner Tabs ausmachen und es zu keiner
-// anderen gesicherten Ablage und keinem gesicherten Hauptfenster ebenso gut passt. Ein Link vom
+// anderen gesicherten Ablage und keinem gesicherten Hauptfenster (gezeigte Tabs eines Workspace
+// oder backupWindows) ebenso gut passt. Ein Link vom
 // Start darf dazugekommen sein. Passen mehrere Fenster zur selben Ablage, gilt nur ein einzelnes
 // minimiertes. Fenster, die die letzte Sicherung in dieser Sitzung als Hauptfenster kennt,
 // bleiben es. Gibt die Fenster-IDs mit { ws, tabs: [], byTabs: true } zurück.
@@ -142,10 +150,13 @@ async function stashesByTabs(unknown, cfg, stash, stashWins, mains) {
   // Workspaces, deren Ablage noch eine Ablage-Seite oder einen Eintrag hat
   const has = new Set([...stash.keys(), ...mains.filter((w) => stashWins?.[w.id]).map((w) => stashWins[w.id].ws)]);
   const urls = (list) => list.filter((u) => u && !isNewTab({ url: u }));
-  const lists = cfg.workspaces.flatMap((ws) => [
-    { ws: ws.id, stash: true, urls: urls((backup[ws.id]?.stash || []).map((e) => e.url)) },
-    { ws: ws.id, stash: false, urls: urls((backup[ws.id]?.shown || []).map((e) => e.url)) },
-  ]).filter((l) => l.urls.length);
+  const lists = [
+    ...cfg.workspaces.flatMap((ws) => [
+      { ws: ws.id, stash: true, urls: urls((backup[ws.id]?.stash || []).map((e) => e.url)) },
+      { ws: ws.id, stash: false, urls: urls((backup[ws.id]?.shown || []).map((e) => e.url)) },
+    ]),
+    ...backupWindows.map((e) => ({ ws: e.ws, stash: false, urls: urls(e.urls || []) })),
+  ].filter((l) => l.urls.length);
   const candidates = new Map();
   for (const w of wins) {
     const own = urls(movableTabsOf(w).map(urlOf));
@@ -261,9 +272,6 @@ async function reconcile() {
   // Reparatur verlorener Tabs. Sie hängt nicht nur am ersten Abgleich, weil der Service
   // Worker vor der Sitzungswiederherstellung laufen kann.
   const starting = Date.now() <= entriesUntil;
-  // Die Ablagen gleich vermerken, nicht erst mit dem ersten Snapshot: Lädt die Erweiterung
-  // davor neu, schließt Chromium ihre Ablage-Seiten (#372)
-  if (starting) await noteStashes(stash);
 
   // Beim Start ohne Sitzungswiederherstellung legt Chromium die angehefteten Tabs aller
   // Fenster zusammen in ein neues Fenster. War ein Tab in mehreren Hauptfenstern angeheftet,
@@ -317,6 +325,10 @@ async function reconcile() {
     await chrome.windows.remove(d.id).catch(() => {});
     changed = true;
   }
+  if (dups.length) ({ stash, mains } = await scan());
+  // Die Ablagen gleich vermerken, nicht erst mit dem ersten Snapshot: Lädt die Erweiterung
+  // davor neu, schließt Chromium ihre Ablage-Seiten (#372)
+  if (starting) await noteStashes(stash);
 
   // Ablagen, deren Workspace fehlt, als Workspace zurückholen
   for (const wsId of stash.keys()) {
