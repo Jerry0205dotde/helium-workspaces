@@ -37,7 +37,7 @@ async function collectAll() {
   const pinnedOpen = [...(mains.length ? pinnedOf(mains, groups) : backupPinned), ...pinnedLater].filter((e) => e.url);
   const pinnedFirst = [...(mains.length ? pinnedOf(mains.slice(0, 1), groups) : backupPinned), ...pinnedLater].filter((e) => e.url);
   const pinnedFailed = list.flatMap((x) => x.pinnedFailed).filter((e) => e.url);
-  return { cfg, mains, stashes: [...stash.values()], groups, list, pinned: [...pinnedOpen, ...pinnedFailed], pinnedOpen, pinnedFirst, pinnedFailed };
+  return { cfg, mains, stash, stashes: [...stash.values()], groups, list, pinned: [...pinnedOpen, ...pinnedFailed], pinnedOpen, pinnedFirst, pinnedFailed };
 }
 
 async function exportAll() {
@@ -499,6 +499,15 @@ async function importExchange(text, mode, confirmed) {
     adoptedIds = [...adopt.keys()].map((i) => ids[i]);
     await setLocal({ backup, workspaces: cfg.workspaces, ...(plan.pinnedAdd.length ? { pinnedLater: nextPinned } : {}) });
     await buildMenus();
+    // Zeigt ein übernommenes Hauptfenster einen alten Workspace, gehören dessen Tabs danach
+    // zum neuen. Für „Rückgängig“ zählt der Stand des alten von vorher (#342).
+    const s = await sess();
+    const adoptedWins = new Set([...adopt.values()].map((w) => w.id));
+    const saved = new Map();
+    for (const id of oldIds) {
+      const { sw, showing } = windowsOf(id, s, all.stash, all.mains);
+      if (showing.some((w) => adoptedWins.has(w.id))) saved.set(id, backupOf(sw, showing, all.groups, s.lastTab[id], backup[id]));
+    }
     await adoptWindows(data, ids, adopt, stamp);
     // Erst die übrigen Fenster zu einem neuen Workspace wechseln, den noch kein übernommenes
     // Fenster zeigt, dann die alten löschen. Eine alte leere Ablage wird geschlossen.
@@ -524,7 +533,7 @@ async function importExchange(text, mode, confirmed) {
       }
     }
     // Alle alten Workspaces lassen sich gemeinsam zurückholen
-    await deleteWorkspaces(oldIds);
+    await deleteWorkspaces(oldIds, saved);
     await chrome.storage.local.set({ lastWs: shown[0] ?? target });
     res.removed = oldIds.length;
     res.kept = keptIn(adopt);

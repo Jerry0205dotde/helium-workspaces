@@ -170,6 +170,18 @@ function serMarked(tabs, groups, last, old) {
   return tabs.map((t) => (t === act ? { ...serTab(t, groups), a: true } : serTab(t, groups)));
 }
 
+// Die Sicherung eines Workspace aus seinen Fenstern: sw seine Ablage, showing die Hauptfenster,
+// die ihn zeigen, old seine bisherige Sicherung (für failed, later und den markierten Tab)
+function backupOf(sw, showing, groups, last, old) {
+  const { failed, later } = old || {};
+  const shownTabs = showing.flatMap(movableTabsOf);
+  const all = serMarked([...shownTabs, ...(sw ? stashTabsOf(sw) : [])], groups, last, old);
+  const b = { stash: all.slice(shownTabs.length), shown: all.slice(0, shownTabs.length) };
+  if (failed?.length) b.failed = failed;
+  if (later?.length) b.later = relink(later, savedOf(b));
+  return b;
+}
+
 // Zurückgestellte Einträge (keepLater) übernehmen den Gruppenschlüssel ihrer schon
 // angelegten Geschwister (gs, gleicher Titel und gleiche Farbe) aus saved. Sonst bildeten
 // sie beim nächsten Aufbau aus der Sicherung eine zweite Gruppe neben ihnen.
@@ -253,13 +265,7 @@ async function snapshot(gone) {
   for (const ws of cfg.workspaces) {
     const { sw, showing } = windowsOf(ws.id, s, stash, mains);
     if (!sw && !showing.length) continue; // nichts Lebendes → alten Stand behalten
-    const { failed, later } = backup[ws.id] || {};
-    const shownTabs = showing.flatMap(movableTabsOf);
-    const all = serMarked([...shownTabs, ...(sw ? stashTabsOf(sw) : [])], groups, s.lastTab[ws.id], backup[ws.id]);
-    const b = { stash: all.slice(shownTabs.length), shown: all.slice(0, shownTabs.length) };
-    if (failed?.length) b.failed = failed;
-    if (later?.length) b.later = relink(later, savedOf(b));
-    backup[ws.id] = b;
+    backup[ws.id] = backupOf(sw, showing, groups, s.lastTab[ws.id], backup[ws.id]);
   }
   for (const k of Object.keys(backup)) {
     if (!cfg.workspaces.some((w) => w.id === k)) delete backup[k];
