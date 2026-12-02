@@ -367,7 +367,8 @@ async function reconcile() {
 // der Ablage von wsId und Links vom Start (foreign) aus den Ablagen. Fehlt die Ablage, kommen
 // ihre Tabs ebenso aus der Sicherung. Wie restoreStart über den Plan in 'pendingStart' (#341):
 // Er steht schon, bevor das Fenster entsteht (windowId: null, resumeStart übernimmt dann das
-// neue Fenster). Bis zum Abschluss sichert snapshot() nichts, ein Abbruch wird fortgesetzt.
+// neue Fenster oder legt es an). Bis zum Abschluss sichert snapshot() nichts, ein Abbruch wird
+// fortgesetzt.
 async function rebuildMain(wsId, stash, foreign, s) {
   const { backup, backupPinned } = await getBackup();
   const st = stash.get(wsId);
@@ -526,9 +527,10 @@ async function resumeStart() {
   if (!plan) return false;
   const { mains } = await scan();
   let win = mains.find((w) => w.id === plan.windowId);
-  // rebuildMain endete, bevor es das neue Fenster vermerkte (#341)
-  if (plan.windowId === null && mains.length) {
-    win = mains[0];
+  // rebuildMain endete, bevor es das neue Fenster vermerkte, oder schon davor (#341). Neu
+  // begonnen fände es die Links vom Start nicht mehr: Die Ablage-Seite ist schon aktiv.
+  if (plan.windowId === null) {
+    win = mains[0] ?? (await moving(() => chrome.windows.create({ focused: true })));
     Object.assign(plan, startWindow(win, plan));
     await chrome.storage.session.set({ pendingStart: plan });
   }

@@ -66,28 +66,40 @@ everywhere('Tab verschieben nach Browserstart', {
 
 // Nach Schließen per X stellt Chromium beim Start nur eine Ablage wieder her, der Abgleich baut
 // das Hauptfenster neu auf (#341). Abgebrochen darf dabei kein Tab fehlen oder doppelt da sein.
+// Ein beim Start übergebener Link landet aktiv in der Ablage und kommt ins neue Fenster. Endet
+// der Service Worker, bevor der Plan steht, ist die Ablage-Seite schon wieder aktiv: Der Link
+// bleibt dann in der Ablage (B), erhalten wie jeder andere Tab dort.
 // Lädt die Erweiterung vor der ersten Sicherung neu, erkennt sie die Ablagen nicht mehr (#372).
-everywhere('Neuaufbau nach Schließen per X', {
-  make: async () => {
-    const env = await setup(SPEC);
-    await ok(env.w.request({ type: 'switch', windowId: env.win, wsId: env.ids.B }));
-    await ok(env.w.request({ type: 'switch', windowId: env.win, wsId: env.ids.A }));
-    await env.w.settle();
-    await env.b.closeWindowByX(env.win);
-    await env.w.settle();
-    env.b.restart();
-    return env;
-  },
-  wake: false,
-  act: (env) => env.b.startWorker('startup'),
-  outcomes: { vollständig: ALL },
-  // Die neue Tab-Seite des neuen Fensters bleibt nicht stehen
-  opts: { allowNewTab: false },
-  done: (env) => {
-    assert.equal(shows(env, env.b.mains()[0].id), 'A');
-    check(env, ALL, { allowNewTab: false });
-  },
-}, { reload: '#372' });
+for (const link of [false, true]) {
+  const want = link ? { ...ALL, A: [...SPEC.workspaces.A, 'l1'] } : ALL;
+  everywhere(`Neuaufbau nach Schließen per X${link ? ' mit Link vom Start' : ''}`, {
+    make: async () => {
+      const env = await setup(SPEC);
+      await ok(env.w.request({ type: 'switch', windowId: env.win, wsId: env.ids.B }));
+      await ok(env.w.request({ type: 'switch', windowId: env.win, wsId: env.ids.A }));
+      await env.w.settle();
+      await env.b.closeWindowByX(env.win);
+      await env.w.settle();
+      env.b.restart();
+      if (link) {
+        const st = env.b.windows[0];
+        const t = env.b.newTab(url('l1'));
+        st.tabs.push(t);
+        for (const x of st.tabs) x.active = x === t;
+      }
+      return env;
+    },
+    wake: false,
+    act: (env) => env.b.startWorker('startup'),
+    outcomes: { vollständig: want, ...(link ? { 'Link in der Ablage': { ...ALL, B: [...SPEC.workspaces.B, 'l1'] } } : {}) },
+    // Die neue Tab-Seite des neuen Fensters bleibt nicht stehen
+    opts: { allowNewTab: false },
+    done: (env) => {
+      assert.equal(shows(env, env.b.mains()[0].id), 'A');
+      check(env, want, { allowNewTab: false });
+    },
+  }, { reload: '#372' });
+}
 
 const MERGED = { ...ALL, A: [...SPEC.workspaces.A, 'a4', 'a5'], B: [...SPEC.workspaces.B, 'b3'], pinned: ['p1', 'p2'] };
 everywhere('Import mit Zusammenführen', {
