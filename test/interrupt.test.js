@@ -81,9 +81,11 @@ everywhere('Neuaufbau nach Schließen per X', {
   wake: false,
   act: (env) => env.b.startWorker('startup'),
   outcomes: { vollständig: ALL },
+  // Die neue Tab-Seite des neuen Fensters bleibt nicht stehen
+  opts: { allowNewTab: false },
   done: (env) => {
     assert.equal(shows(env, env.b.mains()[0].id), 'A');
-    check(env, ALL);
+    check(env, ALL, { allowNewTab: false });
   },
 }, { reload: '#372' });
 

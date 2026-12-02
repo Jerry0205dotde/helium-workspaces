@@ -371,7 +371,8 @@ async function reconcile() {
 async function rebuildMain(wsId, stash, foreign, s) {
   const { backup, backupPinned } = await getBackup();
   const st = stash.get(wsId);
-  const moved = st ? stashTabsOf(st) : [];
+  // Ein Tab vom Start in dieser Ablage kommt nur über links oder drop
+  const moved = st ? stashTabsOf(st).filter((t) => !foreign.includes(t)) : [];
   const links = foreign.filter((t) => !isNewTab(t));
   // Angeheftete Tabs in den Ablagen hat nur Helium ab 0.22, es legt sie selbst ins neue
   // Fenster; ein zweites Mal angelegt, teilte es sie doppelt (#265)
@@ -479,13 +480,15 @@ async function buildStart(plan, havePinned = [], haveTabs = [], gonePinned = [],
       const present = (list) => list.filter((id) => all.some((t) => t.id === id));
       await moveOrdered(take(plan.move), windowId);
       await moveOrdered(take(plan.links), windowId);
-      ids = [...present(plan.links), ...ids, ...present(plan.move)];
+      const links = present(plan.links);
+      ids = [...links, ...ids, ...present(plan.move)];
       // Ein Link vom Start geht vor
-      active = plan.links.length ? null : (active ?? plan.active);
+      active = links.length ? null : (active ?? plan.active);
       for (const id of plan.drop) await chrome.tabs.remove(id).catch(() => {});
     }
     if (plan.blank && ids.length) {
-      await chrome.tabs.update(active ?? ids[0], { active: true });
+      // Der gemerkte Tab kann inzwischen geschlossen sein
+      await chrome.tabs.update(ids.includes(active) ? active : ids[0], { active: true });
       await chrome.tabs.remove(plan.blank).catch(() => {});
     }
     // Der Rest ist ohne Folgen für die Sicherung
