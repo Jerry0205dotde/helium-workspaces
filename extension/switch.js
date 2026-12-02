@@ -129,7 +129,7 @@ async function noteFailed(i, e) {
 async function resumeSwitch() {
   // Steht nichts an, wie meist, genügt ein Blick auf alle Vermerke zugleich
   const { local, session } = await getMarks();
-  const due = [local.pendingDelete, session.pendingStart, local.pendingStash, local.pendingMove, session.pendingSwitch, local.pendingSwitch, local.pendingFeed, session.pendingRetry];
+  const due = [local.pendingDelete, session.pendingStart, local.pendingStart, local.pendingStash, local.pendingMove, session.pendingSwitch, local.pendingSwitch, local.pendingFeed, session.pendingRetry];
   if (!due.some(Boolean)) return false;
   const undeleted = await resumeDelete();
   const started = await resumeStart();

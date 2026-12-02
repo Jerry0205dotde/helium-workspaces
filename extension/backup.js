@@ -227,6 +227,26 @@ async function rememberStashWin(windowId, wsId, tabIds) {
   noteStashWins(stashWins);
 }
 
+// Trägt die Ablagen aus scan() in stashWins ein, soweit sie dort fehlen oder andere Tabs haben.
+// Der Abgleich nach einem Start tut das vor dem ersten Snapshot (#372). Fehlt stashWins und gibt
+// es keine Ablage, bleibt es leer: Bis zum ersten Snapshot erkennt repairStashes Ablagen dann
+// noch an ihren Tabs.
+async function noteStashes(stash) {
+  if (!stash.size) return;
+  const { stashWins = {} } = await chrome.storage.local.get('stashWins');
+  let changed = false;
+  for (const [ws, w] of stash) {
+    const tabs = stashTabsOf(w).map((t) => t.id);
+    const cur = stashWins[w.id];
+    if (cur?.ws === ws && cur.tabs.length === tabs.length && cur.tabs.every((id, i) => id === tabs[i])) continue;
+    stashWins[w.id] = { ws, tabs };
+    changed = true;
+  }
+  if (!changed) return;
+  await chrome.storage.local.set({ stashWins });
+  noteStashWins(stashWins);
+}
+
 // Sichert den Inhalt aller Workspaces, falls ein Fenster verloren geht
 // (z. B. wenn das Hauptfenster per X geschlossen wird). gone: das gerade geschlossene
 // letzte Hauptfenster aus dem Abbild ({ win, groups, ws }), das noch mitgesichert wird.
@@ -236,7 +256,7 @@ async function snapshot(gone) {
   // oder nach dem Start (restoreStart) noch nicht abgeschlossen
   const { local, session } = await getMarks();
   if (session.pendingSwitch || local.pendingSwitch || local.pendingStash || local.pendingMove) return false;
-  if (local.pendingDelete || local.pendingFeed || session.pendingStart) return false;
+  if (local.pendingDelete || local.pendingFeed || session.pendingStart || local.pendingStart) return false;
   const { discarding } = local;
   const at = changes;
   const cfg = await getConfig();

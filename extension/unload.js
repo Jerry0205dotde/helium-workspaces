@@ -300,8 +300,8 @@ async function replaceTabId(from, to) {
   const swap = (id) => (id === from ? to : id);
   if (ownTabs.delete(from)) ownTabs.add(to);
   const sessionKeys = ['lastTab', 'tabOrigin', 'pendingSwitch', 'pendingRetry', 'pendingStart', 'startCopies', 'startSeen', 'startNew', 'startFed'];
-  const localKeys = ['pendingSwitch', 'stashMuted', 'pendingFeed', 'stashWins', 'pendingMove', 'pendingDelete'];
-  const [{ lastTab = {}, tabOrigin = {}, pendingSwitch, pendingRetry: r, pendingStart: ps, startCopies, startSeen, startNew = {}, startFed = [] }, local] = await Promise.all([
+  const localKeys = ['pendingSwitch', 'stashMuted', 'pendingFeed', 'stashWins', 'pendingMove', 'pendingDelete', 'pendingStart'];
+  const [{ lastTab = {}, tabOrigin = {}, pendingSwitch, pendingRetry: r, pendingStart, startCopies, startSeen, startNew = {}, startFed = [] }, local] = await Promise.all([
     chrome.storage.session.get(sessionKeys),
     chrome.storage.local.get(localKeys),
   ]);
@@ -322,7 +322,10 @@ async function replaceTabId(from, to) {
   const p = pendingSwitch || local.pendingSwitch || null;
   if (p?.oldTabs.includes(from)) changed.pendingSwitch = changedLocal.pendingSwitch = { ...p, oldTabs: p.oldTabs.map(swap) };
   if (r) changed.pendingRetry = { ...r, open: r.open.map((x) => ({ ...x, id: swap(x.id) })) };
-  if (ps) changed.pendingStart = { ...ps, known: ps.known.map(swap), blank: swap(ps.blank), ...(ps.rebuild ? { move: ps.move.map(swap), links: ps.links.map(swap), drop: ps.drop.map(swap), active: swap(ps.active) } : {}) };
+  // wie getStartPlan() und setStartPlan()
+  const startPlan = (ps) => ({ ...ps, known: ps.known.map(swap), blank: swap(ps.blank), ...(ps.rebuild ? { move: ps.move.map(swap), links: ps.links.map(swap), drop: ps.drop.map(swap), active: swap(ps.active) } : {}) });
+  if (pendingStart) changed.pendingStart = startPlan(pendingStart);
+  if (local.pendingStart) changedLocal.pendingStart = startPlan(local.pendingStart);
   if (startCopies) {
     Object.assign(changed, {
       startCopies: startCopies.map((c) => ({ ...c, id: swap(c.id) })),

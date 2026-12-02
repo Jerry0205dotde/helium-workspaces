@@ -69,7 +69,7 @@ everywhere('Tab verschieben nach Browserstart', {
 // Ein beim Start übergebener Link landet aktiv in der Ablage und kommt ins neue Fenster. Endet
 // der Service Worker, bevor der Plan steht, ist die Ablage-Seite schon wieder aktiv: Der Link
 // bleibt dann in der Ablage (B), erhalten wie jeder andere Tab dort.
-// Lädt die Erweiterung vor der ersten Sicherung neu, erkennt sie die Ablagen nicht mehr (#372).
+// Lädt die Erweiterung vor der ersten Sicherung neu, erkennt sie die Ablagen an ihren Tabs (#372).
 for (const link of [false, true]) {
   const want = link ? { ...ALL, A: [...SPEC.workspaces.A, 'l1'] } : ALL;
   everywhere(`Neuaufbau nach Schließen per X${link ? ' mit Link vom Start' : ''}`, {
@@ -100,7 +100,7 @@ for (const link of [false, true]) {
       assert.equal(shows(env, env.b.mains()[0].id), 'A');
       check(env, want, { allowNewTab: false });
     },
-  }, { reload: '#372' });
+  });
 }
 
 const MERGED = { ...ALL, A: [...SPEC.workspaces.A, 'a4', 'a5'], B: [...SPEC.workspaces.B, 'b3'], pinned: ['p1', 'p2'] };

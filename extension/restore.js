@@ -210,7 +210,7 @@ async function feedLater() {
   // dem Start fort, resumeDelete kommt vor allem anderen
   const { local, session } = await getMarks();
   if (session.pendingSwitch || local.pendingSwitch || local.pendingStash || local.pendingMove) return { failed, pinnedFailed: 0 };
-  if (session.pendingStart || local.pendingDelete) return { failed, pinnedFailed: 0 };
+  if (session.pendingStart || local.pendingStart || local.pendingDelete) return { failed, pinnedFailed: 0 };
   // Nichts zurückgestellt, wie nach den meisten Abgleichen: ohne Blick auf die Fenster (#346)
   const { backup: before, pinnedLater: pinnedBefore } = await getBackup();
   if (!local.pendingFeed && !pinnedBefore.length && !Object.values(before).some((b) => b?.later?.length)) return { failed, pinnedFailed: 0 };
