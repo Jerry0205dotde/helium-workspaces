@@ -769,6 +769,33 @@ test('Sicherung scheitert beim Schließen kurz nach dem Browserstart: das neue F
   check(env, ALL);
 });
 
+// Die Zähler der Änderungen leben nur im Service Worker. Nach seinem Neustart zeigt nur noch
+// backupError in storage.session, dass die Sicherung veraltet ist (#343).
+test('Sicherung scheitert, der Service Worker startet neu, dann wird das letzte Fenster geschlossen: Ablagen bleiben offen', async () => {
+  const env = await setup(SPEC);
+  const { b, w, win, ids } = env;
+  await w.settle();
+  const set = b.fail('storage.local.set', { times: Infinity });
+  const nav = { url: url('b4') };
+  await b.chrome.tabs.update(where(env, 'b3').tab.id, nav);
+  await w.advance(30000);
+  assert.ok(b.session.data.backupError, 'verzögerte Sicherung nicht gescheitert');
+  // Der neue Service Worker hat noch kein Abbild des Fensters: Er kann nicht nachsichern
+  const w2 = b.startWorker(null);
+  await w2.settle();
+  await b.closeWindowByX(win);
+  await w2.settle();
+  for (const name of ['B', 'C']) assert.equal(stashOf(env, name)?.tabs[0].url, `${b.origin}stash.html?shown#${ids[name]}`, `Ablage von ${name} wurde geschlossen oder nicht sichtbar gemacht`);
+  assert.equal(where(env, 'b4').stash, true);
+
+  set.left = 0;
+  const main = (await b.chrome.windows.create({ focused: true })).id;
+  await w2.settle();
+  assert.equal(shows(env, main), 'A');
+  b.calls = b.calls.filter((c) => !(c.name === 'tabs.update' && (c.args[1]?.url === nav.url || c.args[1]?.url?.startsWith(`${b.origin}stash.html`))));
+  check(env, { ...ALL, B: [...SPEC.workspaces.B.slice(0, 2), 'b4'] });
+});
+
 // Sichert snapshot() wegen eines unterbrochenen Ablaufs nichts, ohne zu werfen, gingen mit
 // den Ablagen ebenso die Änderungen seit der letzten Sicherung verloren (#290)
 test('Sicherung beim Schließen des letzten Fensters ausgesetzt: Ablagen bleiben offen und sichtbar', async () => {
