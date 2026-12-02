@@ -341,6 +341,26 @@ test('Letztes Fenster per X geschlossen: nach dem Start ist alles wieder da', as
   }
 });
 
+// Chromium stellt nach Schließen per X nur die zuletzt geschlossene Ablage wieder her (hier B).
+// Zuletzt benutzt war C, dessen Tabs in seiner Ablage lagen: Das neue Hauptfenster bekommt sie
+// aus der Sicherung, statt dass der nächste Snapshot sie streicht (#341).
+test('Letztes Fenster per X geschlossen, die Ablage des zuletzt benutzten Workspace fehlt nach dem Start: seine Tabs kommen aus der Sicherung', async () => {
+  const env = await setup(SPEC);
+  const { b, w, win, ids } = env;
+  await ok(w.request({ type: 'switch', windowId: win, wsId: ids.B }));
+  await ok(w.request({ type: 'switch', windowId: win, wsId: ids.A }));
+  await w.settle();
+  await b.closeWindowByX(win);
+  await w.settle();
+  // Wie ein Fokuswechsel beim Beenden
+  b.local.data.lastWs = ids.C;
+  b.restart();
+  assert.deepEqual(b.windows.map((x) => b.stashOf(x)), [ids.B], 'Testfehler: Chromium stellt eine andere Ablage wieder her');
+  await b.startWorker('startup').settle();
+  assert.equal(shows(env, b.mains()[0].id), 'C');
+  check(env, ALL);
+});
+
 test('Letztes Fenster geschlossen, der Browser läuft weiter: das nächste Fenster baut den Workspace aus der Sicherung auf', async () => {
   const env = await setup(SPEC);
   const { b, w, win, ids } = env;

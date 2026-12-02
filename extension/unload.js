@@ -322,7 +322,7 @@ async function replaceTabId(from, to) {
   const p = pendingSwitch || local.pendingSwitch || null;
   if (p?.oldTabs.includes(from)) changed.pendingSwitch = changedLocal.pendingSwitch = { ...p, oldTabs: p.oldTabs.map(swap) };
   if (r) changed.pendingRetry = { ...r, open: r.open.map((x) => ({ ...x, id: swap(x.id) })) };
-  if (ps) changed.pendingStart = { ...ps, known: ps.known.map(swap), blank: swap(ps.blank) };
+  if (ps) changed.pendingStart = { ...ps, known: ps.known.map(swap), blank: swap(ps.blank), ...(ps.rebuild ? { move: ps.move.map(swap), links: ps.links.map(swap), drop: ps.drop.map(swap), active: swap(ps.active) } : {}) };
   if (startCopies) {
     Object.assign(changed, {
       startCopies: startCopies.map((c) => ({ ...c, id: swap(c.id) })),

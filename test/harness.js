@@ -232,16 +232,17 @@ function fillSession(b, share) {
 // geladene Erweiterung (storage.session ist leer, reconcile.js). Nach dem Abgleich muss der
 // Bestand einem der Zustände in outcomes entsprechen ({ Name: Erwartung wie bei check() oder
 // Funktion env => Erwartung }), meist dem vor oder dem nach der Aktion; die Workspaces sind
-// dabei genau die der Erwartung. Endet die Aktion ohne den n-ten Aufruf, ist jede Stelle
+// dabei genau die der Erwartung. wake: false lässt den Service Worker vor act() aus, etwa wenn
+// act() ihn selbst startet, weil der Abgleich beim Start die Aktion ist. Endet die Aktion ohne den n-ten Aufruf, ist jede Stelle
 // geprüft, und done(env) prüft, dass sie ganz ausgeführt ist. Gibt die Fehlschläge zurück.
-async function interruptEverywhere(kind, { make, act, outcomes, done, opts, max = 2000 }) {
+async function interruptEverywhere(kind, { make, act, outcomes, done, opts, wake = true, max = 2000 }) {
   const base = await make();
   const failures = [];
   for (let n = 1; n <= max; n++) {
     // Wie base, aber mit der Kopie des Browsers. Getter wie w und ids lesen this.b.
     const b = base.b.clone();
     const env = Object.defineProperties({}, { ...Object.getOwnPropertyDescriptors(base), b: { value: b } });
-    await b.startWorker(null).settle();
+    if (wake) await b.startWorker(null).settle();
     const f = b.fail('*', { stop: true, after: n - 1 });
     act(env);
     await env.w.settle();

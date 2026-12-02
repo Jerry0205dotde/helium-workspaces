@@ -64,6 +64,29 @@ everywhere('Tab verschieben nach Browserstart', {
   done: (env) => check(env, MOVED),
 });
 
+// Nach Schließen per X stellt Chromium beim Start nur eine Ablage wieder her, der Abgleich baut
+// das Hauptfenster neu auf (#341). Abgebrochen darf dabei kein Tab fehlen oder doppelt da sein.
+// Lädt die Erweiterung vor der ersten Sicherung neu, erkennt sie die Ablagen nicht mehr (#372).
+everywhere('Neuaufbau nach Schließen per X', {
+  make: async () => {
+    const env = await setup(SPEC);
+    await ok(env.w.request({ type: 'switch', windowId: env.win, wsId: env.ids.B }));
+    await ok(env.w.request({ type: 'switch', windowId: env.win, wsId: env.ids.A }));
+    await env.w.settle();
+    await env.b.closeWindowByX(env.win);
+    await env.w.settle();
+    env.b.restart();
+    return env;
+  },
+  wake: false,
+  act: (env) => env.b.startWorker('startup'),
+  outcomes: { vollständig: ALL },
+  done: (env) => {
+    assert.equal(shows(env, env.b.mains()[0].id), 'A');
+    check(env, ALL);
+  },
+}, { reload: '#372' });
+
 const MERGED = { ...ALL, A: [...SPEC.workspaces.A, 'a4', 'a5'], B: [...SPEC.workspaces.B, 'b3'], pinned: ['p1', 'p2'] };
 everywhere('Import mit Zusammenführen', {
   // Der eigene Export mit weiteren Tabs
