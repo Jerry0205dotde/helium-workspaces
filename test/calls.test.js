@@ -267,7 +267,7 @@ test('Wechsel und Verschieben: höchstens drei volle Abfragen der Fenster (#345)
   within({ windowsGetAll: n('windows.getAll') }, { windowsGetAll: 3 });
 });
 
-test('Wechsel mit „Ablagen stummschalten“: Stummschalten und stashMuted (#344)', async (t) => {
+test('Wechsel mit „Ablagen stummschalten“: Stummschalten und stashMuted (#344)', async () => {
   const N = 20;
   const env = await setup({ workspaces: { A: many('a', N), B: many('b', N) } });
   const { b, w, win, ids } = env;
@@ -287,12 +287,9 @@ test('Wechsel mit „Ablagen stummschalten“: Stummschalten und stashMuted (#34
   const rename = counter(b);
   await ok(w.request({ type: 'update', wsId: ids.A, patch: { name: 'X' } }));
   const renamed = { muteCalls: rename('tabs.update'), stashMuted: rename('storage.local.set', (o) => 'stashMuted' in o) };
-  within(renamed, { muteCalls: 0, stashMuted: 1 });
-
-  await t.test('Ziel: alle Tabs einer Ablage gleichzeitig umgeschaltet, stashMuted nur bei Änderung', { todo: '#344' }, () => {
-    assert.ok(peak >= N, `höchstens ${peak} gleichzeitig umgeschaltet statt ${N}`);
-    assert.equal(renamed.stashMuted, 0);
-  });
+  within(renamed, { muteCalls: 0, stashMuted: 0 });
+  // Alle Tabs einer Ablage gleichzeitig umgeschaltet statt einzeln nacheinander
+  assert.ok(peak >= N, `höchstens ${peak} gleichzeitig umgeschaltet statt ${N}`);
 });
 
 test('Entlade-Wecker ohne Fälliges: kein Lauf, bis die erste Ablage fällig ist (#348)', async () => {
