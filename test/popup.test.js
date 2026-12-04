@@ -443,9 +443,9 @@ test('Hinweis, wenn das KWin-Skript die Ablagen nicht versteckt, mit dem passend
   const { token } = env.b.local.data;
   const { version } = env.b.chrome.runtime.getManifest();
   // Ein älterer native-host.sh nennt seinen Ordner nicht, dann sucht der Befehl ihn über die Anmeldung beim Browser
-  const find = `cd "$(dirname "$(grep -ho '/[^"]*/native-host\\.sh' ~/.config/*/NativeMessagingHosts/helium_workspaces.json | head -n 1)")"`;
+  const find = `cd "$(dirname "$(grep -ho '/[^"]*/native-host\\.sh' ~/.config/*/NativeMessagingHosts/helium_workspaces.json | head -n 1)")" && [ -f native-host.sh ]`;
   const cases = [
-    [{ loaded: false, keyKnown: true, version, dir: "/home/u/it's mine" }, /KWin-Skript läuft nicht/, `cd '/home/u/it'\\''s mine' && ./install.sh`],
+    [{ loaded: false, keyKnown: true, version, dir: "/home/u/it's \\ mine" }, /KWin-Skript läuft nicht/, `cd '/home/u/it'\\''s '\\\\' mine' && ./install.sh`],
     [{ loaded: true, keyKnown: false, version, dir: '/home/u/helium-workspaces' }, /kennt den Schlüssel dieses Profils nicht/, `cd /home/u/helium-workspaces && ./install.sh ${token}`],
     [{ loaded: true, keyKnown: true, version: '0.1.0' }, new RegExp(`KWin-Skript \\(0\\.1\\.0\\) ist älter als die Erweiterung \\(${version.replaceAll('.', '\\.')}\\)`), `${find} && ./install.sh --update`],
     [{ loaded: true, keyKnown: true, version }, null],

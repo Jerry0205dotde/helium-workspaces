@@ -167,12 +167,14 @@ function renderShortcutHint() {
   shortcutHintEl.replaceChildren(el('span', 'tip-text', tr('shortcutHint', names.join(', '))), setup, later);
 }
 
-// Wort für die Shell, in einfachen Anführungszeichen, wenn es mehr als harmlose Zeichen enthält
-const shellWord = (s) => (/^[\w./+-]+$/.test(s) ? s : `'${s.replaceAll("'", `'\\''`)}'`);
+// Wort für die Shell, in einfachen Anführungszeichen, wenn es mehr als harmlose Zeichen enthält.
+// ' und \ stehen außerhalb davon, fish wertet sie auch in einfachen Anführungszeichen aus.
+const shellWord = (s) => (/^[\w./+-]+$/.test(s) ? s : `'${s.replace(/['\\]/g, (c) => `'\\${c}'`)}'`);
 
 // Ein älterer native-host.sh nennt seinen Ordner nicht. Dann sucht der Befehl ihn dort, wo
-// install.sh native-host.sh beim Browser angemeldet hat.
-const FIND_REPO = `"$(dirname "$(grep -ho '/[^"]*/native-host\\.sh' ~/.config/*/NativeMessagingHosts/helium_workspaces.json | head -n 1)")"`;
+// install.sh native-host.sh beim Browser angemeldet hat. Findet er nichts, landet cd im
+// aktuellen Ordner, und die Prüfung auf native-host.sh bricht ab, statt ein fremdes install.sh zu starten.
+const FIND_REPO = `"$(dirname "$(grep -ho '/[^"]*/native-host\\.sh' ~/.config/*/NativeMessagingHosts/helium_workspaces.json | head -n 1)")" && [ -f native-host.sh ]`;
 
 // Befehl für install.sh, der aus jedem Ordner läuft, etwa aus ~ in einem neuen Terminal
 const installCmd = (args) => `cd ${kwin.dir ? shellWord(kwin.dir) : FIND_REPO} && ./install.sh${args ? ` ${args}` : ''}`;
