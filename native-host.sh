@@ -82,11 +82,12 @@ msg="$(head -c 4096 "$MSG")"
 known_keys() { kreadconfig6 --file kwinrc --group Script-helium-workspaces --key token 2>/dev/null | tr -d '[:space:]'; }
 
 # Zustand des KWin-Skripts für den Hinweis im Popup (#353), ändert nichts:
-# {"status":true,"profile":"<Schlüssel>"} → {"ok":true,"loaded":…,"keyKnown":…,"version":…}.
+# {"status":true,"profile":"<Schlüssel>"} → {"ok":true,"loaded":…,"keyKnown":…,"version":…,"dir":…}.
 # loaded ist null, wenn KWin nicht erreichbar ist, version, wenn das Skript nicht installiert ist,
 # keyKnown ohne Schlüssel in der Nachricht oder wenn kreadconfig6 scheitert. version ist die des
 # installierten KWin-Skripts. Der Schlüssel steht in profile, nicht in key: Ein älterer Host, der
-# status nicht kennt, lehnt die Nachricht so ab, statt den Schlüssel einzutragen.
+# status nicht kennt, lehnt die Nachricht so ab, statt den Schlüssel einzutragen. dir ist der
+# Ordner des Repositorys mit install.sh, damit das Popup einen Befehl nennt, der von überall läuft.
 status() {
   local q loaded=null known=null version=null v base key keys
   for q in qdbus6 qdbus-qt6 qdbus; do
@@ -106,7 +107,7 @@ status() {
   [[ "$base" == /* ]] || base="$HOME/.local/share"
   v="$(sed -n 's/^ *"Version": *"\([0-9.]*\)".*/\1/p' "$base/kwin/scripts/helium-workspaces/metadata.json" 2>/dev/null | head -n 1)"
   [ -z "$v" ] || version="\"$v\""
-  reply "{\"ok\":true,\"loaded\":$loaded,\"keyKnown\":$known,\"version\":$version}"
+  reply "{\"ok\":true,\"loaded\":$loaded,\"keyKnown\":$known,\"version\":$version,\"dir\":$(json "$DIR")}"
 }
 
 if [[ "$msg" =~ \"status\":true ]]; then

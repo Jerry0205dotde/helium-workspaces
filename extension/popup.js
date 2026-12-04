@@ -167,16 +167,38 @@ function renderShortcutHint() {
   shortcutHintEl.replaceChildren(el('span', 'tip-text', tr('shortcutHint', names.join(', '))), setup, later);
 }
 
-// Hinweis, wenn das KWin-Skript die Ablagen nicht verstecken kann (#353)
+// Wort für die Shell, in einfachen Anführungszeichen, wenn es mehr als harmlose Zeichen enthält.
+// ' und \ stehen außerhalb davon, fish wertet sie auch in einfachen Anführungszeichen aus.
+const shellWord = (s) => (/^[\w./+-]+$/.test(s) ? s : `'${s.replace(/['\\]/g, (c) => `'\\${c}'`)}'`);
+
+// Ein älterer native-host.sh nennt seinen Ordner nicht. Dann sucht der Befehl ihn dort, wo
+// install.sh native-host.sh beim Browser angemeldet hat. Findet er nichts, landet cd im
+// aktuellen Ordner, und die Prüfung auf native-host.sh bricht ab, statt ein fremdes install.sh zu starten.
+const FIND_REPO = `"$(dirname "$(grep -ho '/[^"]*/native-host\\.sh' ~/.config/*/NativeMessagingHosts/helium_workspaces.json | head -n 1)")" && [ -f native-host.sh ]`;
+
+// Befehl für install.sh, der aus jedem Ordner läuft, etwa aus ~ in einem neuen Terminal
+const installCmd = (args) => `cd ${kwin.dir ? shellWord(kwin.dir) : FIND_REPO} && ./install.sh${args ? ` ${args}` : ''}`;
+
+// Hinweis, wenn das KWin-Skript die Ablagen nicht verstecken kann (#353), mit fertigem Befehl
+// und Knopf zum Kopieren
 function renderKwinHint() {
   kwinHintEl.hidden = !kwin;
   if (!kwin) return kwinHintEl.replaceChildren();
   const [msg, hint, cmd] = {
-    notLoaded: [tr('kwinNotLoaded'), tr('kwinNotLoadedHint'), './install.sh'],
-    keyUnknown: [tr('kwinKeyUnknown'), tr('kwinKeyUnknownHint'), `./install.sh ${kwin.token}`],
-    outdated: [tr('kwinOutdated', kwin.installed, kwin.version), tr('kwinOutdatedHint'), './install.sh --update'],
+    notLoaded: [tr('kwinNotLoaded'), tr('kwinNotLoadedHint'), installCmd('')],
+    keyUnknown: [tr('kwinKeyUnknown'), tr('kwinKeyUnknownHint'), installCmd(kwin.token)],
+    outdated: [tr('kwinOutdated', kwin.installed, kwin.version), tr('kwinOutdatedHint'), installCmd('--update')],
   }[kwin.problem];
-  kwinHintEl.replaceChildren(el('p', 'msg', msg), el('p', null, hint), el('p', 'detail', cmd));
+  const code = el('code', null, cmd);
+  const copy = btn('btn', tr('copy'), 'kwin-copy');
+  copy.addEventListener('click', () =>
+    navigator.clipboard.writeText(cmd).then(
+      () => (copy.textContent = tr('copied')),
+      () => (copy.textContent = tr('copyFailed')),
+    ));
+  const line = el('div', 'cmd-line');
+  line.append(code, copy);
+  kwinHintEl.replaceChildren(el('p', 'msg', msg), el('p', null, hint), line);
 }
 
 // Speicher für den Laufzeitzustand: Warnung ab 98 %, sonst ein Hinweis, wenn der Browser

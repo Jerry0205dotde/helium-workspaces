@@ -183,6 +183,8 @@ fieldset:disabled .add:hover, fieldset:disabled .option:hover { color: var(--mut
 .warning .msg { color: var(--warn); font-weight: 600; }
 :is(.error, .warning) .detail { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 :is(.error, .warning) p:last-child { margin-bottom: 0; }
+.cmd-line { display: flex; align-items: center; gap: 6px; }
+.cmd-line code { flex: 1; min-width: 0; overflow-wrap: anywhere; user-select: all; color: var(--muted); font-size: 12px; }
 body.busy footer .hint { display: none; }
 .setting {
   display: flex;

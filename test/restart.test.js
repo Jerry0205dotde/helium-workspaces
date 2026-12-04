@@ -887,6 +887,10 @@ test('kwinStatus: fragt native-host.sh nach dem Eintragen des Schlüssels und ne
   assert.deepEqual(await reply({ ok: true, loaded: true, keyKnown: false, version }), { problem: 'keyUnknown', token });
   assert.deepEqual(await reply({ ok: true, loaded: true, keyKnown: true, version: '0.3.9' }),
     { problem: 'outdated', installed: '0.3.9', version });
+  // Den Ordner des Repositorys nennt der Host für den Befehl im Popup, nur als absoluten Pfad
+  assert.deepEqual(await reply({ ok: true, loaded: true, keyKnown: true, version: '0.3.9', dir: '/home/u/hws' }),
+    { problem: 'outdated', installed: '0.3.9', version, dir: '/home/u/hws' });
+  assert.deepEqual(await reply({ ok: true, loaded: false, keyKnown: true, version, dir: 'hws' }), { problem: 'notLoaded' });
   // Neuer als die Erweiterung (etwa Chrome Web Store noch beim alten Stand) behebt install.sh nicht
   assert.equal(await reply({ ok: true, loaded: true, keyKnown: true, version: '99.0.0' }), null);
   // Was der Host nicht feststellen kann, und ein älterer Host, der die Frage nicht kennt: kein Hinweis

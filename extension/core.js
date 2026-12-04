@@ -122,9 +122,11 @@ async function kwinStatus() {
   }
   if (!r?.ok) return null;
   const version = chrome.runtime.getManifest().version;
-  if (r.loaded === false) return { problem: 'notLoaded' };
-  if (r.keyKnown === false) return { problem: 'keyUnknown', token };
-  if (typeof r.version === 'string' && olderVersion(r.version, version)) return { problem: 'outdated', installed: r.version, version };
+  // Ordner des Repositorys, aus dem native-host.sh läuft. Ältere Hosts nennen ihn nicht.
+  const dir = typeof r.dir === 'string' && r.dir.startsWith('/') ? { dir: r.dir } : {};
+  if (r.loaded === false) return { problem: 'notLoaded', ...dir };
+  if (r.keyKnown === false) return { problem: 'keyUnknown', token, ...dir };
+  if (typeof r.version === 'string' && olderVersion(r.version, version)) return { problem: 'outdated', installed: r.version, version, ...dir };
   return null;
 }
 
