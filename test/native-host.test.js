@@ -87,19 +87,22 @@ test('Zustand: ob das KWin-Skript läuft, den Schlüssel kennt und welche Versio
   const ask = (opts, msg = { status: true, profile: KEY }) => host(frame(JSON.stringify(msg)), { env: { XDG_DATA_HOME: data }, ...opts });
 
   let r = await ask({ known: `${OTHER},${KEY}`, bins: kwin('echo true') });
-  assert.deepEqual(r.reply, { ok: true, loaded: true, keyKnown: true, version: Version });
+  // dir: der Ordner mit native-host.sh und install.sh, für den Befehl im Popup
+  const { dir } = r.reply;
+  assert.match(dir, /^\/.*hws-host-/);
+  assert.deepEqual(r.reply, { ok: true, loaded: true, keyKnown: true, version: Version, dir });
   assert.deepEqual(r.calls, [], 'install.sh nicht aufgerufen');
   // Ein unbekannter Schlüssel wird hier nicht eingetragen
   r = await ask({ known: OTHER, bins: kwin('echo false') });
-  assert.deepEqual(r.reply, { ok: true, loaded: false, keyKnown: false, version: Version });
+  assert.deepEqual(r.reply, { ok: true, loaded: false, keyKnown: false, version: Version, dir: r.reply.dir });
   assert.deepEqual(r.calls, []);
   // Scheitert kreadconfig6, ist der Schlüssel nicht bekannt, sondern ungeprüft
   r = await ask({ bins: { ...kwin('echo true'), kreadconfig6: 'exit 1' } });
-  assert.deepEqual(r.reply, { ok: true, loaded: true, keyKnown: null, version: Version });
+  assert.deepEqual(r.reply, { ok: true, loaded: true, keyKnown: null, version: Version, dir: r.reply.dir });
   // KWin nicht erreichbar, kein Schlüssel in der Nachricht, Skript nicht installiert: null
   fs.rmSync(pkg, { recursive: true });
   r = await ask({ bins: kwin('echo "Service \'org.kde.KWin\' does not exist." >&2; exit 2') }, { status: true });
-  assert.deepEqual(r.reply, { ok: true, loaded: null, keyKnown: null, version: null });
+  assert.deepEqual(r.reply, { ok: true, loaded: null, keyKnown: null, version: null, dir: r.reply.dir });
   assert.deepEqual(r.calls, []);
 });
 

@@ -438,17 +438,19 @@ test('Hinweis auf fehlende Tastenkürzel: Festlegen öffnet die Einstellung, Nic
   }
 });
 
-test('Hinweis, wenn das KWin-Skript die Ablagen nicht versteckt, mit dem passenden Befehl (#353)', { skip }, async () => {
+test('Hinweis, wenn das KWin-Skript die Ablagen nicht versteckt, mit dem passenden Befehl zum Kopieren (#353)', { skip }, async () => {
   const env = await setup({ workspaces: { A: ['a1'] } });
   const { token } = env.b.local.data;
   const { version } = env.b.chrome.runtime.getManifest();
+  // Ein älterer native-host.sh nennt seinen Ordner nicht, dann sucht der Befehl ihn über die Anmeldung beim Browser
+  const find = `cd "$(dirname "$(grep -ho '/[^"]*/native-host\\.sh' ~/.config/*/NativeMessagingHosts/helium_workspaces.json | head -n 1)")"`;
   const cases = [
-    [{ loaded: false, keyKnown: true, version }, /KWin-Skript läuft nicht.*\.\/install\.sh$/],
-    [{ loaded: true, keyKnown: false, version }, new RegExp(`kennt den Schlüssel dieses Profils nicht.*\\./install\\.sh ${token}$`)],
-    [{ loaded: true, keyKnown: true, version: '0.1.0' }, new RegExp(`KWin-Skript \\(0\\.1\\.0\\) ist älter als die Erweiterung \\(${version.replaceAll('.', '\\.')}\\).*\\./install\\.sh --update$`)],
+    [{ loaded: false, keyKnown: true, version, dir: "/home/u/it's mine" }, /KWin-Skript läuft nicht/, `cd '/home/u/it'\\''s mine' && ./install.sh`],
+    [{ loaded: true, keyKnown: false, version, dir: '/home/u/helium-workspaces' }, /kennt den Schlüssel dieses Profils nicht/, `cd /home/u/helium-workspaces && ./install.sh ${token}`],
+    [{ loaded: true, keyKnown: true, version: '0.1.0' }, new RegExp(`KWin-Skript \\(0\\.1\\.0\\) ist älter als die Erweiterung \\(${version.replaceAll('.', '\\.')}\\)`), `${find} && ./install.sh --update`],
     [{ loaded: true, keyKnown: true, version }, null],
   ];
-  for (const [answer, text] of cases) {
+  for (const [answer, text, cmd] of cases) {
     env.b.nativeHost = (msg) => (msg.status ? { ok: true, ...answer } : { ok: true });
     const page = await browser.open('popup.html', env);
     try {
@@ -457,7 +459,18 @@ test('Hinweis, wenn das KWin-Skript die Ablagen nicht versteckt, mit dem passend
       assert.ok(types.indexOf('kwinStatus') > types.indexOf('state'), types.join());
       assert.equal(types.filter((t) => t === 'kwinStatus').length, 1);
       assert.equal(await shownBox(page, 'kwin-hint'), !!text, JSON.stringify(answer));
-      if (text) assert.match(await page.text('#kwin-hint'), text);
+      if (text) {
+        assert.match(await page.text('#kwin-hint .msg'), text);
+        assert.match(await page.text('#kwin-hint'), /in einem Terminal ausführen, er wechselt in den Ordner des Repositorys/);
+        assert.equal(await page.text('#kwin-hint code'), cmd);
+        await page.eval(`(() => {
+          window.__copied = null;
+          navigator.clipboard.writeText = async (t) => { window.__copied = t; };
+        })()`);
+        await page.click('[data-focus="kwin-copy"]');
+        assert.equal(await page.eval('window.__copied'), cmd);
+        assert.equal(await page.text('[data-focus="kwin-copy"]'), 'Kopiert');
+      }
       // Neuzeichnen nach einer Aktion behält den Hinweis und fragt nicht noch einmal
       await page.click('[data-focus="mute-stash"]');
       assert.equal(await shownBox(page, 'kwin-hint'), !!text);
