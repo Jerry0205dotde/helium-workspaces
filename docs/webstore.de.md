@@ -52,7 +52,7 @@ Die Felder im Dashboard sind auf Englisch auszufüllen, die Texte dafür stehen 
 
 ## Automatisch einreichen
 
-[`webstore.yml`](../.github/workflows/webstore.yml) reicht alle zwei Tage die Version des neuesten Releases zur Prüfung ein. Nach bestandener Prüfung veröffentlicht der Store sie selbst, die Browser holen sich das Update. Im Store läuft pro Erweiterung immer nur eine Prüfung. Wird gerade eine geprüft, wartet der Workflow bis zum nächsten Lauf, Zwischenversionen fallen weg. Eine abgelehnte Version reicht er nicht noch einmal ein, erst die nächste höhere. Für eilige Fixes lässt er sich unter *Actions → Chrome Web Store → Run workflow* von Hand starten.
+[`webstore.yml`](../.github/workflows/webstore.yml) reicht alle zwei Tage die Version des neuesten Releases zur Prüfung ein. Nach bestandener Prüfung veröffentlicht der Store sie selbst, die Browser holen sich das Update. Im Store läuft pro Erweiterung immer nur eine Prüfung. Wird gerade eine geprüft, wartet der Workflow bis zum nächsten Lauf, Zwischenversionen fallen weg. Eine abgelehnte Version reicht er nicht noch einmal ein, erst die nächste höhere. Unterscheidet sich das Paket von einer Version im Store nur in der Versionsnummer, etwa weil sich nur das KWin-Skript geändert hat, reicht er nichts ein. Für eilige Fixes lässt er sich unter *Actions → Chrome Web Store → Run workflow* von Hand starten.
 
 Einmal einrichten:
 

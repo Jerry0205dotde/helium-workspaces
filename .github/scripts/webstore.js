@@ -2,10 +2,13 @@
 // Reicht das Store-Paket eines Releases im Chrome Web Store zur Prüfung ein (#51), aufgerufen
 // von webstore.yml: node .github/scripts/webstore.js <zip> <Version>
 // Im Store läuft pro Erweiterung immer nur eine Prüfung. Wird gerade eine Version geprüft oder ist
-// die Version schon im Store, passiert nichts. Nach bestandener Prüfung veröffentlicht der Store sie selbst.
+// die Version schon im Store, passiert nichts. Ebenso, wenn sich das Paket gegenüber einer Version im Store
+// nur in der Versionsnummer unterscheidet. Nach bestandener Prüfung veröffentlicht der Store sie selbst.
 
 const crypto = require('node:crypto');
 const fs = require('node:fs');
+const zlib = require('node:zlib');
+const { execFileSync } = require('node:child_process');
 
 const API = 'https://chromewebstore.googleapis.com';
 const SCOPE = 'https://www.googleapis.com/auth/chromewebstore';
@@ -47,7 +50,47 @@ async function accessToken(fetch, key, now = Date.now()) {
 
 const versionOf = (revision) => revision?.distributionChannels?.map((c) => c.crxVersion).find(Boolean) ?? '?';
 
-async function submit({ fetch, token, publisher, version, zip, log = console.log, wait, polls = 60 }) {
+// Dateien eines ZIP-Archivs als Map Name → Inhalt, ohne Ordnereinträge. Gelesen wird das
+// zentrale Verzeichnis am Ende, die Daten stehen gespeichert (0) oder komprimiert (8) darin
+function unzip(buf) {
+  let end = buf.length - 22;
+  while (end >= 0 && buf.readUInt32LE(end) !== 0x06054b50) end--;
+  if (end < 0) throw new Error('Kein ZIP-Archiv');
+  const files = new Map();
+  let p = buf.readUInt32LE(end + 16);
+  for (let i = buf.readUInt16LE(end + 10); i > 0; i--) {
+    if (buf.readUInt32LE(p) !== 0x02014b50) throw new Error('Kaputtes ZIP-Archiv');
+    const method = buf.readUInt16LE(p + 10);
+    const size = buf.readUInt32LE(p + 20);
+    const nameLen = buf.readUInt16LE(p + 28);
+    const local = buf.readUInt32LE(p + 42);
+    const name = buf.toString('utf8', p + 46, p + 46 + nameLen);
+    p += 46 + nameLen + buf.readUInt16LE(p + 30) + buf.readUInt16LE(p + 32);
+    if (name.endsWith('/')) continue;
+    const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
+    const data = buf.subarray(start, start + size);
+    if (method === 0) files.set(name, data);
+    else if (method === 8) files.set(name, zlib.inflateRawSync(data));
+    else throw new Error(`${name}: Kompressionsmethode ${method} unbekannt`);
+  }
+  return files;
+}
+
+// Gleichen sich zwei Store-Pakete bis auf die Version? Die steht nur im Manifest, dort auch im Pfad
+// des Service Workers (background.js?v=…)
+function samePackage(a, b) {
+  const norm = (zip) => {
+    const files = unzip(zip);
+    const m = files.get('manifest.json');
+    if (m) files.set('manifest.json', Buffer.from(m.toString('utf8').replaceAll(JSON.parse(m).version, '')));
+    return files;
+  };
+  const x = norm(a);
+  const y = norm(b);
+  return x.size === y.size && [...x].every(([name, data]) => y.get(name)?.equals(data));
+}
+
+async function submit({ fetch, token, publisher, version, zip, previous, log = console.log, wait, polls = 60 }) {
   wait ??= (ms) => new Promise((r) => setTimeout(r, ms));
   const item = `publishers/${publisher}/items/${ITEM}`;
   const auth = { authorization: `Bearer ${token}` };
@@ -68,6 +111,14 @@ async function submit({ fetch, token, publisher, version, zip, log = console.log
     .filter(Boolean)
     .reduce((a, b) => (newer(b, a) ? b : a), '0');
   if (!newer(version, known)) return `Im Store ist schon Version ${known}${submitted ? ` (${submitted.state})` : ''}, nichts einzureichen`;
+
+  // Hat sich am Paket außer der Version nichts geändert, etwa weil nur das KWin-Skript neu ist und die
+  // Version mitzieht, gäbe es eine Prüfung ohne neuen Code. Verglichen wird mit jeder Version im Store
+  for (const v of new Set([versionOf(s.publishedItemRevisionStatus), versionOf(submitted)])) {
+    if (v === '?' || !previous) continue;
+    const old = await previous(v);
+    if (old && samePackage(old, zip)) return `Das Paket von ${version} gleicht bis auf die Version dem von ${v} im Store, nichts einzureichen`;
+  }
 
   const up = await call(fetch, `${API}/upload/v2/${item}:upload`, {
     method: 'POST',
@@ -93,13 +144,25 @@ async function submit({ fetch, token, publisher, version, zip, log = console.log
   return `Version ${version} eingereicht (${pub.state})`;
 }
 
-module.exports = { newer, accessToken, submit, ITEM };
+module.exports = { newer, accessToken, samePackage, submit, ITEM };
 
 if (require.main === module) {
   const [zipPath, version] = process.argv.slice(2);
   (async () => {
     const token = await accessToken(fetch, JSON.parse(process.env.CWS_SERVICE_ACCOUNT));
-    const msg = await submit({ fetch, token, publisher: process.env.CWS_PUBLISHER_ID, version, zip: fs.readFileSync(zipPath) });
+    // Store-Paket des Releases einer Version im Store; fehlt es (vor 0.3.49), wird eingereicht
+    const previous = (v) => {
+      try {
+        return execFileSync('gh', ['release', 'download', `v${v}`, '--pattern', '*-webstore.zip', '--output', '-'], {
+          maxBuffer: 1 << 30,
+          stdio: ['ignore', 'pipe', 'pipe'],
+        });
+      } catch (e) {
+        console.log(`::warning::Kein Store-Paket für ${v} zum Vergleichen: ${String(e.stderr || '').trim() || e.message}`);
+        return null;
+      }
+    };
+    const msg = await submit({ fetch, token, publisher: process.env.CWS_PUBLISHER_ID, version, zip: fs.readFileSync(zipPath), previous });
     console.log(`::notice::${msg}`);
   })().catch((e) => {
     console.error(`::error::${e.message}`);

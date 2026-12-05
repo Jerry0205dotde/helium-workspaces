@@ -69,7 +69,7 @@ The manifest asks for no host permissions.
 
 ## Automatic submission
 
-[`webstore.yml`](../.github/workflows/webstore.yml) submits the version of the latest release for review every two days. Once it passes, the store publishes it by itself and browsers fetch the update. The store reviews only one version per extension at a time. While one is in review, the workflow waits for its next run, and versions in between are skipped. A rejected version is not submitted again, only the next higher one. For urgent fixes, start it by hand under *Actions → Chrome Web Store → Run workflow*.
+[`webstore.yml`](../.github/workflows/webstore.yml) submits the version of the latest release for review every two days. Once it passes, the store publishes it by itself and browsers fetch the update. The store reviews only one version per extension at a time. While one is in review, the workflow waits for its next run, and versions in between are skipped. A rejected version is not submitted again, only the next higher one. If the package differs from a version in the store only in the version number, for example because only the KWin script changed, nothing is submitted. For urgent fixes, start it by hand under *Actions → Chrome Web Store → Run workflow*.
 
 One-time setup:
 
