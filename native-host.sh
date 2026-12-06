@@ -133,8 +133,13 @@ if [[ "$msg" =~ \"repair\":true ]]; then
   [[ "$msg" =~ \"profile\":\"([0-9a-f]{24})\" ]] && key="${BASH_REMATCH[1]}"
   [[ "$msg" =~ \"version\":\"([0-9]+(\.[0-9]+){0,3})\" ]] && want="${BASH_REMATCH[1]}"
   # Nur eine Reparatur zugleich, auch über mehrere Profile hinweg
-  { exec 9>"${XDG_RUNTIME_DIR:-/tmp}/helium-workspaces-host.$UID.lock" && flock -w 120 9; } 2>/dev/null
+  if command -v flock >/dev/null; then
+    exec 9>"${XDG_RUNTIME_DIR:-/tmp}/helium-workspaces-host.$UID.lock"
+    flock -w 120 9 || { reply '{"ok":false,"error":"busy"}'; exit 0; }
+  fi
+  # Ohne installiertes Skript zählt der Stand, den install.sh von hier einrichten würde
   have="$(installed_version)"
+  [ -n "$have" ] || have="$(sed -n 's/^ *"Version": *"\([0-9.]*\)".*/\1/p' "$DIR/kwin/metadata.json" 2>/dev/null | head -n 1)"
   if [ -n "${want:-}" ] && [ -n "$have" ] && older "$have" "$want"; then
     timeout 300 bash "$DIR/install.sh" --update "$want" </dev/null >/dev/null 2>&1
   fi
@@ -150,7 +155,10 @@ KEY="${BASH_REMATCH[1]}"
 
 # Starten zwei Profile zugleich, tragen sie ihre Schlüssel nacheinander ein, sonst
 # überschreibt einer den anderen in kwinrc. Ohne flock geht es auch, nur ohne diesen Schutz.
-{ exec 9>"${XDG_RUNTIME_DIR:-/tmp}/helium-workspaces-host.$UID.lock" && flock -w 60 9; } 2>/dev/null
+if command -v flock >/dev/null; then
+  exec 9>"${XDG_RUNTIME_DIR:-/tmp}/helium-workspaces-host.$UID.lock"
+  flock -w 60 9 || { reply '{"ok":false,"error":"busy"}'; exit 0; }
+fi
 
 # Wartet in einem Profil noch die Starteinstellung, weil der Browser beim Einrichten lief und der
 # Helfer dafür seitdem verloren ging, etwa mit dem Ende der Sitzung: hier neu starten. Er wartet
@@ -158,7 +166,7 @@ KEY="${BASH_REMATCH[1]}"
 pending="${XDG_DATA_HOME:-}"
 [[ "$pending" == /* ]] || pending="$HOME/.local/share"
 if [ -f "$pending/helium-workspaces/prefs-pending" ] && command -v setsid >/dev/null; then
-  setsid -f bash "$DIR/install.sh" --watch-prefs </dev/null >/dev/null 2>&1
+  setsid -f bash "$DIR/install.sh" --watch-prefs </dev/null >/dev/null 2>&1 9>&-
 fi
 
 case ",$(known_keys)," in

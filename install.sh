@@ -58,22 +58,32 @@ t() { if [ -n "$DE" ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
 # kwin/ (tag.yml). HWS_RELEASES nur für die Tests, die damit aus einem Ordner holen.
 RELEASES="${HWS_RELEASES:-https://github.com/Jerry0205dotde/helium-workspaces/releases}"
 # Das Paket einer Version (ohne: des neuesten Releases) nach $2 entpacken
+# Erst ganz herunterladen, dann entpacken: Ein abgebrochener oder wiederholter Download landet so
+# nie halb im Ordner. Über https nur https, auch bei Weiterleitungen.
 fetch_release() {
-  local url="$RELEASES/latest/download/helium-workspaces.tar.gz"
+  local url="$RELEASES/latest/download/helium-workspaces.tar.gz" pkg="$2/.package.tar.gz" ok=0
+  local https=()
   [ -z "$1" ] || url="$RELEASES/download/v$1/helium-workspaces.tar.gz"
+  [[ "$url" != https://* ]] || https=(--proto "=https" --proto-redir "=https")
   mkdir -p "$2" || return 1
   if command -v curl >/dev/null; then
-    curl -fsSL --retry 2 "$url" | tar -xz -C "$2"
+    curl -fsSL --retry 2 "${https[@]}" -o "$pkg" "$url" && tar -xzf "$pkg" -C "$2" || ok=1
   else
-    wget -qO- "$url" | tar -xz -C "$2"
+    wget -qO "$pkg" "$url" && tar -xzf "$pkg" -C "$2" || ok=1
   fi
+  rm -f "$pkg"
+  return $ok
 }
+# Ist alles da, was ein Release-Paket ausmacht?
+complete_release() { [ -f "$1/install.sh" ] && [ -f "$1/native-host.sh" ] && [ -f "$1/kwin/metadata.json" ]; }
 
 # Ohne kwin/ und native-host.sh daneben läuft install.sh allein, etwa über curl … | bash: Dann
 # das Paket des neuesten Releases holen und dessen install.sh ausführen. Als ein if-Block, den
 # bash erst ganz liest, bevor es ihn ausführt: Bricht der Download über curl mittendrin ab,
 # läuft nichts halb. stdin ist dabei noch der Rest des Skripts, deshalb /dev/null.
-if [ ! -f "$DIR/kwin/metadata.json" ] || [ ! -f "$DIR/native-host.sh" ]; then
+# Über curl … | bash ist $0 nur „bash“ und $DIR der aktuelle Ordner, BASH_SOURCE dann leer: auch
+# dann das Release holen, selbst wenn der aktuelle Ordner zufällig ein Klon ist.
+if [ ! -f "${BASH_SOURCE[0]:-}" ] || ! complete_release "$DIR"; then
   for p in tar mktemp; do
     command -v "$p" >/dev/null || { t "Es fehlt $p." "$p is missing." >&2; exit 1; }
   done
@@ -82,8 +92,9 @@ if [ ! -f "$DIR/kwin/metadata.json" ] || [ ! -f "$DIR/native-host.sh" ]; then
   BOOT="$(mktemp -d)"
   trap 'rm -rf "$BOOT"' EXIT
   t "Lade Helium Workspaces herunter …" "Downloading Helium Workspaces …"
-  fetch_release "" "$BOOT" && [ -f "$BOOT/install.sh" ] \
-    || { t "Herunterladen fehlgeschlagen ($RELEASES)." "Download failed ($RELEASES)." >&2; exit 1; }
+  if ! { fetch_release "" "$BOOT" && complete_release "$BOOT"; }; then
+    t "Herunterladen fehlgeschlagen ($RELEASES)." "Download failed ($RELEASES)." >&2; exit 1
+  fi
   bash "$BOOT/install.sh" "$@" </dev/null
   exit $?
 fi
@@ -184,6 +195,7 @@ EOF
 apply_prefs() {
   local entry dir prefs profile content ids name out
   PREFS_FIXED=() PREFS_WAITING=() WAIT_PIDS=()
+  command -v python3 >/dev/null || return 0
   for entry in "${BROWSER_DIRS[@]}"; do
     dir="$CONFIG/${entry%%:*}"
     for prefs in "$dir/Default/Preferences" "$dir"/Profile\ */Preferences; do
@@ -196,13 +208,15 @@ apply_prefs() {
       [[ "$content" != *"\"$EXT_ID\":{"* ]] || ids+=("$EXT_ID")
       [[ "$content" != *"\"$STORE_ID\":{"* ]] || ids+=("$STORE_ID")
       # Eben über External Extensions eingetragen, aber noch nicht installiert: vorab anheften
-      [[ ${#ids[@]} -gt 0 || "$profile" != "$dir/Default" || ! -f "$(external_file "${entry%%:*}")" ]] || ids+=("$STORE_ID")
+      # (nicht, wenn sie dort entfernt wurde)
+      [[ ${#ids[@]} -gt 0 || "$profile" != "$dir/Default" || ! -f "$(external_file "${entry%%:*}")" \
+        || "$content" =~ \"external_uninstalls\":\[[^]]*\"$STORE_ID\" ]] || ids+=("$STORE_ID")
       [ ${#ids[@]} -gt 0 ] || continue
       name="${entry#*:}: ${profile/#"$HOME"/\~}"
       if browser_running "$dir"; then
         PREFS_WAITING+=("$name"); WAIT_PIDS+=("$RUNNING_PID"); continue
       fi
-      if ! command -v python3 >/dev/null || ! out="$(patch_prefs "$profile" "${ids[@]}")"; then continue; fi
+      out="$(patch_prefs "$profile" "${ids[@]}")" || continue
       mkdir -p "$STATE" && printf '%s\n' "$profile" >> "$DONE"
       [ "$out" != restore ] || PREFS_FIXED+=("$name")
     done
@@ -216,10 +230,17 @@ apply_prefs() {
 if [ "${1:-}" = --watch-prefs ]; then
   exec 9>"${XDG_RUNTIME_DIR:-/tmp}/helium-workspaces-prefs.$UID.lock"
   flock -n 9 || exit 0
+  # Kommt der Helfer von einem neuen Schlüssel, ist die Erweiterung eben erst installiert, und der
+  # Browser hat sie womöglich noch nicht in Preferences geschrieben (das dauert bis zu 10 s)
+  grace=1
   while :; do
     [ -f "$PENDING_FILE" ] || exit 0
     apply_prefs
-    [ ${#PREFS_WAITING[@]} -gt 0 ] || { rm -f "$PENDING_FILE"; exit 0; }
+    if [ ${#PREFS_WAITING[@]} -eq 0 ]; then
+      [ -n "$grace" ] && [ -s "$PENDING_FILE" ] && { grace=""; sleep 15; continue; }
+      rm -f "$PENDING_FILE"; exit 0
+    fi
+    grace=""
     # Weiter, sobald einer der Browser beendet ist und Preferences geschrieben hat
     while all_alive "${WAIT_PIDS[@]}"; do sleep 2; done
     sleep 1
@@ -264,6 +285,10 @@ NEED_GIT=""
 for p in kpackagetool6 kreadconfig6 kwriteconfig6 sed tr $NEED_GIT; do
   command -v "$p" >/dev/null || MISSING+=("$p")
 done
+if [ -n "$UPDATE" ] && [ -z "$NEED_GIT" ]; then
+  for p in tar mktemp; do command -v "$p" >/dev/null || MISSING+=("$p"); done
+  command -v curl >/dev/null || command -v wget >/dev/null || MISSING+=("curl (wget)")
+fi
 if [ ${#MISSING[@]} -gt 0 ]; then
   t "Es fehlen Programme, die install.sh braucht:" "Programs that install.sh needs are missing:" >&2
   printf '  %s\n' "${MISSING[@]}" >&2
@@ -302,20 +327,19 @@ if [ -n "$UPDATE" ]; then
   # Bereinigt wie beim Eintragen: Leerzeichen oder leere Einträge, etwa von Hand in kwinrc,
   # lehnte die geholte Fassung sonst als ungültigen Schlüssel ab (#294)
   read_keys
-  [ ${#KEYS[@]} -gt 0 ] || { t "Noch kein Schlüssel eingetragen. Zuerst ./install.sh ohne --update ausführen." \
-                               "No key set up yet. Run ./install.sh without --update first." >&2; exit 1; }
   if [ -z "$UPDATE_VERSION" ] && [ -e "$DIR/.git" ]; then
     git -C "$DIR" pull --ff-only
     NEW="$DIR"
   else
     NEW="$(mktemp -d)"
     trap 'rm -rf "$NEW"' EXIT
-    fetch_release "$UPDATE_VERSION" "$NEW" && [ -f "$NEW/install.sh" ] \
-      || { t "Herunterladen fehlgeschlagen ($RELEASES), es bleibt beim bisherigen Stand." \
-             "Download failed ($RELEASES), nothing changed." >&2; exit 1; }
+    if ! { fetch_release "$UPDATE_VERSION" "$NEW" && complete_release "$NEW"; }; then
+      t "Herunterladen fehlgeschlagen ($RELEASES), es bleibt beim bisherigen Stand." \
+        "Download failed ($RELEASES), nothing changed." >&2; exit 1
+    fi
   fi
   # Die eben geholte Fassung von install.sh richtet alles ein, sie kann neuer sein als diese
-  bash "$NEW/install.sh" "$(join_keys)" </dev/null
+  bash "$NEW/install.sh" ${KEYS[0]:+"$(join_keys)"} </dev/null
   if [ -f "$NEW/extension/manifest.json" ]; then
     VERSION="$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "$NEW/extension/manifest.json")"
     # Die deutschen Anführungszeichen sind gewollter Text, keine verirrten Shell-Quotes
@@ -447,13 +471,14 @@ fi
 # daneben aufbauen, dann tauschen: Ein laufender native-host.sh liest weiter aus der alten
 # Datei, die nach mv nur ihren Namen verliert. Läuft install.sh schon von dort, bleibt alles.
 if [ "$(cd -P "$DIR" && pwd)" != "$(mkdir -p "$APP" && cd -P "$APP" && pwd)" ]; then
-  rm -rf "$APP.new" "$APP.old"
-  mkdir -p "$APP.new"
-  cp -R "$DIR/install.sh" "$DIR/native-host.sh" "$DIR/kwin" "$APP.new/"
-  chmod 755 "$APP.new/install.sh" "$APP.new/native-host.sh"
-  mv "$APP" "$APP.old"
-  mv "$APP.new" "$APP"
-  rm -rf "$APP.old"
+  # Eigene Namen je Lauf, falls zwei install.sh zugleich laufen; scheitert der Tausch, kommt
+  # der alte Stand zurück
+  APP_NEW="$(mktemp -d "$APP.new.XXXXXX")"
+  APP_OLD="$APP.old.$$"
+  cp -R "$DIR/install.sh" "$DIR/native-host.sh" "$DIR/kwin" "$APP_NEW/"
+  chmod 755 "$APP_NEW" "$APP_NEW/install.sh" "$APP_NEW/native-host.sh"
+  mv "$APP" "$APP_OLD" && { mv "$APP_NEW" "$APP" || mv "$APP_OLD" "$APP"; }
+  rm -rf "$APP_NEW" "$APP_OLD"
 fi
 
 # Erst nachsehen, ob das Paket da ist, damit ein Fehler beim Aktualisieren sichtbar bleibt,
@@ -611,8 +636,8 @@ if [ ${#STALE_RUNNING[@]} -gt 0 ] || [ ${#STALE_MANUAL[@]} -gt 0 ]; then
   t "Solange er da ist, lädt der Browser die Erweiterung beim Start nicht, die Ablagen zeigen ERR_BLOCKED_BY_CLIENT." \
     "As long as it is there, the browser does not load the extension on start, and the stashes show ERR_BLOCKED_BY_CLIENT."
   [ ${#STALE_RUNNING[@]} -eq 0 ] \
-    || t "Abhilfe: den Browser beenden und ./install.sh erneut ausführen (Enter behält den Schlüssel)." \
-         "Fix: quit the browser and run ./install.sh again (Enter keeps the key)."
+    || t "Abhilfe: den Browser beenden und ./install.sh erneut ausführen, die Schlüssel bleiben." \
+         "Fix: quit the browser and run ./install.sh again, the keys are kept."
   [ ${#STALE_MANUAL[@]} -eq 0 ] \
     || t "Automatisch entfernen ging nicht, dafür braucht install.sh python3 und lesbare Einstellungen des Browsers." \
          "Removing it automatically failed, install.sh needs python3 and readable browser settings for that."
@@ -622,12 +647,13 @@ fi
 # Helium bekommt die Erweiterung aus dem Chrome Web Store, wenn sie in keinem Profil ist, sie
 # nicht schon eingetragen ist und niemand sie dort entfernt hat (Chromium merkt sich das unter
 # extensions.external_uninstalls). Gibt es Helium noch gar nicht als Ordner, dann nur, wenn es
-# installiert ist. Nicht aus einem Klon mit extension/: Wer daraus die entpackte Erweiterung
+# installiert ist. Nur, wenn es jemand selbst aufruft, nicht mit einem Schlüssel über
+# native-host.sh, der Erweiterung in einem anderen Browser oder --update. Nicht aus einem Klon mit extension/: Wer daraus die entpackte Erweiterung
 # lädt, hätte sie sonst doppelt. Die Datei bleibt auch bei --uninstall liegen: Ohne sie entfernte
 # Helium die Erweiterung beim nächsten Start samt allen Workspaces.
 EXT_ADDED=""
 helium_dir="$CONFIG/net.imput.helium"
-if [ ! -d "$DIR/extension" ] && [ ! -f "$(external_file net.imput.helium)" ] \
+if [ -z "$TOKEN" ] && [ ! -d "$DIR/extension" ] && [ ! -f "$(external_file net.imput.helium)" ] \
   && { [ -d "$helium_dir" ] || command -v helium >/dev/null; }; then
   has_ext=""
   for prefs in "$helium_dir/Default/Preferences" "$helium_dir"/Profile\ */Preferences; do
@@ -655,14 +681,24 @@ if [ ${#PREFS_FIXED[@]} -gt 0 ]; then
     "Set \"Continue where you left off\":"
   printf '  %s\n' "${PREFS_FIXED[@]}"
 fi
-if [ ${#PREFS_WAITING[@]} -gt 0 ]; then
-  mkdir -p "$STATE" && : > "$PENDING_FILE"
-  # Losgelöst, damit der Helfer weiterläuft, wenn install.sh oder native-host.sh endet
+# Ein neuer Schlüssel kommt von der Erweiterung in einem laufenden Browser, der sie womöglich
+# noch nicht in Preferences geschrieben hat: Dann wartet der Helfer kurz und sieht noch einmal
+# nach (eine nicht leere $PENDING_FILE).
+NEW_KEY=""
+if [ -n "$TOKEN" ] && [ ${#PREFS_WAITING[@]} -eq 0 ]; then
+  for entry in "${BROWSER_DIRS[@]}"; do browser_running "$CONFIG/${entry%%:*}" && NEW_KEY=1 && break; done
+fi
+if [ ${#PREFS_WAITING[@]} -gt 0 ] || [ -n "$NEW_KEY" ]; then
+  mkdir -p "$STATE" && printf '%s' "$NEW_KEY" > "$PENDING_FILE"
+  # Losgelöst, damit der Helfer weiterläuft, wenn install.sh oder native-host.sh endet. Ohne die
+  # Sperre von native-host.sh (fd 9), sonst hielte er sie, solange er wartet.
   if command -v setsid >/dev/null; then
-    setsid -f bash "$APP/install.sh" --watch-prefs </dev/null >/dev/null 2>&1
+    setsid -f bash "$APP/install.sh" --watch-prefs </dev/null >/dev/null 2>&1 9>&-
   else
-    nohup bash "$APP/install.sh" --watch-prefs </dev/null >/dev/null 2>&1 &
+    nohup bash "$APP/install.sh" --watch-prefs </dev/null >/dev/null 2>&1 9>&- &
   fi
+fi
+if [ ${#PREFS_WAITING[@]} -gt 0 ]; then
   printf '\n'
   # shellcheck disable=SC1111
   t "Sobald du den Browser beendest, stellt install.sh dort „Dort weitermachen, wo ich aufgehört habe“ ein und heftet den Button an:" \

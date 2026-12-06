@@ -8,6 +8,9 @@ const assert = require('node:assert/strict');
 const { setup, url, where, fillSession } = require('./harness');
 const { Chromium, skipReason } = require('./page');
 
+// Der Einrichtungsbefehl aus ui.js
+const SETUP_CMD = 'curl -fsSL https://github.com/Jerry0205dotde/helium-workspaces/releases/latest/download/install.sh | bash';
+
 const skip = skipReason();
 let browser;
 before(async () => {
@@ -440,21 +443,20 @@ test('Kopieren liefert den fertigen Befehl für install.sh samt Schlüssel (#111
     const { token } = env.b.local.data;
     assert.match(token, /^[0-9a-f]{24}$/);
     assert.equal(await page.eval(`document.getElementById('key').hidden`), false);
-    assert.equal(await page.eval(`document.getElementById('key-value').textContent`), `./install.sh ${token}`);
+    assert.equal(await page.eval(`document.getElementById('key-value').textContent`), `${SETUP_CMD} -s -- ${token}`);
     await page.eval(`(() => {
       window.__copied = null;
       navigator.clipboard.writeText = async (t) => { window.__copied = t; };
     })()`);
     await page.click('summary');
     await page.click('#key-copy');
-    assert.equal(await page.eval('window.__copied'), `./install.sh ${token}`);
+    assert.equal(await page.eval('window.__copied'), `${SETUP_CMD} -s -- ${token}`);
     assert.equal(await page.eval(`document.getElementById('key-copy').textContent`), 'Kopiert');
   } finally {
     await page.close();
   }
 });
 
-const SETUP_CMD = 'curl -fsSL https://github.com/Jerry0205dotde/helium-workspaces/releases/latest/download/install.sh | bash';
 
 // Etwa die Erweiterung aus dem Chrome Web Store ohne install.sh: Nur dann ein Hinweis, mit dem
 // einen Befehl, der alles einrichtet. ✕ blendet ihn dauerhaft aus (#357)
@@ -585,13 +587,15 @@ test('Hinweis, wenn das KWin-Skript die Ablagen nicht versteckt und die Reparatu
       if (text) {
         assert.match(await page.text('#kwin-hint .msg'), text);
         assert.match(await page.text('#kwin-hint'), /automatische Reparatur hat nicht geklappt/);
-        assert.equal(await page.text('#kwin-hint code'), SETUP_CMD);
+        // Fehlt der Schlüssel, trägt der Befehl ihn mit ein
+        const cmd = answer.keyKnown === false ? `${SETUP_CMD} -s -- ${env.b.local.data.token}` : SETUP_CMD;
+        assert.equal(await page.text('#kwin-hint code'), cmd);
         await page.eval(`(() => {
           window.__copied = null;
           navigator.clipboard.writeText = async (t) => { window.__copied = t; };
         })()`);
         await page.click('[data-focus="kwin-copy"]');
-        assert.equal(await page.eval('window.__copied'), SETUP_CMD);
+        assert.equal(await page.eval('window.__copied'), cmd);
         assert.equal(await page.text('[data-focus="kwin-copy"]'), 'Kopiert');
       }
       // Neuzeichnen nach einer Aktion behält den Hinweis und fragt nicht noch einmal. Er bleibt

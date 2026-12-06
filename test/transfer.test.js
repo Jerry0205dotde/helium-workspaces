@@ -266,6 +266,8 @@ test('Export und automatische Sicherung warnen vor den Adressen im Klartext (#19
 test('Automatische Sicherung: Auswahl sichert gleich und nennt die Datei, Fehler werden angezeigt', { skip }, async () => {
   const env = await setup({ workspaces: { A: ['a1'], B: ['b1'] } });
   env.b.installHost();
+  // Ausdrücklich ausgeschaltet, mit dem Host wäre sonst täglich der Standard
+  env.b.local.data.autoBackup = 0;
   const p = await browser.open('transfer.html', env);
   const choose = async (v) => {
     await p.eval(`(() => { const s = document.getElementById('auto'); s.value = '${v}'; s.dispatchEvent(new Event('change')); })()`);

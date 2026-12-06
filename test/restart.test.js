@@ -899,9 +899,6 @@ test('kwinStatus: fragt native-host.sh nach dem Eintragen des Schlüssels, läss
   assert.deepEqual(await reply({ ok: true, loaded: true, keyKnown: false, version }), { problem: 'keyUnknown', token });
   assert.deepEqual(await reply({ ok: true, loaded: true, keyKnown: true, version: '0.3.9' }),
     { problem: 'outdated', installed: '0.3.9', version });
-  assert.deepEqual(await reply({ ok: true, loaded: true, keyKnown: true, version: '0.3.9', dir: '/home/u/hws' }),
-    { problem: 'outdated', installed: '0.3.9', version, dir: '/home/u/hws' });
-  assert.deepEqual(await reply({ ok: true, loaded: false, keyKnown: true, version, dir: 'hws' }), { problem: 'notLoaded' });
   // Hilft die Reparatur, kein Hinweis
   assert.equal(await reply({ ok: true, loaded: true, keyKnown: true, version: '0.3.9' }, { ok: true, loaded: true, keyKnown: true, version }), null);
   // Ein älterer Host kennt repair nicht und lehnt ab: der Hinweis bleibt

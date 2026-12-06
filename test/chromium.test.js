@@ -21,6 +21,9 @@ const { Chromium, EXT, EXT_ID, extIdOf, waitFor } = require('./chromium');
 const { spawnSync } = require('node:child_process');
 const { messages } = require('./i18n');
 
+// Der Einrichtungsbefehl aus ui.js
+const SETUP_CMD = 'curl -fsSL https://github.com/Jerry0205dotde/helium-workspaces/releases/latest/download/install.sh | bash';
+
 const NEWTAB = /^chrome:\/\/(newtab|new-tab-page)\//;
 
 const SPEC = {
@@ -910,13 +913,13 @@ test('Echter Chromium: Ohne native-host.sh nur der Befehl zum Einrichten, danach
   assert.match(await popup("document.querySelector('#setup-hint code').textContent"), /^curl -fsSL https:\/\/github\.com\/.*\/install\.sh \| bash$/);
   // Der Schlüssel steht trotzdem unter Exportieren / Importieren
   const transfer = await open('transfer.html', 1);
-  assert.equal(await transfer("document.getElementById('key-value').textContent"), `./install.sh ${token}`);
+  assert.equal(await transfer("document.getElementById('key-value').textContent"), `${SETUP_CMD} -s -- ${token}`);
 
   h.install();
   popup = await open('popup.html', 2);
   await waitFor(async () => assert.equal(await shown(popup, 'key'), true));
   assert.equal(await shown(popup, 'setup-hint'), false);
-  assert.equal(await popup("document.getElementById('key-value').textContent"), `./install.sh ${token}`);
+  assert.equal(await popup("document.getElementById('key-value').textContent"), `${SETUP_CMD} -s -- ${token}`);
   assert.deepEqual(b.errors, [], 'unbehandelte Fehler im Service Worker');
 });
 

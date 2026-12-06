@@ -27,7 +27,7 @@ const GIT_ENV = {
 };
 
 // Echte Programme, die install.sh außer den KDE-Befehlen aufruft
-const SYSTEM_TOOLS = ['dirname', 'sed', 'tr', 'rm', 'git', 'mkdir', 'cp', 'mv', 'chmod', 'grep'];
+const SYSTEM_TOOLS = ['dirname', 'sed', 'tr', 'rm', 'git', 'mkdir', 'cp', 'mv', 'chmod', 'grep', 'mktemp', 'readlink', 'uname'];
 function which(name) {
   for (const dir of process.env.PATH.split(path.delimiter)) {
     const file = path.join(dir, name);
@@ -345,11 +345,13 @@ test('--update ändert nichts, wenn git pull nicht vorspulen kann', () => {
   assert.doesNotMatch(r.stdout, /Neu laden/);
 });
 
-test('--update bricht ohne eingetragenen Schlüssel vor git pull ab', () => {
+// install.sh trägt keinen Schlüssel mehr selbst ein, das macht die Erweiterung. Auch native-host.sh
+// repariert so, bevor ein Schlüssel da ist.
+test('--update richtet auch ohne eingetragenen Schlüssel neu ein', () => {
   const r = run(['--update'], { setup: (dir) => repos(dir) });
-  assert.notEqual(r.status, 0);
-  assert.match(r.stderr, /Noch kein Schlüssel eingetragen/);
-  assert.deepEqual(r.calls, [PROBE, READ_TOKEN]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /Neue Fassung von install\.sh\n/);
+  assert.ok(!r.calls.some((c) => c.includes('--key token ')), r.calls.join('\n'));
 });
 
 test('--update gibt die Schlüssel bereinigt weiter, wenn kwinrc Leerzeichen oder leere Einträge hat (#294)', () => {
@@ -359,23 +361,11 @@ test('--update gibt die Schlüssel bereinigt weiter, wenn kwinrc Leerzeichen ode
   assert.ok(r.calls.includes(writeToken(`${TOKEN},${OTHER}`)), r.calls.join('\n'));
 });
 
-test('--update bricht vor git pull ab, wenn kwinrc nur Leerzeichen und Kommas enthält (#294)', () => {
-  let local;
-  let headBefore;
-  const r = run(['--update'], {
-    token: ' , ,',
-    setup: (dir) => {
-      const script = repos(dir);
-      local = path.dirname(script);
-      headBefore = git(local, 'rev-parse', 'HEAD');
-      return script;
-    },
-    check: () => git(local, 'rev-parse', 'HEAD'),
-  });
-  assert.notEqual(r.status, 0);
-  assert.match(r.stderr, /Noch kein Schlüssel eingetragen/);
-  assert.deepEqual(r.calls, [PROBE, READ_TOKEN]);
-  assert.equal(r.checked, headBefore, 'git pull lief trotz fehlendem Schlüssel');
+test('--update gibt nichts als Schlüssel weiter, wenn kwinrc nur Leerzeichen und Kommas enthält (#294)', () => {
+  const r = run(['--update'], { token: ' , ,', setup: (dir) => repos(dir) });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /Neue Fassung von install\.sh\n/);
+  assert.doesNotMatch(r.stderr, /Ungültiger Schlüssel/);
 });
 
 test('--update zieht keinen neuen Stand und ändert nichts, wenn KWin nicht erreichbar ist (#235)', () => {
@@ -561,6 +551,38 @@ test('Läuft der Browser, wartet ein Helfer auf sein Ende, statt Preferences anz
   assert.doesNotMatch(r.stdout, /Achtung/);
 });
 
+// Ein neuer Schlüssel kommt von der Erweiterung, die der laufende Browser womöglich noch nicht in
+// Preferences geschrieben hat: Der Helfer wartet kurz und sieht noch einmal nach
+test('Mit neuem Schlüssel und laufendem Browser startet der Helfer auch ohne die Erweiterung in Preferences', { skip: !hasPython && 'python3 fehlt' }, () => {
+  const r = run([TOKEN], {
+    profiles: { 'chromium/Default': prefs(5, { extension: false }) },
+    setup: (dir) => {
+      fs.symlinkSync(`${os.hostname()}-${process.pid}`, path.join(dir, 'home/.config/chromium/SingletonLock'));
+      return INSTALL;
+    },
+    check: (dir) => fs.readFileSync(path.join(dir, 'home/.local/share/helium-workspaces/prefs-pending'), 'utf8'),
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.checked, '1');
+  assert.ok(r.calls.includes(`setsid -f bash ${appDir(r.dir)}/install.sh --watch-prefs`), r.calls.join('\n'));
+  assert.doesNotMatch(r.stdout, /Sobald du den Browser beendest/);
+});
+
+test('Ohne python3 wartet kein Helfer auf den laufenden Browser, es bleibt beim Hinweis', () => {
+  const profiles = { 'net.imput.helium/Default': prefs(5) };
+  const r = run([TOKEN], {
+    profiles,
+    missing: ['python3'],
+    setup: (dir) => {
+      fs.symlinkSync(`${os.hostname()}-${process.pid}`, path.join(dir, 'home/.config/net.imput.helium/SingletonLock'));
+      return INSTALL;
+    },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.doesNotMatch(r.stdout, /Sobald du den Browser beendest/);
+  assert.deepEqual(listedAfter(r.stdout, WARN_DE), ['Helium: ~/.config/net.imput.helium/Default']);
+});
+
 test('--watch-prefs stellt ein, sobald der Browser beendet ist, und räumt dann auf', { skip: !hasPython && 'python3 fehlt' }, () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hws-watch-'));
   try {
@@ -712,7 +734,7 @@ test('Läuft der Browser, bleibt der alte Eintrag und install.sh weist darauf hi
   });
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /^\nAchtung: In diesen Profilen steht noch ein alter Eintrag der Erweiterung \(alte ID, derselbe Ordner\):\n {2}Helium: ~\/\.config\/net\.imput\.helium\/Default\n/);
-  assert.match(r.stdout, /Abhilfe: den Browser beenden und \.\/install\.sh erneut ausführen \(Enter behält den Schlüssel\)\.\n\n/);
+  assert.match(r.stdout, /Abhilfe: den Browser beenden und \.\/install\.sh erneut ausführen, die Schlüssel bleiben\.\n\n/);
   assert.ok(r.stdout.endsWith(DONE_DE), r.stdout);
   assert.deepEqual(r.profiles['net.imput.helium/Default'], before);
 });
@@ -1141,9 +1163,6 @@ for (const [env, lang] of [
     const option = run(['--foo'], { env });
     assert.match(option.stderr, de ? /^Unbekannte Option: --foo$/m : /^Unknown option: --foo$/m);
 
-    const noKey = run(['--update'], { env });
-    assert.match(noKey.stderr, de ? /^Noch kein Schlüssel eingetragen\./ : /^No key set up yet\./);
-
     const second = run([OTHER], { env, token: TOKEN });
     assert.equal(second.stdout, `${de ? 'Eingetragene Schlüssel' : 'Keys set up'}: ${TOKEN},${OTHER}\n${de ? DONE_DE : DONE_EN}`);
 
@@ -1259,7 +1278,7 @@ test('Ohne Release bricht install.sh allein ab, bevor es etwas ändert', () => {
   assert.deepEqual(r.calls, []);
 });
 
-test('Helium bekommt die Erweiterung nicht, wenn sie schon da ist, entfernt wurde oder install.sh aus einem Klon läuft', () => {
+test('Helium bekommt die Erweiterung nicht, wenn sie schon da ist, entfernt wurde, install.sh aus einem Klon oder mit Schlüssel läuft', () => {
   const alone = (dir) => {
     const repo = path.join(dir, 'repo');
     fs.mkdirSync(repo);
@@ -1269,13 +1288,15 @@ test('Helium bekommt die Erweiterung nicht, wenn sie schon da ist, entfernt wurd
     return path.join(repo, 'install.sh');
   };
   const removed = JSON.stringify({ extensions: { external_uninstalls: [OTHER_ID, STORE_ID] } });
-  for (const [what, profile, setup] of [
+  for (const [what, profile, setup, args = []] of [
     ['schon installiert', prefs(1, { id: STORE_ID }), alone],
     ['entpackt installiert', prefs(1), alone],
     ['entfernt', removed, alone],
     ['aus dem Klon', prefs(1, { extension: false }), undefined],
+    // Mit Schlüssel ruft native-host.sh auf, für die Erweiterung womöglich in einem anderen Browser
+    ['mit Schlüssel', prefs(1, { extension: false }), alone, [TOKEN]],
   ]) {
-    const r = run([TOKEN], {
+    const r = run(args, {
       profiles: { 'net.imput.helium/Default': profile },
       setup,
       check: (dir) => fs.existsSync(path.join(dir, 'home/.config/net.imput.helium/External Extensions')),

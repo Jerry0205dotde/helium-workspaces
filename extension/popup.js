@@ -202,7 +202,9 @@ function renderKwinHint() {
       keyUnknown: tr('kwinKeyUnknown'),
       outdated: tr('kwinOutdated', kwin.installed, kwin.version),
     }[kwin.problem];
-    return [el('p', 'msg', msg), el('p', null, tr('kwinFixHint')), cmdLine(SETUP_CMD, 'kwin-copy')];
+    // Kennt das KWin-Skript den Schlüssel nicht, trägt der Befehl ihn gleich mit ein
+    const cmd = kwin.problem === 'keyUnknown' && kwin.token ? `${SETUP_CMD} -s -- ${kwin.token}` : SETUP_CMD;
+    return [el('p', 'msg', msg), el('p', null, tr('kwinFixHint')), cmdLine(cmd, 'kwin-copy')];
   });
 }
 

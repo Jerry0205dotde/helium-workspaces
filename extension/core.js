@@ -149,11 +149,9 @@ async function kwinStatus(onStart = false) {
   }
   const problem = kwinProblem(r, version);
   if (!problem) return null;
-  // Ordner des Repositorys, aus dem native-host.sh läuft. Ältere Hosts nennen ihn nicht.
-  const dir = typeof r.dir === 'string' && r.dir.startsWith('/') ? { dir: r.dir } : {};
-  if (problem === 'keyUnknown') return { problem, token, ...dir };
-  if (problem === 'outdated') return { problem, installed: r.version, version, ...dir };
-  return { problem, ...dir };
+  if (problem === 'keyUnknown') return { problem, token };
+  if (problem === 'outdated') return { problem, installed: r.version, version };
+  return { problem };
 }
 
 // Antwort von native-host.sh, null ohne Host, bei einem Fehler oder einer Absage
