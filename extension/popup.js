@@ -615,9 +615,11 @@ muteStashEl.addEventListener('change', () => {
     send({ type: 'muteStash', on }), { focus: ['mute-stash'] });
 });
 
-// Text mit [Taste] als Tastenzeichen
-function keysText(p, text) {
-  for (const [i, part] of text.split(/\[([^\]]+)\]/).entries()) p.append(i % 2 ? el('kbd', null, part) : part);
+// Zeile mit [Taste] als Tastenzeichen
+function keysLine(text) {
+  const line = el('span', 'hint-line');
+  for (const [i, part] of text.split(/\[([^\]]+)\]/).entries()) line.append(i % 2 ? el('kbd', null, part) : part);
+  return line;
 }
 
 const arrows = (s) => s.replace(/\bUp\b/g, '↑').replace(/\bDown\b/g, '↓').replace(/\bLeft\b/g, '←').replace(/\bRight\b/g, '→');
@@ -636,8 +638,7 @@ function renderHint(keys = {}) {
   }
   if (keys['last-workspace']) parts.push(tr('hintLast', keys['last-workspace']));
   parts.push(tr('hintMove'));
-  hintEl.replaceChildren();
-  keysText(hintEl, parts.join(' · '));
+  hintEl.replaceChildren(...parts.map(keysLine));
 }
 renderHint();
 chrome.commands.getAll().then(

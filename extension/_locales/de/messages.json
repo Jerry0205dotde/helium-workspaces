@@ -159,7 +159,7 @@
     "message": "[$1] zurück zum letzten"
   },
   "hintMove": {
-    "message": "Rechtsklick auf eine Seite verschiebt den Tab"
+    "message": "Rechtsklick auf Seite: Tab verschieben"
   },
   "versionTitle": {
     "message": "Version der Erweiterung"

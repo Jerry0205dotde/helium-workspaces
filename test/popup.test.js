@@ -548,7 +548,8 @@ test('Unten stehen die Tasten, die gerade vergeben sind; Tastenkürzel anpassen 
   let page = await browser.open('popup.html', env);
   try {
     assert.deepEqual(await kbd(page), ['1', '9', '↑', '↓', 'Enter', 'Alt+Shift+↑/↓', 'Alt+Q']);
-    assert.match(await page.text('footer .hint'), /blättern · Alt\+Q zurück zum letzten · Rechtsklick/);
+    assert.deepEqual(await page.eval(`[...document.querySelectorAll('footer .hint-line')].map((l) => l.textContent)`),
+      ['1–9 oder ↑ ↓ Enter wechseln', 'Alt+Shift+↑/↓ blättern', 'Alt+Q zurück zum letzten', 'Rechtsklick auf Seite: Tab verschieben']);
   } finally {
     await page.close();
   }

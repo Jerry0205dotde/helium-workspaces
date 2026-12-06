@@ -159,7 +159,7 @@
     "message": "[$1] back to the last one"
   },
   "hintMove": {
-    "message": "Right-click on a page to move the tab"
+    "message": "Right-click on a page: move tab"
   },
   "versionTitle": {
     "message": "Version of the extension"
