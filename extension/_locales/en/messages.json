@@ -96,10 +96,19 @@
     "message": "Error"
   },
   "newWorkspace": {
-    "message": "＋ New workspace"
+    "message": "New workspace"
   },
   "openTransfer": {
-    "message": "⇅ Export / import"
+    "message": "Export / import"
+  },
+  "settings": {
+    "message": "Settings"
+  },
+  "shortcuts": {
+    "message": "Customize shortcuts"
+  },
+  "shortcutsTitle": {
+    "message": "Opens the browser's keyboard shortcuts page"
   },
   "muteStash": {
     "message": "Mute stashes"
@@ -141,7 +150,16 @@
     "message": "Not available: $1"
   },
   "popupHint": {
-    "message": "↑ / ↓ and Enter or Alt+Shift+↑ / ↓ switch · Right-click on a page: move tab"
+    "message": "[1]–[9] or [↑] [↓] [Enter] switch"
+  },
+  "hintCycle": {
+    "message": "[$1] cycle"
+  },
+  "hintLast": {
+    "message": "[$1] back to the last one"
+  },
+  "hintMove": {
+    "message": "Right-click on a page to move the tab"
   },
   "versionTitle": {
     "message": "Version of the extension"

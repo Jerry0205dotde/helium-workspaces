@@ -288,6 +288,7 @@ function render(focus) {
     const li = el('li');
     li.dataset.id = ws.id;
     if (ws.id === state.current) li.classList.add('current');
+    li.style.setProperty('--ws', ws.color);
     if (ws.id === editing) li.classList.add('editing');
 
     const row = el('div', 'row');
@@ -602,6 +603,10 @@ function openTransfer() {
 }
 document.getElementById('transfer').addEventListener('click', openTransfer);
 
+// Die Kürzel-Seite des Browsers; der neue Tab schließt das Popup, deshalb öffnet ihn die Hintergrundlogik
+document.getElementById('shortcuts').addEventListener('click', () =>
+  run(tr('opening'), tr('openShortcutsFailed'), () => send({ type: 'openShortcuts' }), { close: true }));
+
 // Den Wert vorher festhalten: Speichert run() zuerst ein verlassenes Feld, setzt dessen
 // Neuzeichnen die Checkbox auf den alten Stand zurück
 muteStashEl.addEventListener('change', () => {
@@ -609,6 +614,36 @@ muteStashEl.addEventListener('change', () => {
   run(tr('saving'), tr('settingFailed'), () =>
     send({ type: 'muteStash', on }), { focus: ['mute-stash'] });
 });
+
+// Text mit [Taste] als Tastenzeichen
+function keysText(p, text) {
+  for (const [i, part] of text.split(/\[([^\]]+)\]/).entries()) p.append(i % 2 ? el('kbd', null, part) : part);
+}
+
+const arrows = (s) => s.replace(/\bUp\b/g, '↑').replace(/\bDown\b/g, '↓').replace(/\bLeft\b/g, '←').replace(/\bRight\b/g, '→');
+
+// Bedienhinweis unten. Die Kürzel für den ganzen Browser so, wie sie gerade vergeben sind:
+// Man kann sie ändern, und eine andere Erweiterung kann sie belegt haben (#338).
+const hintEl = document.getElementById('hint');
+function renderHint(keys = {}) {
+  const parts = [tr('popupHint')];
+  const prev = keys['prev-workspace'];
+  const next = keys['next-workspace'];
+  if (prev && next) {
+    const cut = prev.lastIndexOf('+') + 1;
+    const same = cut > 0 && prev.slice(0, cut) === next.slice(0, cut);
+    parts.push(tr('hintCycle', same ? `${prev}/${next.slice(cut)}` : `${prev} / ${next}`));
+  }
+  if (keys['last-workspace']) parts.push(tr('hintLast', keys['last-workspace']));
+  parts.push(tr('hintMove'));
+  hintEl.replaceChildren();
+  keysText(hintEl, parts.join(' · '));
+}
+renderHint();
+chrome.commands.getAll().then(
+  (all) => renderHint(Object.fromEntries(all.filter((c) => c.shortcut).map((c) => [c.name, arrows(c.shortcut)]))),
+  (e) => console.debug('[workspaces] Kürzel unbekannt', e),
+);
 
 // Zeigt, welcher Stand nach git pull und Neuladen wirklich läuft
 document.getElementById('version').textContent = `v${chrome.runtime.getManifest().version}`;
