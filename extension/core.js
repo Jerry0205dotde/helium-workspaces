@@ -111,9 +111,12 @@ function deliverKey(token, onStart = false) {
   return delivering;
 }
 
+// Antwortet der Host zum ersten Mal, startet damit auch die automatische Sicherung (AUTO_DEFAULT)
 async function noteNativeHost(on) {
   const { nativeHost } = await chrome.storage.local.get('nativeHost');
-  if (nativeHost !== on) await chrome.storage.local.set({ nativeHost: on });
+  if (nativeHost === on) return;
+  await chrome.storage.local.set({ nativeHost: on });
+  await scheduleAutoBackup();
 }
 
 // Für den Hinweis im Popup, wenn das KWin-Skript die Ablagen nicht verstecken kann (#353):
@@ -122,23 +125,52 @@ async function noteNativeHost(on) {
 // install.sh ihn gerade einträgt. Ohne Host oder mit einem älteren, der die Frage nicht
 // kennt (er lehnt sie ab, weil der Schlüssel in profile steht, nicht in key), und wo der Host
 // etwas nicht feststellen kann (null), bleibt es beim Schweigen.
-async function kwinStatus() {
+// Stimmt etwas nicht, repariert native-host.sh es erst selbst (repair): Er holt das Release zur
+// Version der Erweiterung oder richtet das KWin-Skript neu ein. Ein Hinweis bleibt nur, wenn
+// auch das nicht hilft, höchstens alle REPAIR_RETRY ein neuer Versuch, denn er lädt dabei
+// womöglich herunter.
+// onStart: beim Browserstart, dann wie dort mit der Pause nach einem Fehlschlag (#350) und nur,
+// wenn der Host antwortet.
+const REPAIR_RETRY = 10 * 60000;
+async function kwinStatus(onStart = false) {
   const token = await serial(ensureToken);
-  if ((await deliverKey(token)) === false) return null;
-  let r;
-  try {
-    r = await chrome.runtime.sendNativeMessage(NATIVE_HOST, { status: true, profile: token });
-  } catch (e) {
-    console.debug('[workspaces] Kein Host für den Zustand des KWin-Skripts', e);
-    return null;
-  }
-  if (!r?.ok) return null;
+  const host = await deliverKey(token, onStart);
+  if (host === false || (onStart && host !== true)) return null;
   const version = chrome.runtime.getManifest().version;
+  let r = await askHost({ status: true, profile: token });
+  if (!r) return null;
+  if (kwinProblem(r, version)) {
+    const { repairFailedAt = 0 } = await chrome.storage.session.get('repairFailedAt');
+    if (Date.now() - repairFailedAt >= REPAIR_RETRY) {
+      const fixed = await askHost({ repair: true, profile: token, version });
+      if (fixed) r = fixed;
+      if (!fixed || kwinProblem(r, version)) await chrome.storage.session.set({ repairFailedAt: Date.now() });
+    }
+  }
+  const problem = kwinProblem(r, version);
+  if (!problem) return null;
   // Ordner des Repositorys, aus dem native-host.sh läuft. Ältere Hosts nennen ihn nicht.
   const dir = typeof r.dir === 'string' && r.dir.startsWith('/') ? { dir: r.dir } : {};
-  if (r.loaded === false) return { problem: 'notLoaded', ...dir };
-  if (r.keyKnown === false) return { problem: 'keyUnknown', token, ...dir };
-  if (typeof r.version === 'string' && olderVersion(r.version, version)) return { problem: 'outdated', installed: r.version, version, ...dir };
+  if (problem === 'keyUnknown') return { problem, token, ...dir };
+  if (problem === 'outdated') return { problem, installed: r.version, version, ...dir };
+  return { problem, ...dir };
+}
+
+// Antwort von native-host.sh, null ohne Host, bei einem Fehler oder einer Absage
+async function askHost(msg) {
+  try {
+    const r = await chrome.runtime.sendNativeMessage(NATIVE_HOST, msg);
+    return r?.ok ? r : null;
+  } catch (e) {
+    console.debug('[workspaces] Keine Antwort von native-host.sh', e);
+    return null;
+  }
+}
+
+function kwinProblem(r, version) {
+  if (r.loaded === false) return 'notLoaded';
+  if (r.keyKnown === false) return 'keyUnknown';
+  if (typeof r.version === 'string' && olderVersion(r.version, version)) return 'outdated';
   return null;
 }
 

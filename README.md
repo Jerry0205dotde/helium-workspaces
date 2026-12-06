@@ -28,65 +28,63 @@ Every normal window shows exactly one workspace. The tabs of the other workspace
 
 ## Requirements
 
-- [Helium](https://github.com/imputnet/helium-linux) on Linux. Tested with Helium 0.22. Google Chrome and Chromium work too, from version 139 as set in the manifest; regular tests only cover the current Chrome Stable. Other browsers such as Brave first have to be added to the KWin script's list, see [Google Chrome, Chromium and other browsers](./docs/how-it-works.md#google-chrome-and-chromium).
+- [Helium](https://github.com/imputnet/helium-linux) on Linux. Tested with Helium 0.22. Google Chrome and Chromium work too, from version 139 as set in the manifest; regular tests only cover the current Chrome Stable. `install.sh` and the KWin script also know Brave, Vivaldi and Microsoft Edge, but they are not tested. Other browsers first have to be added to the KWin script's list, see [Google Chrome, Chromium and other browsers](./docs/how-it-works.md#google-chrome-and-chromium).
 - KDE Plasma 6 with KWin 6, on Wayland or X11. Other desktops do not hide the stash windows.
-- For `install.sh`: `bash`, `sed`, `tr` and `git` as well as `kpackagetool6`, `kreadconfig6`, `kwriteconfig6` and `qdbus6`. On Arch the packages are called `coreutils`, `kpackage`, `kconfig` and `qt6-tools`. Instead of `qdbus6`, `install.sh` also accepts `qdbus-qt6` (as on Fedora) or `qdbus`. If anything is missing, `install.sh` lists the programs and stops before it changes anything. `python3` is only needed to remove an old entry of the extension from before 0.3.0 (see [Troubleshooting](./docs/troubleshooting.md#after-a-restart-the-extension-is-gone-and-stashes-show-err_blocked_by_client)).
+- For `install.sh`: `bash`, `sed`, `tr`, `tar` and `curl` or `wget` as well as `kpackagetool6`, `kreadconfig6`, `kwriteconfig6` and `qdbus6`. On Arch the packages are called `coreutils`, `tar`, `curl`, `kpackage`, `kconfig` and `qt6-tools`. Instead of `qdbus6`, `install.sh` also accepts `qdbus-qt6` (as on Fedora) or `qdbus`. If anything is missing, `install.sh` lists the programs and stops before it changes anything. With `python3`, `install.sh` also sets up how the browser starts (see below) and removes an old entry of the extension from before 0.3.0 (see [Troubleshooting](./docs/troubleshooting.md#after-a-restart-the-extension-is-gone-and-stashes-show-err_blocked_by_client)). `git` is only needed for `./install.sh --update` in a clone of the repository.
 - A running Plasma session. `install.sh` loads the script straight into KWin over the D-Bus of that session. The safest way is to run it in a terminal inside the session.
-- In Helium, under *Settings → On startup*, the option **"Continue where you left off"**. With any other startup setting Helium does not restore the stash windows on startup. The extension then rebuilds the workspaces from its backup, but the tabs reload and lose their history (see [What is preserved](./docs/usage.md#what-is-preserved)). At the end, `install.sh` lists the Helium, Google Chrome and Chromium profiles that have the extension installed but lack this option, and changes nothing there.
+- In the browser, under *Settings → On startup*, the option **"Continue where you left off"**. With any other startup setting the browser does not restore the stash windows on startup. The extension then rebuilds the workspaces from its backup, but the tabs reload and lose their history (see [What is preserved](./docs/usage.md#what-is-preserved)). `install.sh` sets this option once by itself in every profile with the extension, as long as the default "Open the New Tab page" is still set there. If you chose specific pages, you keep them; `install.sh` lists such profiles at the end.
 
 ## Installation
 
-1. Install **Workspaces for KDE Plasma** from the [Chrome Web Store](https://chromewebstore.google.com/detail/lgbjnmadobikjaclledhpooneefdojao) with **Add to Chrome**. Helium installs from the Chrome Web Store just like Chrome, and the extension then updates itself.
-2. Pin the workspace button to the toolbar.
-3. Clone the repository. It contains the KWin script and `install.sh`:
+1. Run this command in a terminal inside the Plasma session:
+
+   ```bash
+   curl -fsSL https://github.com/Jerry0205dotde/helium-workspaces/releases/latest/download/install.sh | bash
+   ```
+
+   That is all. The last line of output is `Done, KWin script <version> installed.`. `install.sh` answers in German if the session language is German (`LANGUAGE`, `LC_ALL`, `LC_MESSAGES` or `LANG`), otherwise in English. The command fetches the latest release and sets up, without asking:
+   - the KWin script, installed, enabled and loaded,
+   - `native-host.sh` in `~/.local/share/helium-workspaces/app/`, registered with Helium, Google Chrome, Chromium, Brave, Vivaldi and Edge. Through it the extension sets up its key (see [The key](./docs/how-it-works.md#the-key)), writes the daily backup and keeps the KWin script and the host at its own version,
+   - in Helium, the extension **Workspaces for KDE Plasma** from the [Chrome Web Store](https://chromewebstore.google.com/detail/lgbjnmadobikjaclledhpooneefdojao) if no profile has it yet. Helium installs it on its next start without asking and keeps it up to date afterwards. If Helium is running, quit and start it once. Like any extension from the store, Helium downloads it through its services, which have to be turned on for that (Helium asks about them on its first start),
+   - "Continue where you left off" (see [Requirements](#requirements)) and the pinned workspace button in every profile with the extension. If the browser is running, a small helper waits in the background until it quits and sets it then.
+2. Only for Google Chrome and the other browsers: install **Workspaces for KDE Plasma** from the [Chrome Web Store](https://chromewebstore.google.com/detail/lgbjnmadobikjaclledhpooneefdojao) there with **Add to Chrome**. The extension does the rest itself on its first start.
+3. To check, create a second workspace and switch back and forth. No additional browser window may appear in the taskbar.
+
+Installed the extension first and not run the command yet? Then its popup shows the command with a button to copy it. `./install.sh --help` in the folder `~/.local/share/helium-workspaces/app/` shows all options (in German).
+
+Already using the unpacked extension from the repository? The store version has a different ID and starts empty. Switch with an export and an import, as described under [The package](./docs/webstore.md#the-package). As long as the unpacked extension is in Helium, `install.sh` does not add the store version.
+
+### Without the Chrome Web Store
+
+The extension can also be loaded straight from the repository, for example to try a change before it is released. It then gets no automatic updates.
+
+1. Clone the repository:
 
    ```bash
    git clone https://github.com/Jerry0205dotde/helium-workspaces.git
    cd helium-workspaces
    ```
 
-4. In a terminal in the repository folder, set up the KWin script and answer the question for the key with <kbd>Enter</kbd>:
-
-   ```bash
-   ./install.sh
-   ```
-
-   The last line of output is `Done, KWin script <version> installed.`. The KWin script is then installed, enabled and loaded. `install.sh` answers in German if the session language is German (`LANGUAGE`, `LC_ALL`, `LC_MESSAGES` or `LANG`), otherwise in English. `./install.sh --help` shows all options (in German).
-5. Click the workspace button. The extension then sends its key to `native-host.sh`, which writes it to `kwinrc` (see [The key](./docs/how-it-works.md#the-key)). There is nothing to copy. For a browser that `install.sh` does not know, such as Brave, open **Export / import** in the workspace list, click **Copy** under **Key for install.sh** and run the copied command `./install.sh <key>` in the repository folder.
-6. To check, create a second workspace and switch back and forth. No additional browser window may appear in the taskbar.
-
-Already using the unpacked extension from the repository? The store version has a different ID and starts empty. Switch with an export and an import, as described under [The package](./docs/webstore.md#the-package).
-
-### Without the Chrome Web Store
-
-The extension can also be loaded straight from the repository, for example to try a change before it is released. It then gets no automatic updates.
-
-1. Clone the repository as in step 3 above.
 2. Open `chrome://extensions` in Helium and turn on **Developer mode** in the top right.
 3. Choose **Load unpacked** and select the folder `extension/` from the repository.
-4. Pin the workspace button to the toolbar, then continue with step 4 above.
+4. Run `./install.sh` in the repository folder. It sets up everything like the command above, just without the extension from the Chrome Web Store.
 
 Helium loads the extension from exactly this folder on every start. If it is moved or cloned again somewhere else, choose the new `extension/` folder with **Load unpacked** in `chrome://extensions`. Workspaces, backup and key are kept, because the `key` field in [`manifest.json`](./extension/manifest.json) always gives the extension the ID `jchklfejnmfphkbcpnhdejmeoncejjbe`, regardless of the folder. Leave developer mode turned on. Without it Helium disables unpacked extensions.
 
 ### Updating
 
-The extension from the Chrome Web Store updates itself, usually a few days after a new release, because the store reviews every version first. Only the KWin script and `native-host.sh` come from the repository. `./install.sh --update` in the repository folder fetches and sets them up again (step 1 below); the reload in step 2 is only needed for the unpacked extension.
+Nothing to do. The extension from the Chrome Web Store updates itself, usually a few days after a new release, because the store reviews every version first. It then asks `native-host.sh` which KWin script is running. If that is older, `native-host.sh` fetches the release with the extension's version and sets up the KWin script and itself again. The same happens if the KWin script is not loaded or does not know the extension's key. The key and the browser list are kept.
 
-The unpacked extension gets no automatic updates. Helium loads it straight from the repository folder, so a new version only arrives when you fetch it yourself.
+To do it by hand, run the command from [Installation](#installation) or `~/.local/share/helium-workspaces/app/install.sh --update`, which fetches the latest release. With a version after it, for example `--update 0.3.69`, it fetches exactly that one.
+
+The unpacked extension gets no automatic updates. Helium loads it straight from the repository folder, so a new version only arrives when you fetch it yourself:
+
+1. Run `./install.sh --update` in the repository folder. This runs `git pull --ff-only` and sets up everything again without asking.
+2. In `chrome://extensions`, click **Reload** (the circular arrow) on "Workspaces for KDE Plasma", or restart Helium. At the end `install.sh` names the new version, the popup shows it in the bottom right.
 
 When updating from version 0.2.23 or older, you need an export first: see [switching to the fixed extension ID](./docs/updating.md#once-switching-to-the-fixed-extension-id-from-version-030).
 
-1. Fetch the new version and update the KWin script:
-
-   ```bash
-   cd helium-workspaces
-   ./install.sh --update
-   ```
-
-   This runs `git pull --ff-only` and sets up the KWin script again without asking. The key and the browser list are kept. When updating to 0.3.13 or later it also registers `native-host.sh`, which from then on writes new keys by itself. From 0.3.14 on, `native-host.sh` also writes the automatic backups, to `~/.local/share/helium-workspaces/backups/` instead of Downloads.
-2. In `chrome://extensions`, click **Reload** (the circular arrow) on "Workspaces for KDE Plasma", or restart Helium. Since 0.3.32 the path of the background logic in `manifest.json` contains the version, so a restart loads the new one too; before that, Helium kept running the old one after a restart. At the end `install.sh` names the new version, the popup shows it in the bottom right.
-
-Do not remove and re-add the extension to update it. When it is removed, Helium deletes all workspaces and the backup. Only an export is left then, manual or automatic (see [Export and import](./docs/usage.md#export-and-import)).
+Do not remove and re-add the extension to update it. When it is removed, Helium deletes all workspaces and the backup in the browser. What is left are the automatic backups in `~/.local/share/helium-workspaces/backups/` and your own exports (see [Export and import](./docs/usage.md#export-and-import)).
 
 ## Usage
 

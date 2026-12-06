@@ -22,10 +22,15 @@ Web pages cannot read this storage. It is removed when you remove the extension.
 ## Files on your computer
 
 - **Export** saves a file with your workspaces, their tabs and settings where you choose, through the browser's download function.
-- **Automatic backup** passes the same export to `native-host.sh` on your computer via native messaging. It writes it to `~/.local/share/helium-workspaces/backups/`, at most ten files per browser profile. This only works if you set it up with `install.sh`.
-- The extension sends its key to `native-host.sh`, which writes it to `~/.config/kwinrc`. The KWin script uses it to recognise the stash windows of this profile and hide them. When the popup opens, the extension also asks `native-host.sh` whether the KWin script is running, knows the key and which version it has, to point out a problem in the popup. The answer stays in the popup.
+- **Automatic backup** passes the same export to `native-host.sh` on your computer via native messaging. It writes it to `~/.local/share/helium-workspaces/backups/`, at most ten files per browser profile. This only works if `install.sh` is set up. It is then turned on daily by itself; turn it off under **Export / import**.
+- The extension sends its key to `native-host.sh`, which writes it to `~/.config/kwinrc`. The KWin script uses it to recognise the stash windows of this profile and hide them. On startup and when the popup opens, the extension also asks `native-host.sh` whether the KWin script is running, knows the key and which version it has. If something is wrong, `native-host.sh` sets up the KWin script and itself again (see below), otherwise the popup points out the problem. The answer stays on your computer.
+- `install.sh` sets "Continue where you left off" once in browser profiles with the extension and pins its button. For this it changes the profile's `Preferences` file, only while the browser is closed. In Helium it also creates the file `External Extensions/lgbjnmadobikjaclledhpooneefdojao.json`, through which Helium installs the extension from the Chrome Web Store.
 
-None of this leaves your computer. Only programs running under your user account can read these files, as with any other file of yours.
+None of this leaves your computer.
+
+## Downloads from GitHub
+
+`install.sh` downloads the release package from `github.com/Jerry0205dotde/helium-workspaces` when setting up and updating. `native-host.sh` does the same when the extension has a newer version than the KWin script. Only the request for the package goes to GitHub, no data of the extension. As with any download, GitHub sees your IP address. Only programs running under your user account can read these files, as with any other file of yours.
 
 ## Use of the data
 

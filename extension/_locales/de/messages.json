@@ -144,7 +144,7 @@
     "message": "Fehlgeschlagen"
   },
   "keyText": {
-    "message": "Nur nötig, wenn das KWin-Skript die Ablage-Fenster nicht versteckt, etwa in einem Browser, den install.sh nicht kennt, wie Brave. Den Befehl kopieren und im Ordner des Repositorys ausführen. Ist native-host.sh eingerichtet, trägt die Erweiterung den Schlüssel selbst ein."
+    "message": "Normalerweise trägt die Erweiterung ihren Schlüssel selbst ein. Nur nötig, wenn das KWin-Skript die Ablage-Fenster trotzdem nicht versteckt: den Befehl kopieren und in einem Terminal ausführen."
   },
   "keyUnavailable": {
     "message": "Nicht verfügbar: $1"
@@ -786,21 +786,18 @@
     "message": "Die Sicherung konnte nicht geschrieben werden: $1"
   },
   "autoBackupHostFailed": {
-    "message": "native-host.sh hat die Sicherung abgelehnt ($1). Im Ordner des Repositorys ./install.sh --update ausführen."
+    "message": "native-host.sh hat die Sicherung abgelehnt ($1). Abhilfe: im Terminal curl -fsSL https://github.com/Jerry0205dotde/helium-workspaces/releases/latest/download/install.sh | bash ausführen."
   },
   "autoBackupTimeout": {
     "message": "native-host.sh antwortet nicht."
   },
-  "autoHint": {
-    "message": "Die automatische Sicherung ist aus. Wird die Erweiterung entfernt oder geht das Profil kaputt, sind alle Workspaces weg."
+  "setupHint": {
+    "message": "Ablage-Fenster und automatische Sicherung sind noch nicht eingerichtet"
   },
-  "autoHintSetup": {
-    "message": "Einrichten"
+  "setupHintHow": {
+    "message": "Einmal diesen Befehl kopieren und in einem Terminal ausführen. Er richtet alles ein, danach ist nichts weiter zu tun:"
   },
-  "autoHintSetupTitle": {
-    "message": "Öffnet Exportieren / Importieren, dort lässt sich die automatische Sicherung einschalten"
-  },
-  "autoHintHide": {
+  "setupHintHide": {
     "message": "Hinweis nicht mehr zeigen"
   },
   "shortcutHint": {
@@ -845,19 +842,13 @@
   "kwinNotLoaded": {
     "message": "Das KWin-Skript läuft nicht"
   },
-  "kwinNotLoadedHint": {
-    "message": "Die Ablagen erscheinen deshalb in Taskleiste und Alt+Tab. Diesen Befehl kopieren und in einem Terminal ausführen, er wechselt in den Ordner des Repositorys und lädt das Skript:"
-  },
   "kwinKeyUnknown": {
     "message": "Das KWin-Skript kennt den Schlüssel dieses Profils nicht"
-  },
-  "kwinKeyUnknownHint": {
-    "message": "Es versteckt die Ablagen dieses Profils deshalb nicht. Diesen Befehl kopieren und in einem Terminal ausführen, er wechselt in den Ordner des Repositorys und trägt den Schlüssel ein:"
   },
   "kwinOutdated": {
     "message": "Das KWin-Skript ($1) ist älter als die Erweiterung ($2)"
   },
-  "kwinOutdatedHint": {
-    "message": "Diesen Befehl kopieren und in einem Terminal ausführen, er wechselt in den Ordner des Repositorys, holt den neuen Stand und richtet das Skript neu ein:"
+  "kwinFixHint": {
+    "message": "Die automatische Reparatur hat nicht geklappt, deshalb erscheinen Ablagen in Taskleiste und Alt+Tab. Diesen Befehl kopieren und in einem Terminal ausführen, er richtet alles neu ein:"
   }
 }

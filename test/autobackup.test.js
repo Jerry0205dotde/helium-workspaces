@@ -261,22 +261,27 @@ test('Nach dem Update von einer Fassung, die nach Downloads sicherte, geht die R
   assert.equal(b.local.data.autoBackupId, undefined);
 });
 
-test('Hinweis auf die automatische Sicherung: ab zwei Workspaces, solange sie aus ist, bis ✕ (#160)', async () => {
-  const hint = async (env) => (await ok(env.w.request({ type: 'state', windowId: env.win }))).autoHint;
-  assert.equal(await hint(await hosted({ workspaces: { A: ['a1'] } })), false);
-
+test('Ohne eigene Wahl sichert die Erweiterung täglich, sobald native-host.sh antwortet, abgeschaltet bleibt es aus', async () => {
   const env = await hosted();
-  assert.equal(await hint(env), true);
-  await enable(env.w, 1);
-  assert.equal(await hint(env), false);
+  const { b } = env;
+  // Der Host hat noch nie geantwortet: keine Sicherung, die nur scheitern würde
+  assert.equal((await autoState(env.w)).days, 0);
+  assert.equal(b.alarms.has('autoBackup'), false);
+  // Das Popup schickt den Schlüssel, der Host antwortet
+  await ok(env.w.request({ type: 'token' }));
+  assert.equal(b.local.data.nativeHost, true);
+  assert.equal(b.local.data.autoBackup, undefined, 'ohne eigene Wahl nichts gespeichert');
+  assert.equal((await autoState(env.w)).days, 1);
+  assert.equal(b.alarms.get('autoBackup').periodInMinutes, 60);
+  await env.w.advance(HOUR);
+  assert.deepEqual(files(b), [slotOf(b, 1)]);
+  // Abgeschaltet bleibt es aus, auch nach einem Browserneustart
   await enable(env.w, 0);
-  assert.equal(await hint(env), true);
-  await ok(env.w.request({ type: 'hideAutoHint' }));
-  assert.equal(await hint(env), false);
-  // Auch nach einem Browserneustart
+  await env.w.advance(2 * DAY);
+  assert.deepEqual(files(b), [slotOf(b, 1)]);
   env.b.restart();
   await env.b.startWorker('startup').settle();
-  assert.equal(await hint(env), false);
+  assert.equal((await autoState(env.w)).days, 0);
 });
 
 test('Überschreitet der Bestand eine Importgrenze, meldet die automatische Sicherung einen Fehler statt unimportierbar zu schreiben (#232)', async () => {

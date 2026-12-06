@@ -14,8 +14,13 @@
 #   install.sh --uninstall liegen.
 # - Zustand: {"status":true,"profile":"<Schlüssel>"} fragt, ob das KWin-Skript läuft, den Schlüssel
 #   kennt und in welcher Version es installiert ist (status unten), ohne etwas zu ändern.
-# install.sh meldet den Host bei Helium, Google Chrome und Chromium an, nur für die Erweiterung
-# mit der festen ID und der aus dem Chrome Web Store (allowed_origins), und --uninstall meldet ihn wieder ab.
+# - Reparatur: {"repair":true,"profile":"<Schlüssel>","version":"<Version der Erweiterung>"}
+#   bringt das KWin-Skript in Ordnung, ohne dass jemand ein Terminal öffnen muss: Ist es älter als
+#   die Erweiterung, holt install.sh --update <Version> das passende Release (samt diesem Host),
+#   sonst richtet install.sh es neu ein, trägt den Schlüssel ein und lädt es. Antwortet wie status.
+# install.sh meldet den Host bei Helium, Google Chrome, Chromium und weiteren Browsern an, nur für
+# die Erweiterung mit der festen ID und der aus dem Chrome Web Store (allowed_origins), und
+# --uninstall meldet ihn wieder ab.
 # Jede Nachricht beginnt mit ihrer Länge als 32-Bit-Zahl in der Bytereihenfolge des Rechners.
 # stdout ist der Weg zurück zur Erweiterung, deshalb landet jede andere Ausgabe in /dev/null.
 set -uo pipefail
@@ -115,12 +120,46 @@ if [[ "$msg" =~ \"status\":true ]]; then
   exit 0
 fi
 
+# Die eingetragene Version des KWin-Skripts, leer wenn keins installiert ist
+installed_version() {
+  local base="${XDG_DATA_HOME:-}"
+  [[ "$base" == /* ]] || base="$HOME/.local/share"
+  sed -n 's/^ *"Version": *"\([0-9.]*\)".*/\1/p' "$base/kwin/scripts/helium-workspaces/metadata.json" 2>/dev/null | head -n 1
+}
+# a < b für Versionen wie 0.3.68
+older() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n 1)" = "$1" ]; }
+
+if [[ "$msg" =~ \"repair\":true ]]; then
+  [[ "$msg" =~ \"profile\":\"([0-9a-f]{24})\" ]] && key="${BASH_REMATCH[1]}"
+  [[ "$msg" =~ \"version\":\"([0-9]+(\.[0-9]+){0,3})\" ]] && want="${BASH_REMATCH[1]}"
+  # Nur eine Reparatur zugleich, auch über mehrere Profile hinweg
+  { exec 9>"${XDG_RUNTIME_DIR:-/tmp}/helium-workspaces-host.$UID.lock" && flock -w 120 9; } 2>/dev/null
+  have="$(installed_version)"
+  if [ -n "${want:-}" ] && [ -n "$have" ] && older "$have" "$want"; then
+    timeout 300 bash "$DIR/install.sh" --update "$want" </dev/null >/dev/null 2>&1
+  fi
+  # Trägt den Schlüssel ein, installiert ein fehlendes Skript und lädt es neu. install.sh liegt
+  # nach einem Update unter demselben Pfad, $DIR ist dann schon der neue Stand.
+  timeout 120 bash "$DIR/install.sh" ${key:+"$key"} </dev/null >/dev/null 2>&1
+  status
+  exit 0
+fi
+
 [[ "$msg" =~ \"key\":\"([0-9a-f]{24})\" ]] || { reply '{"ok":false,"error":"key"}'; exit 0; }
 KEY="${BASH_REMATCH[1]}"
 
 # Starten zwei Profile zugleich, tragen sie ihre Schlüssel nacheinander ein, sonst
 # überschreibt einer den anderen in kwinrc. Ohne flock geht es auch, nur ohne diesen Schutz.
 { exec 9>"${XDG_RUNTIME_DIR:-/tmp}/helium-workspaces-host.$UID.lock" && flock -w 60 9; } 2>/dev/null
+
+# Wartet in einem Profil noch die Starteinstellung, weil der Browser beim Einrichten lief und der
+# Helfer dafür seitdem verloren ging, etwa mit dem Ende der Sitzung: hier neu starten. Er wartet
+# im Hintergrund, bis der Browser beendet ist (install.sh --watch-prefs).
+pending="${XDG_DATA_HOME:-}"
+[[ "$pending" == /* ]] || pending="$HOME/.local/share"
+if [ -f "$pending/helium-workspaces/prefs-pending" ] && command -v setsid >/dev/null; then
+  setsid -f bash "$DIR/install.sh" --watch-prefs </dev/null >/dev/null 2>&1
+fi
 
 case ",$(known_keys)," in
   *",$KEY,"*) reply '{"ok":true}'; exit 0 ;;

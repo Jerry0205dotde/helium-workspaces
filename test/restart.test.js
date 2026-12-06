@@ -734,7 +734,8 @@ test('Der Schlüssel geht an native-host.sh, sobald es ihn gibt, und dann einmal
   const env = await setup(SPEC);
   const { b } = env;
   const { token } = b.local.data;
-  const sent = () => b.nativeSent.map((s) => `${s.host} ${s.msg.key}`);
+  // Nur die Schlüssel, beim Browserstart fragt die Erweiterung außerdem nach dem KWin-Skript
+  const sent = () => b.nativeSent.filter((s) => s.msg.key).map((s) => `${s.host} ${s.msg.key}`);
   const expected = `helium_workspaces ${token}`;
   // Ohne angemeldeten Host bleibt nur das Popup, nichts geht schief
   assert.deepEqual(sent(), []);
@@ -859,8 +860,9 @@ test('Ob native-host.sh angemeldet ist, steht in state und in der Antwort auf to
   assert.deepEqual(await host(w), [false, false]);
 });
 
-// Hinweis im Popup, wenn das KWin-Skript die Ablagen nicht verstecken kann (#353)
-test('kwinStatus: fragt native-host.sh nach dem Eintragen des Schlüssels und nennt, was am KWin-Skript nicht stimmt', async () => {
+// Hinweis im Popup, wenn das KWin-Skript die Ablagen nicht verstecken kann (#353). Vorher
+// repariert native-host.sh selbst, höchstens alle zehn Minuten ein neuer Versuch
+test('kwinStatus: fragt native-host.sh nach dem Eintragen des Schlüssels, lässt reparieren und nennt, was dann noch nicht stimmt', async () => {
   const env = await setup(SPEC);
   const { b } = env;
   const { token } = b.local.data;
@@ -869,34 +871,78 @@ test('kwinStatus: fragt native-host.sh nach dem Eintragen des Schlüssels und ne
   // Ohne angemeldeten Host bleibt alles wie bisher
   assert.equal(await status(), null);
   let answer;
-  b.nativeHost = (msg) => (msg.status ? answer : { ok: true, added: true });
-  const reply = async (a) => {
+  let repaired;
+  b.nativeHost = (msg) => (msg.status ? answer : msg.repair ? repaired ?? answer : { ok: true, added: true });
+  // Neuer Versuch der Reparatur erst nach zehn Minuten
+  const later = () => (b.now += 11 * 60000);
+  const reply = async (a, r) => {
     answer = a;
+    repaired = r;
+    later();
     b.nativeSent.length = 0;
     // Aus dem Kontext des Service Workers, für deepEqual als Objekt dieses Kontexts
-    const r = await status();
-    // Zuerst der Schlüssel, damit der Host ihn nicht als unbekannt meldet, während install.sh ihn einträgt.
-    // Einmal je Browsersitzung, danach nur noch die Frage
-    assert.deepEqual(b.nativeSent.at(-1).msg, { status: true, profile: token });
-    return r && { ...r };
+    const res = await status();
+    return res && { ...res };
   };
   assert.equal(await reply({ ok: true, loaded: true, keyKnown: true, version }), null);
-  assert.deepEqual(b.nativeSent.map((s) => s.msg), [{ key: token }, { status: true, profile: token }]);
+  // Zuerst der Schlüssel, damit der Host ihn nicht als unbekannt meldet, während install.sh ihn
+  // einträgt. Einmal je Browsersitzung, danach nur noch die Frage. Ohne Problem keine Reparatur
+  assert.deepEqual(b.nativeSent.map((m) => m.msg), [{ key: token }, { status: true, profile: token }]);
+
   assert.deepEqual(await reply({ ok: true, loaded: false, keyKnown: false, version: '0.1.0' }), { problem: 'notLoaded' });
-  assert.equal(b.nativeSent.length, 1);
+  assert.deepEqual(b.nativeSent.map((m) => m.msg), [{ status: true, profile: token }, { repair: true, profile: token, version }]);
+  // Gleich danach noch einmal: keine neue Reparatur, nur der Hinweis
+  b.nativeSent.length = 0;
+  assert.deepEqual({ ...(await status()) }, { problem: 'notLoaded' });
+  assert.deepEqual(b.nativeSent.map((m) => m.msg), [{ status: true, profile: token }]);
+
   assert.deepEqual(await reply({ ok: true, loaded: true, keyKnown: false, version }), { problem: 'keyUnknown', token });
   assert.deepEqual(await reply({ ok: true, loaded: true, keyKnown: true, version: '0.3.9' }),
     { problem: 'outdated', installed: '0.3.9', version });
-  // Den Ordner des Repositorys nennt der Host für den Befehl im Popup, nur als absoluten Pfad
   assert.deepEqual(await reply({ ok: true, loaded: true, keyKnown: true, version: '0.3.9', dir: '/home/u/hws' }),
     { problem: 'outdated', installed: '0.3.9', version, dir: '/home/u/hws' });
   assert.deepEqual(await reply({ ok: true, loaded: false, keyKnown: true, version, dir: 'hws' }), { problem: 'notLoaded' });
+  // Hilft die Reparatur, kein Hinweis
+  assert.equal(await reply({ ok: true, loaded: true, keyKnown: true, version: '0.3.9' }, { ok: true, loaded: true, keyKnown: true, version }), null);
+  // Ein älterer Host kennt repair nicht und lehnt ab: der Hinweis bleibt
+  assert.deepEqual(await reply({ ok: true, loaded: false, keyKnown: true, version }, { ok: false, error: 'key' }), { problem: 'notLoaded' });
   // Neuer als die Erweiterung (etwa Chrome Web Store noch beim alten Stand) behebt install.sh nicht
   assert.equal(await reply({ ok: true, loaded: true, keyKnown: true, version: '99.0.0' }), null);
   // Was der Host nicht feststellen kann, und ein älterer Host, der die Frage nicht kennt: kein Hinweis
   assert.equal(await reply({ ok: true, loaded: null, keyKnown: null, version: null }), null);
   assert.equal(await reply({ ok: true }), null);
   assert.equal(await reply({ ok: false, error: 'key' }), null);
+});
+
+// Nach einem Update aus dem Chrome Web Store bringt native-host.sh KWin-Skript und sich selbst
+// gleich auf dieselbe Version, ohne dass jemand das Popup öffnet
+test('Nach einem Update der Erweiterung lässt sie das veraltete KWin-Skript gleich reparieren', async () => {
+  const env = await setup(SPEC);
+  const { b } = env;
+  const { version } = b.chrome.runtime.getManifest();
+  b.installHost();
+  const host = b.nativeHost;
+  b.nativeHost = (msg) => (msg.status ? { ok: true, loaded: true, keyKnown: true, version: '0.1.0' } : msg.repair ? { ok: true, loaded: true, keyKnown: true, version } : host(msg));
+  b.nativeSent.length = 0;
+  const w = b.startWorker('installed');
+  await w.settle();
+  assert.ok(b.nativeSent.some((m) => m.msg.repair && m.msg.version === version), JSON.stringify(b.nativeSent.map((m) => m.msg)));
+});
+
+// Bei jedem Browserstart: Ist das KWin-Skript etwa nach einem Plasma-Update nicht geladen,
+// richtet native-host.sh es neu ein, bevor jemand die Ablagen in der Taskleiste sieht
+test('Beim Browserstart lässt die Erweiterung ein nicht geladenes KWin-Skript reparieren', async () => {
+  const env = await setup(SPEC);
+  const { b } = env;
+  const { version } = b.chrome.runtime.getManifest();
+  b.installHost();
+  const host = b.nativeHost;
+  b.nativeHost = (msg) => (msg.status ? { ok: true, loaded: false, keyKnown: true, version } : msg.repair ? { ok: true, loaded: true, keyKnown: true, version } : host(msg));
+  b.restart();
+  b.nativeSent.length = 0;
+  const w = b.startWorker('startup');
+  await w.settle();
+  assert.ok(b.nativeSent.some((m) => m.msg.repair && m.msg.version === version), JSON.stringify(b.nativeSent.map((m) => m.msg)));
 });
 
 // Start ohne Sitzungswiederherstellung: B und C liegen nur in der Sicherung. Danach ist die

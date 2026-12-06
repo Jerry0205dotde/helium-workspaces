@@ -229,3 +229,53 @@ test('Kann der Host nicht schreiben, nennt er die Datei', async (t) => {
   const r = await host(backupMsg(1, KEY, '{}'), { env: { XDG_DATA_HOME: data } });
   assert.deepEqual(r.reply, { ok: false, error: 'write', file: autoFile(data, KEY, 1) });
 });
+
+// Reparatur ohne Terminal: Ist das KWin-Skript älter als die Erweiterung, holt install.sh
+// --update <Version> das passende Release, danach trägt install.sh den Schlüssel ein und lädt es
+test('Reparatur: veraltetes KWin-Skript wird auf die Version der Erweiterung gebracht, die Antwort nennt den neuen Zustand', async () => {
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'hws-data-'));
+  try {
+    const meta = path.join(data, 'kwin/scripts/helium-workspaces/metadata.json');
+    fs.mkdirSync(path.dirname(meta), { recursive: true });
+    const metadata = (v) => fs.writeFileSync(meta, `{\n  "KPlugin": {\n    "Version": "${v}"\n  }\n}\n`);
+    metadata('0.3.60');
+    const bins = { qdbus6: 'echo true' };
+    const env = { XDG_DATA_HOME: data };
+    const r = await host(frame(JSON.stringify({ repair: true, profile: KEY, version: '0.3.69' })), { known: KEY, env, bins });
+    assert.deepEqual(r.calls, ['install.sh --update 0.3.69', `install.sh ${KEY}`]);
+    assert.equal(r.reply.ok, true);
+    assert.equal(r.reply.keyKnown, true);
+    assert.equal(r.reply.loaded, true);
+
+    // Aktuell: nur neu einrichten und laden, kein Download
+    metadata('0.3.69');
+    const same = await host(frame(JSON.stringify({ repair: true, profile: KEY, version: '0.3.69' })), { known: KEY, env, bins });
+    assert.deepEqual(same.calls, [`install.sh ${KEY}`]);
+    // Neuer als die Erweiterung, etwa nach einem Update des Hosts vor dem der Erweiterung
+    const newer = await host(frame(JSON.stringify({ repair: true, profile: KEY, version: '0.3.10' })), { known: KEY, env, bins });
+    assert.deepEqual(newer.calls, [`install.sh ${KEY}`]);
+    // Ohne gültige Version und ohne Schlüssel nur neu einrichten
+    const bare = await host(frame(JSON.stringify({ repair: true, version: '$(rm -rf /)' })), { env, bins });
+    assert.deepEqual(bare.calls, ['install.sh']);
+  } finally {
+    fs.rmSync(data, { recursive: true, force: true });
+  }
+});
+
+test('Wartet die Starteinstellung noch, startet der Host beim Schlüssel den Helfer neu', async () => {
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'hws-data-'));
+  try {
+    fs.mkdirSync(path.join(data, 'helium-workspaces'));
+    const log = path.join(data, 'setsid.log');
+    const bins = { setsid: `echo "setsid $*" >> "${log}"` };
+    const env = { XDG_DATA_HOME: data };
+    await host(frame(JSON.stringify({ key: KEY })), { known: KEY, env, bins });
+    assert.equal(fs.existsSync(log), false, 'Helfer ohne wartendes Profil gestartet');
+    fs.writeFileSync(path.join(data, 'helium-workspaces', 'prefs-pending'), '');
+    const r = await host(frame(JSON.stringify({ key: KEY })), { known: KEY, env, bins });
+    assert.deepEqual(r.reply, { ok: true });
+    assert.match(fs.readFileSync(log, 'utf8'), /^setsid -f bash \/.*\/install\.sh --watch-prefs\n$/);
+  } finally {
+    fs.rmSync(data, { recursive: true, force: true });
+  }
+});

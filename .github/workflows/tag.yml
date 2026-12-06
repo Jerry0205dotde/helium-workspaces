@@ -2,7 +2,8 @@ name: Tag
 
 # Steigt die Version in extension/manifest.json, bekommt der Commit auf main das Tag
 # v<Version> samt GitHub-Release, dessen Notizen die PR-Titel seit dem vorigen Tag auflisten.
-# Am Release hängt das Paket für den Chrome Web Store. Gibt es das Tag schon, passiert nichts.
+# Am Release hängen das Paket für den Chrome Web Store, install.sh und helium-workspaces.tar.gz
+# (install.sh, native-host.sh und kwin/), das install.sh holt. Gibt es das Tag schon, passiert nichts.
 on:
   push:
     branches: [main]
@@ -33,5 +34,11 @@ jobs:
             node -e 'const fs = require("fs"), f = process.argv[1], m = JSON.parse(fs.readFileSync(f, "utf8"));
               delete m.key; fs.writeFileSync(f, JSON.stringify(m, null, 2) + "\n")' "$pkg/manifest.json"
             (cd "$pkg" && zip -qrX "$zip" .)
-            gh release create "$tag" "$zip" --target "$GITHUB_SHA" --generate-notes
+            # Für den Befehl, der alles einrichtet (install.sh): install.sh selbst und das Paket, das
+            # es holt, mit native-host.sh und dem KWin-Skript. Feste Namen, damit
+            # releases/latest/download/<Name> immer auf das neueste zeigt
+            host="$RUNNER_TEMP/helium-workspaces.tar.gz"
+            tar -czf "$host" install.sh native-host.sh kwin
+            cp install.sh "$RUNNER_TEMP/install.sh"
+            gh release create "$tag" "$zip" "$host" "$RUNNER_TEMP/install.sh" --target "$GITHUB_SHA" --generate-notes
           fi

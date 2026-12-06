@@ -45,6 +45,10 @@ function linkedText(cls, text) {
   return p;
 }
 
+// Ein Befehl, der alles einrichtet: install.sh des neuesten Releases holt KWin-Skript und
+// native-host.sh, trägt den Schlüssel ein und stellt den Browser ein. Er läuft aus jedem Ordner.
+const SETUP_CMD = 'curl -fsSL https://github.com/Jerry0205dotde/helium-workspaces/releases/latest/download/install.sh | bash';
+
 // Fertiger Befehl zum Kopieren, install.sh trägt den Schlüssel für das KWin-Skript ein. Das
 // Popup zeigt ihn nur mit angemeldetem native-host.sh, Exportieren / Importieren immer (#357).
 // Ergibt die Antwort auf token: den Schlüssel und ob native-host.sh angemeldet ist.
@@ -56,7 +60,7 @@ function showKey(value, copy) {
     ));
   return send({ type: 'token' }).then(
     (r) => {
-      value.textContent = `./install.sh ${r.token}`;
+      value.textContent = `${SETUP_CMD} -s -- ${r.token}`;
       copy.disabled = false;
       return r;
     },
