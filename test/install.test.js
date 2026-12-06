@@ -581,6 +581,7 @@ test('Ohne python3 wartet kein Helfer auf den laufenden Browser, es bleibt beim 
   assert.equal(r.status, 0, r.stderr);
   assert.doesNotMatch(r.stdout, /Sobald du den Browser beendest/);
   assert.deepEqual(listedAfter(r.stdout, WARN_DE), ['Helium: ~/.config/net.imput.helium/Default']);
+  assert.ok(!r.calls.some((c) => c.startsWith('setsid')), r.calls.join('\n'));
 });
 
 test('--watch-prefs stellt ein, sobald der Browser beendet ist, und räumt dann auf', { skip: !hasPython && 'python3 fehlt' }, () => {
@@ -1323,6 +1324,21 @@ test('--update <Version> holt genau dieses Release, auch ohne git', () => {
   assert.ok(r.calls.includes(writeToken(TOKEN)), r.calls.join('\n'));
   // Kein Hinweis auf die entpackte Erweiterung, das Release hat keine
   assert.doesNotMatch(r.stdout, /Neu laden/);
+});
+
+// --update kommt auch von native-host.sh, etwa für die Erweiterung in einem anderen Browser
+test('--update trägt die Erweiterung auch ohne Schlüssel nicht in Helium ein', () => {
+  const r = run(['--update', '1.2.3'], {
+    profiles: { 'net.imput.helium/Default': prefs(1, { extension: false }) },
+    setup: (dir) => {
+      release(dir, '1.2.3');
+      return INSTALL;
+    },
+    check: (dir) => fs.existsSync(path.join(dir, 'home/.config/net.imput.helium/External Extensions')),
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /Fertig, KWin-Skript 1\.2\.3 installiert\.\n$/);
+  assert.equal(r.checked, false);
 });
 
 test('--update <Version> ändert nichts, wenn es das Release nicht gibt', () => {

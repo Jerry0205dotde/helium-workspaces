@@ -339,7 +339,8 @@ if [ -n "$UPDATE" ]; then
     fi
   fi
   # Die eben geholte Fassung von install.sh richtet alles ein, sie kann neuer sein als diese
-  bash "$NEW/install.sh" ${KEYS[0]:+"$(join_keys)"} </dev/null
+  # HWS_NO_EXT: Auch ohne Schlüssel kein Eintrag unter External Extensions, das ist kein Aufruf von Hand
+  HWS_NO_EXT=1 bash "$NEW/install.sh" ${KEYS[0]:+"$(join_keys)"} </dev/null
   if [ -f "$NEW/extension/manifest.json" ]; then
     VERSION="$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "$NEW/extension/manifest.json")"
     # Die deutschen Anführungszeichen sind gewollter Text, keine verirrten Shell-Quotes
@@ -477,8 +478,9 @@ if [ "$(cd -P "$DIR" && pwd)" != "$(mkdir -p "$APP" && cd -P "$APP" && pwd)" ]; 
   APP_OLD="$APP.old.$$"
   cp -R "$DIR/install.sh" "$DIR/native-host.sh" "$DIR/kwin" "$APP_NEW/"
   chmod 755 "$APP_NEW" "$APP_NEW/install.sh" "$APP_NEW/native-host.sh"
-  mv "$APP" "$APP_OLD" && { mv "$APP_NEW" "$APP" || mv "$APP_OLD" "$APP"; }
-  rm -rf "$APP_NEW" "$APP_OLD"
+  if ! mv "$APP" "$APP_OLD"; then rm -rf "$APP_NEW"; exit 1; fi
+  if ! mv -T "$APP_NEW" "$APP"; then mv -T "$APP_OLD" "$APP" || true; rm -rf "$APP_NEW"; exit 1; fi
+  rm -rf "$APP_OLD"
 fi
 
 # Erst nachsehen, ob das Paket da ist, damit ein Fehler beim Aktualisieren sichtbar bleibt,
@@ -653,7 +655,7 @@ fi
 # Helium die Erweiterung beim nächsten Start samt allen Workspaces.
 EXT_ADDED=""
 helium_dir="$CONFIG/net.imput.helium"
-if [ -z "$TOKEN" ] && [ ! -d "$DIR/extension" ] && [ ! -f "$(external_file net.imput.helium)" ] \
+if [ -z "$TOKEN" ] && [ -z "${HWS_NO_EXT:-}" ] && [ ! -d "$DIR/extension" ] && [ ! -f "$(external_file net.imput.helium)" ] \
   && { [ -d "$helium_dir" ] || command -v helium >/dev/null; }; then
   has_ext=""
   for prefs in "$helium_dir/Default/Preferences" "$helium_dir"/Profile\ */Preferences; do
@@ -685,7 +687,7 @@ fi
 # noch nicht in Preferences geschrieben hat: Dann wartet der Helfer kurz und sieht noch einmal
 # nach (eine nicht leere $PENDING_FILE).
 NEW_KEY=""
-if [ -n "$TOKEN" ] && [ ${#PREFS_WAITING[@]} -eq 0 ]; then
+if [ -n "$TOKEN" ] && [ ${#PREFS_WAITING[@]} -eq 0 ] && command -v python3 >/dev/null; then
   for entry in "${BROWSER_DIRS[@]}"; do browser_running "$CONFIG/${entry%%:*}" && NEW_KEY=1 && break; done
 fi
 if [ ${#PREFS_WAITING[@]} -gt 0 ] || [ -n "$NEW_KEY" ]; then
