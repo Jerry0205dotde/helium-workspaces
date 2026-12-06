@@ -100,7 +100,7 @@ Do not remove and re-add the extension to update it. When it is removed, Helium 
 | Open the workspace list | Toolbar button or <kbd>Alt</kbd>+<kbd>W</kbd> |
 | Next / previous workspace | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↓</kbd> / <kbd>↑</kbd>, or in the list <kbd>↓</kbd> / <kbd>↑</kbd> and <kbd>Enter</kbd> |
 | Back to the last used workspace | <kbd>Alt</kbd>+<kbd>Q</kbd>, pressing it again jumps back (like Alt+Tab) |
-| Straight to workspace 1–9 | set your own shortcuts at `chrome://extensions/shortcuts` (Chromium suggests at most four), or <kbd>1</kbd>–<kbd>9</kbd> in the list |
+| Straight to workspace 1–9 | set your own shortcuts at `chrome://extensions/shortcuts`, **Customize shortcuts** in the list takes you there (Chromium suggests at most four), or <kbd>1</kbd>–<kbd>9</kbd> in the list |
 | Create a workspace, rename it, change its color or emoji, delete it | in the list |
 | Change the order | drag in the list |
 | Move a tab to another workspace | Right-click anywhere on the page, including a link, an image or selected text → **Move tab to workspace**, right-click the tab in the tab strip → **Move to workspace** (Helium 0.22 and later), or click ↪ next to the target in the list. At the bottom of each of the extension's context menus, including the link and group ones, **＋ New workspace** creates one and moves the tab, group or link straight into it |
@@ -111,7 +111,7 @@ Do not remove and re-add the extension to update it. When it is removed, Helium 
 | Export or import workspaces | in the list → **Export / import** |
 | Mute a workspace | in the list, click 🔊 next to the workspace (shown while something in it is audible) |
 | Unmute it again | in the list, click 🔇 next to the workspace (shown while something in it would be audible but is muted) |
-| Always mute workspaces that are not shown | in the list, tick **Mute stashes**. Tabs get their sound back when they return; tabs muted by hand stay muted. |
+| Always mute workspaces that are not shown | in the list, switch on **Mute stashes**. Tabs get their sound back when they return; tabs muted by hand stay muted. |
 | Unload the tabs of workspaces not shown | in the list → **Unload stashes after** |
 
 Undo, unloading, export and import, automatic backup and what survives a restart: [Usage in detail](./docs/usage.md).
