@@ -103,7 +103,7 @@ Do not remove and re-add the extension to update it. When it is removed, Helium 
 | Straight to workspace 1–9 | set your own shortcuts at `chrome://extensions/shortcuts` (Chromium suggests at most four), or <kbd>1</kbd>–<kbd>9</kbd> in the list |
 | Create a workspace, rename it, change its color or emoji, delete it | in the list |
 | Change the order | drag in the list |
-| Move a tab to another workspace | Right-click anywhere on the page, including a link, an image or selected text → **Move tab to workspace**, right-click the tab in the tab strip → **Move to workspace** (Helium 0.22 and later), or click ↪ next to the target in the list |
+| Move a tab to another workspace | Right-click anywhere on the page, including a link, an image or selected text → **Move tab to workspace**, right-click the tab in the tab strip → **Move to workspace** (Helium 0.22 and later), or click ↪ next to the target in the list. At the bottom of each of the extension's context menus, including the link and group ones, **＋ New workspace** creates one and moves the tab, group or link straight into it |
 | Move a tab by keyboard | set your own shortcuts for **Move tab to the next workspace**, **Move tab to the previous workspace** or **Move tab to workspace 1–9** at `chrome://extensions/shortcuts`, see [Usage in detail](./docs/usage.md#moving-tabs-by-keyboard) |
 | Open a link in another workspace | Right-click the link → **Open link in workspace**. The tab opens in the background in a window showing that workspace, otherwise in its stash |
 | Move several tabs at once | Select the tabs with <kbd>Ctrl</kbd> / <kbd>Shift</kbd>, then as above. Fully selected groups keep their title and color. |

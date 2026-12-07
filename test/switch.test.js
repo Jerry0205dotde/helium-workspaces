@@ -184,7 +184,7 @@ test('Schnell wiederholte Kürzel zum Verschieben verschieben einmal gleich ins 
 
 test('Das Kontextmenü erscheint auch auf Links, Bildern, Videos und markiertem Text', async () => {
   const { b, ids } = await setup(SPEC);
-  const sub = (kind) => Object.values(ids).map((id) => `${kind}:${id}`);
+  const sub = (kind) => [...Object.values(ids).map((id) => `${kind}:${id}`), `${kind}/sep`, `${kind}/new`];
   assert.deepEqual(b.menus.map((m) => m.id), ['link', ...sub('link'), 'move', ...sub('move'), 'group', ...sub('group'), 'tabMove', ...sub('tabMove'), 'tabGroup', ...sub('tabGroup')]);
   // „Link in Workspace öffnen“ nur auf Links
   for (const m of b.menus.filter((x) => x.id.startsWith('link'))) assert.deepEqual(m.contexts, ['link']);
@@ -351,6 +351,91 @@ test('„Gruppe in Workspace verschieben“ in der Tab-Leiste nimmt die Gruppe e
   assert.equal(where(env, 'a1').tab.active, true);
 });
 
+// Der neue Workspace, den „＋ Neuer Workspace“ zuletzt angelegt hat, unter diesem Namen in env.ids
+function adopt(env, name) {
+  const known = new Set(Object.values(env.ids));
+  const fresh = env.b.local.data.workspaces.filter((x) => !known.has(x.id));
+  assert.equal(fresh.length, 1, 'genau ein neuer Workspace erwartet');
+  env.ids[name] = fresh[0].id;
+  return fresh[0];
+}
+
+test('„＋ Neuer Workspace“ im Kontextmenü legt einen an und verschiebt Tab, Gruppe oder Link gleich dorthin (#394)', async () => {
+  const env = await setup(SPEC);
+  const { b, w, ids } = env;
+  // Unter den Workspaces jedes Untermenüs ein Trenner und der Eintrag, in denselben Kontexten
+  for (const kind of ['link', 'move', 'group', 'tabMove', 'tabGroup']) {
+    const subs = b.menus.filter((m) => m.parentId === kind);
+    assert.deepEqual(subs.slice(-2).map((m) => m.id), [`${kind}/sep`, `${kind}/new`]);
+    assert.equal(menu(env, `${kind}/sep`).type, 'separator');
+    assert.equal(menu(env, `${kind}/new`).title, '＋ Neuer Workspace');
+    assert.deepEqual(menu(env, `${kind}/new`).contexts, menu(env, kind).contexts);
+    assert.deepEqual(menu(env, `${kind}/new`).targetUrlPatterns, menu(env, kind).targetUrlPatterns);
+  }
+
+  await highlight(env, ['a1']);
+  b.fire('contextMenus.onClicked', { menuItemId: 'move/new' }, where(env, 'a1').tab);
+  await w.settle();
+  const d = adopt(env, 'D');
+  assert.equal(d.name, 'Workspace 2');
+  // Der neue Workspace steht gleich in den Menüs, das aktuelle Fenster zeigt weiter A
+  assert.ok(menu(env, `move:${ids.D}`), 'neuer Workspace fehlt im Menü');
+  assert.equal(shows(env, env.win), 'A');
+  check(env, { ...SPEC.workspaces, A: SPEC.workspaces.A.slice(1), D: ['a1'], pinned: SPEC.pinned });
+
+  // Die ganze Gruppe über die Tab-Leiste
+  b.fire('contextMenus.onClicked', { menuItemId: 'tabGroup/new' }, where(env, 'a3').tab);
+  await w.settle();
+  adopt(env, 'E');
+  // Der Link öffnet sich in der Ablage des neuen Workspace
+  b.fire('contextMenus.onClicked', { menuItemId: 'link/new', linkUrl: url('l1') }, where(env, 'a4').tab);
+  await w.settle();
+  adopt(env, 'F');
+  check(env, {
+    ...SPEC.workspaces,
+    A: ['a4'],
+    D: ['a1'],
+    E: [{ url: 'a2', group: 'Mathe', color: 'blue' }, { url: 'a3', group: 'Mathe', color: 'blue' }],
+    F: ['l1'],
+    pinned: SPEC.pinned,
+  });
+  assert.deepEqual(names(env).slice(3), ['Workspace 2', 'Workspace 3', 'Workspace 4']);
+
+  // Ohne Gruppe tut „Gruppe in Workspace verschieben“ nichts und legt auch keinen Workspace an
+  b.fire('contextMenus.onClicked', { menuItemId: 'tabGroup/new' }, where(env, 'a4').tab);
+  await w.settle();
+  assert.equal(b.local.data.workspaces.length, 6);
+  assert.deepEqual(b.errors, []);
+});
+
+test('„＋ Neuer Workspace“ im Kontextmenü hält das Limit wie das Popup und lässt dann alles, wie es war (#394)', async () => {
+  const env = await setup(SPEC);
+  const { b, w } = env;
+  w.eval('EXCHANGE_LIMITS.workspaces = 3');
+  b.fire('contextMenus.onClicked', { menuItemId: 'move/new' }, where(env, 'a1').tab);
+  await w.settle();
+  assert.equal(b.local.data.workspaces.length, 3);
+  check(env, { ...SPEC.workspaces, pinned: SPEC.pinned });
+  // serial() protokolliert den Grund
+  assert.equal(w.logs.filter((l) => l.level === 'error').length, 1);
+});
+
+test('„＋ Neuer Workspace“ in einem Popup-Fenster legt keinen leeren Workspace an (#394)', async () => {
+  const env = await setup(SPEC);
+  const { b, w } = env;
+  const popup = b.createWindow({ url: url('popup'), type: 'popup' });
+  await w.settle();
+  const [tab] = await b.chrome.tabs.query({ windowId: popup.id });
+  b.fire('contextMenus.onClicked', { menuItemId: 'move/new' }, tab);
+  await w.settle();
+  assert.equal(b.local.data.workspaces.length, 3);
+  assert.equal((await b.chrome.tabs.get(tab.id)).windowId, popup.id);
+  await b.chrome.windows.remove(popup.id);
+  await w.settle();
+  check(env, { ...SPEC.workspaces, pinned: SPEC.pinned });
+  assert.deepEqual(b.errors, []);
+});
+
 test('Ohne Kontext „tab“ (vor Chrome 150) entstehen die übrigen Menüs wie bisher', async () => {
   const env = await setup(SPEC);
   const { b, ids } = env;
@@ -358,7 +443,7 @@ test('Ohne Kontext „tab“ (vor Chrome 150) entstehen die übrigen Menüs wie 
   b.tabContext = false;
   b.menus = [];
   await b.startWorker('installed').settle();
-  const sub = (kind) => Object.values(ids).map((id) => `${kind}:${id}`);
+  const sub = (kind) => [...Object.values(ids).map((id) => `${kind}:${id}`), `${kind}/sep`, `${kind}/new`];
   assert.deepEqual(b.menus.map((m) => m.id), ['link', ...sub('link'), 'move', ...sub('move'), 'group', ...sub('group')]);
   assert.deepEqual(b.errors, []);
 });
