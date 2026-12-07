@@ -9,7 +9,7 @@ async function createWs(name) {
   while (taken.has(id)) id = newId();
   const used = new Set(cfg.workspaces.map((w) => w.color));
   const color = COLORS.find((c) => !used.has(c)) || COLORS[cfg.workspaces.length % COLORS.length];
-  const ws = { id, name: wsName(name || tr('workspaceN', cfg.workspaces.length + 1)), color, emoji: '' };
+  const ws = { id, name: wsName(name || freeName(cfg.workspaces)), color, emoji: '' };
   const err = exchangeLimitError(
     buildExchange([...all.list, { ws, entries: [] }], all.pinned, chrome.runtime.getURL(''), await getSettings()),
   );
@@ -17,6 +17,16 @@ async function createWs(name) {
   cfg.workspaces.push(ws);
   await saveWorkspaces(cfg.workspaces);
   return ws;
+}
+
+// „Workspace n“ mit der kleinsten Nummer ab 2, die noch kein Workspace als Namen hat. Die Anzahl
+// plus eins wäre nach einem Löschen schon vergeben, und Zusammenführen beim Import vereinigt
+// Workspaces mit gleichem Namen (#387)
+function freeName(workspaces) {
+  const names = new Set(workspaces.map((w) => w.name));
+  let n = 2;
+  while (names.has(tr('workspaceN', n))) n++;
+  return tr('workspaceN', n);
 }
 
 async function updateWs(id, patch) {

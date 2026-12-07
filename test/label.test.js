@@ -1,11 +1,13 @@
 'use strict';
-// Zeichen im Symbol eines Workspace (Symbolleiste, Liste im Popup, Vorschau beim Import)
+// Zeichen im Symbol eines Workspace (Symbolleiste, Liste im Popup, Vorschau beim Import) und
+// Name eines neuen Workspace ohne eigenen Namen
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { Browser, NEWTAB } = require('./fake-browser');
+const { setup, ok } = require('./harness');
 
 const EXT = path.join(__dirname, '..', 'extension');
 
@@ -43,4 +45,19 @@ test('Seiten, die das Symbol zeichnen, laden label.js vor dem Skript, das es nut
     for (const s of users) assert.ok(srcs.indexOf('label.js') < srcs.indexOf(s), `${f} lädt label.js erst nach ${s}`);
   }
   assert.deepEqual(using, ['popup.html', 'transfer.html']);
+});
+
+test('Neuer Workspace ohne Namen bekommt die kleinste freie Nummer, auch nach einem Löschen (#387)', async () => {
+  const env = await setup({ workspaces: { Standard: ['s1'] } });
+  const { w, b } = env;
+  const create = async () => (await ok(w.request({ type: 'create' }))).id;
+  const names = () => b.local.data.workspaces.map((x) => x.name);
+  const second = await create();
+  await create();
+  assert.deepEqual(names(), ['Standard', 'Workspace 2', 'Workspace 3']);
+  await ok(w.request({ type: 'delete', wsId: second }));
+  await create();
+  assert.deepEqual(names(), ['Standard', 'Workspace 3', 'Workspace 2']);
+  await create();
+  assert.deepEqual(names(), ['Standard', 'Workspace 3', 'Workspace 2', 'Workspace 4']);
 });
