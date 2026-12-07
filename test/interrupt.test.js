@@ -105,7 +105,7 @@ for (const link of [false, true]) {
 
 // Der zuletzt aktive Tab entsteht beim Aufbau aus der Sicherung gleich, auch hinter schon
 // zurückgestellten Einträgen, also außer der Reihe (#383). Abgebrochen erkennt der Abgleich
-// ihn trotzdem als angelegt: Kein Tab fehlt oder steht doppelt da, die Reihenfolge stimmt.
+// ihn trotzdem als angelegt: Kein Tab fehlt oder steht doppelt da.
 const MANY = { A: ['a1'], B: Array.from({ length: 8 }, (_, i) => `m${i + 1}`) };
 // B zeigen, m8 aktiv und in der Sicherung markiert
 async function lastActive8() {

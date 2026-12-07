@@ -206,11 +206,12 @@ async function keepLater(wsId, later, from = null) {
 function addLater(backup, wsId, later, from = null) {
   const b = (backup[wsId] ??= { stash: [], shown: [] });
   const old = b.later || [];
-  // Von hinten durchsuchen: zurückgestellt wird immer das Ende der Liste
+  // Von hinten durchsuchen: zurückgestellt wird das Ende der Liste. Nur der zuletzt aktive
+  // Eintrag (a: true) kann dahinter angelegt sein (#383): Er ist nie gemeint.
   const pool = from === 'saved' ? [old, (b.stash ??= []), (b.shown ??= [])] : from === 'shown' ? [(b.shown ??= [])] : [];
   for (const e of [...later].reverse()) {
     for (const arr of pool) {
-      const i = arr.findLastIndex((a) => a.url === e.url);
+      const i = arr.findLastIndex((a) => a.url === e.url && !a.a === !e.a);
       if (i >= 0) {
         arr.splice(i, 1);
         break;

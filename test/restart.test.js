@@ -1177,6 +1177,18 @@ test('Zuletzt aktiver Tab hinter dem sechsten übersteht den Neuaufbau aus der S
   }
 });
 
+// recreate legt den markierten Eintrag x gleich an, das x davor und m3 kommen nach later.
+// Aus stash gestrichen wird das unmarkierte x, sonst ginge die Markierung verloren (#383).
+test('Zurückstellen streicht bei gleicher Adresse nicht den zuletzt aktiven Eintrag (#383)', async () => {
+  const env = await setup({ workspaces: { A: ['a1'] } });
+  const e = (n, a) => ({ url: url(n), ...(a ? { a: true } : {}) });
+  const backup = { w: { shown: [], stash: [e('m1'), e('x'), e('m3'), e('x', true)] } };
+  const later = [e('x'), e('m3')];
+  const b = JSON.parse(env.w.eval(`(() => { const b = ${JSON.stringify(backup)}; addLater(b, 'w', ${JSON.stringify(later)}, 'saved'); return JSON.stringify(b.w); })()`));
+  assert.deepEqual(b.stash, [e('m1'), e('x', true)]);
+  assert.deepEqual(b.later, later);
+});
+
 // Nach Schließen per X stellt Chromium nur eine Ablage wieder her, der Abgleich baut das
 // Hauptfenster aus der Sicherung neu auf (#351)
 test('Schließen per X und Neustart: das neu aufgebaute Hauptfenster zeigt den zuletzt aktiven Tab (#351)', async () => {
