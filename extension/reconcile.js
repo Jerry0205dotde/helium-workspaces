@@ -795,7 +795,7 @@ async function onWindowRemoved(winId) {
     // Die Zähler gelten nur seit dem Start des Service Workers. Scheiterte die Sicherung davor
     // oder steht sie aus, weiß das nur noch storage.session (#343).
     const { backupError, snapshotDue } = await chrome.storage.session.get(['backupError', 'snapshotDue']);
-    if ((changes > savedChanges && img) || backupError || snapshotDue) {
+    if (changes > savedChanges || backupError || snapshotDue) {
       // Sichert snapshot() wegen eines unterbrochenen Ablaufs nichts, gilt das wie ein Fehler,
       // ebenso ein fehlendes Abbild
       const saved = img && await snapshot({ ...img, ws }).catch((e) => {

@@ -796,6 +796,34 @@ test('Sicherung scheitert, der Service Worker startet neu, dann wird das letzte 
   check(env, { ...ALL, B: [...SPEC.workspaces.B.slice(0, 2), 'b4'] });
 });
 
+// Nach einem Neustart des Service Workers ist das Abbild leer. Kommt eine Änderung und wird
+// das letzte Fenster geschlossen, bevor das Abbild aufgefrischt ist, kann nichts nachgesichert
+// werden: Die Ablagen bleiben offen, statt die Änderung mitzunehmen (#381)
+test('Änderung nach Neustart des Service Workers, letztes Fenster schließt vor dem Abbild: Ablagen bleiben offen', async () => {
+  const env = await setup(SPEC);
+  const { b, w, win, ids } = env;
+  await w.settle();
+  const w2 = b.startWorker(null);
+  await w2.settle();
+  // Die Abfrage für das Abbild antwortet erst, wenn das Fenster schon schließt
+  const query = b.fail('windows.getAll', { hold: true, when: (q) => q?.populate });
+  const nav = { url: url('b4') };
+  await b.chrome.tabs.update(where(env, 'b3').tab.id, nav);
+  await w2.advance(10);
+  assert.equal(query.hits, 1, 'Abbild nicht abgefragt');
+  await b.closeWindowByX(win);
+  query.release();
+  await w2.settle();
+  for (const name of ['B', 'C']) assert.equal(stashOf(env, name)?.tabs[0].url, `${b.origin}stash.html?shown#${ids[name]}`, `Ablage von ${name} wurde geschlossen oder nicht sichtbar gemacht`);
+  assert.equal(where(env, 'b4').stash, true);
+
+  const main = (await b.chrome.windows.create({ focused: true })).id;
+  await w2.settle();
+  assert.equal(shows(env, main), 'A');
+  b.calls = b.calls.filter((c) => !(c.name === 'tabs.update' && (c.args[1]?.url === nav.url || c.args[1]?.url?.startsWith(`${b.origin}stash.html`))));
+  check(env, { ...ALL, B: [...SPEC.workspaces.B.slice(0, 2), 'b4'] });
+});
+
 // Sichert snapshot() wegen eines unterbrochenen Ablaufs nichts, ohne zu werfen, gingen mit
 // den Ablagen ebenso die Änderungen seit der letzten Sicherung verloren (#290)
 test('Sicherung beim Schließen des letzten Fensters ausgesetzt: Ablagen bleiben offen und sichtbar', async () => {
