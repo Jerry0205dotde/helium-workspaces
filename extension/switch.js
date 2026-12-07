@@ -362,9 +362,12 @@ async function showWs(windowId, wsId, shown) {
   const sw = found.stash.get(wsId);
   if (sw && stashTabsOf(sw).length) {
     await moving(() => moveOrdered(stashTabsOf(sw), target));
-    await updateIcons(target);
-    await snapshot();
-    await syncMute();
+    // Erst sichern: Bis dahin kennen das Abbild und stashWins die geholten Tabs noch nicht (#345)
+    try {
+      await snapshot();
+    } finally {
+      await updateIcons(target);
+    }
   }
   if (other) await chrome.windows.update(other.id, { focused: true });
 }
