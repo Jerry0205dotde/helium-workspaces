@@ -999,6 +999,9 @@ test('Einstellungen kommen mit dem Export in ein neues Profil, bei beiden Arten'
     await dst.w.settle();
     const stashed = dst.b.windows.filter((w) => !dst.b.mains().includes(w)).flatMap((w) => w.tabs.slice(1));
     assert.ok(stashed.length, mode);
+    // Entladene Tabs erst, sobald sie wieder laden (#390)
+    for (const t of stashed.filter((t) => t.discarded)) await dst.b.chrome.tabs.reload(t.id);
+    await dst.w.settle();
     assert.ok(stashed.every((t) => t.mutedInfo?.muted), `${mode}: Ablagen nicht stumm`);
     assert.deepEqual(content(await request(dst, { type: 'export' })).settings, SETTINGS, mode);
 
