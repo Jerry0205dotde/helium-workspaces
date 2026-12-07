@@ -42,16 +42,16 @@ The export and the automatic backup contain the full addresses and titles of all
 The extension stores permanently in the profile:
 
 - the workspaces with name, color, emoji and order as well as the workspace used last,
-- a backup of all tabs with address, title and tab group, plus the pinned tabs,
+- a backup of all tabs with address, title and tab group, plus the pinned tabs and which tab was last active in each workspace,
 - the last three states of these (workspaces and backup) from before a browser start. If a start assigns tabs wrongly and so overwrites the backup, **Export / Import → Import** brings one of them back like a file, with **Replace** preselected.
 
 Only within the running browser session:
 
-- which window shows which workspace and which tab was last active in each workspace,
+- which window shows which workspace,
 - the state of the loaded pages: playing videos, scroll position, form input and the back history of every tab, as long as it is not created anew.
 
 After a restart with "Continue where you left off", Helium itself restores all windows including the stashes, with history. During the first 20 seconds the extension assigns the windows back to the workspaces based on their addresses. The pages reload as they do after any browser restart.
 
-A workspace is rebuilt from the backup when its window is missing: after a start with a different startup setting, after closing the last window with the X button or closing its last tab, or on import. Then only address, title, group and pinned tabs come back. The pages reload, have no back history, and unsaved input is gone. So that not all of these pages load at once, the extension creates the tabs in batches: at most six load at the same time, and the next one follows as soon as one has finished, at the latest after 15 seconds. So that not all of these pages stay loaded, it unloads every tab created this way as soon as it has finished loading, except the active one. It reloads when you click it. Logins stay, because cookies belong to the profile.
+A workspace is rebuilt from the backup when its window is missing: after a start with a different startup setting, after closing the last window with the X button or closing its last tab, or on import. Then only address, title, group, pinned tabs and the last active tab come back. The pages reload, have no back history, and unsaved input is gone. So that not all of these pages load at once, the extension creates the tabs in batches: at most six load at the same time, and the next one follows as soon as one has finished, at the latest after 15 seconds. So that not all of these pages stay loaded, it unloads every tab created this way as soon as it has finished loading, except the active one. It reloads when you click it. Logins stay, because cookies belong to the profile.
 
 Helium (or rather Chromium) occasionally loses a tab on restart if it was being moved between two windows at the very moment the session file was rewritten. The extension detects this on startup and recreates missing tabs in the same position. Such tabs then reload and no longer have a back history.
