@@ -12,11 +12,20 @@
 // in der sie geschah. So gehen gleichzeitige Änderungen nicht verloren.
 let unloadLaterP = null;
 let unloadLaterSaved = Promise.resolve();
+let restoredCarry = []; // vom vorigen Service Worker übernommen, prüft unloadRestored einmal
 
 function unloadLaterIds() {
   unloadLaterP ??= chrome.storage.session
     .get('unloadLater')
-    .then(({ unloadLater }) => new Set(unloadLater || []))
+    .then(({ unloadLater }) => {
+      // Vom vorigen Service Worker übernommen: Endete er, bevor unloadRestored die fertig
+      // geladenen Tabs entlud, holt das der nächste Lauf nach (#389)
+      if (unloadLater?.length) {
+        restoredCarry = [...unloadLater];
+        debounce('unloadRestored', 100, unloadRestored, 500);
+      }
+      return new Set(unloadLater || []);
+    })
     .catch(() => new Set());
   return unloadLaterP;
 }
@@ -151,8 +160,8 @@ async function loadIfDiscarded(tabId) {
 // Aus der Sicherung angelegte Tabs, die fertig geladen haben. Meist laden mehrere kurz
 // nacheinander fertig: gesammelt und zusammen entladen, mit einem Vermerk und einem
 // Speichern von unloadLater für alle, wie scheduleFeed das Nachlegen bündelt (#389). Bis dahin
-// bleiben sie auf der Liste in storage.session; endet der Service Worker vorher, entlädt das
-// nächste fertige Laden sie.
+// bleiben sie auf der Liste in storage.session; endet der Service Worker vorher, prüft der
+// nächste sie einmal (restoredCarry, siehe unloadLaterIds).
 const restoredDone = new Set();
 
 function unloadRestoredSoon(tabId) {
@@ -162,8 +171,12 @@ function unloadRestoredSoon(tabId) {
 
 async function unloadRestored() {
   const done = [...restoredDone];
+  const carry = restoredCarry.filter((id) => !restoredDone.has(id));
   restoredDone.clear();
-  const taken = await unloadLaterTake(done);
+  restoredCarry = [];
+  // Übernommene, die noch laden, bleiben auf der Liste, bis onUpdated sie fertig meldet
+  const carried = await Promise.all(carry.map((id) => chrome.tabs.get(id).catch(() => null)));
+  const taken = await unloadLaterTake([...done, ...carry.filter((id, i) => carried[i]?.status !== 'loading')]);
   if (!taken.length || (await getPending())) return;
   const tabs = (await Promise.all(taken.map((id) => chrome.tabs.get(id).catch(() => null)))).filter((t) => t && discardable(t));
   let replaced = false;

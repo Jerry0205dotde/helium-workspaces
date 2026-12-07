@@ -332,6 +332,7 @@ async function feedInto(ws, windowId, have = [], gone = [], backup = null) {
   backup ??= (await getBackup()).backup;
   const list = backup[ws]?.later || [];
   const r = await moving(() => recreate(list, windowId, false, true, have, gone, noteFed), fromFeed);
+  if (fromFeed) await rememberFed(windowId, true);
   const b = backup[ws];
   if (b) {
     if (r.later.length) b.later = r.later;
@@ -346,6 +347,19 @@ async function feedInto(ws, windowId, have = [], gone = [], backup = null) {
   return { more: r.later.length > 0, failed: r.failed.length };
 }
 
+// Nach moving(…, true) frischt erst snapshot() am Ende von feedLater das Abbild auf. Die
+// nachgelegten Tabs sind dann schon nicht mehr zurückgestellt: Schließt das letzte Hauptfenster
+// dazwischen, sicherte onWindowRemoved sein Abbild ohne sie. Deshalb kommt das Fenster vorher
+// ins Abbild, wie in finishSwitch (#345), ohne alle Fenster abzufragen. groups: auch seine
+// Gruppen abfragen (sonst behält es die bekannten); eine Ablage übergeht remember ohnehin
+async function rememberFed(windowId, groups) {
+  const [tabs, g] = await Promise.all([
+    chrome.tabs.query({ windowId }).catch(() => []),
+    groups ? chrome.tabGroups.query({ windowId }).catch(() => null) : null,
+  ]);
+  if (tabs.length) remember([{ id: windowId, incognito: INCOGNITO, tabs }], g);
+}
+
 // Legt vorgemerkte angeheftete Tabs (pinnedLater) im Fenster windowId an, abgesichert wie feedInto.
 // thenSnapshot: aus feedLater, das danach selbst sichert (moving(…, true))
 async function feedPinned(windowId, have = [], gone = [], thenSnapshot = false) {
@@ -355,6 +369,7 @@ async function feedPinned(windowId, have = [], gone = [], thenSnapshot = false) 
   }
   const list = (await getBackup()).pinnedLater;
   const r = await moving(() => recreate(list, windowId, true, false, have, gone, noteFed), thenSnapshot);
+  if (thenSnapshot) await rememberFed(windowId, false);
   if (r.failed.length) {
     const { backup } = await getBackup();
     const ws = (await sess()).windowWs[windowId] || (await getConfig()).lastWs;
