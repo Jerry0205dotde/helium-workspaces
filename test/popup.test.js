@@ -294,6 +294,40 @@ test('Klick auf einen Workspace in einem anderen Fenster holt dieses Fenster nac
   }
 });
 
+test('Klick auf den eigenen Workspace holt Tabs, die ein zweites Fenster in seiner Ablage ließ (#382)', { skip }, async () => {
+  const env = await setup({ workspaces: { A: ['a1'], B: ['b1'] } });
+  const { b, w, win, ids } = env;
+  // Fenster 2 zeigt ebenfalls A, bekommt a2 und wechselt nach B: a2 liegt in der Ablage von A
+  const win2 = (await b.chrome.windows.create({ focused: true })).id;
+  await w.settle();
+  await b.chrome.tabs.create({ windowId: win2, url: url('a2') });
+  await w.settle();
+  await w.request({ type: 'switch', windowId: win2, wsId: ids.B });
+  await b.chrome.windows.update(win, { focused: true });
+  await w.settle();
+  assert.equal(where(env, 'a2').stash, true);
+
+  const page = await browser.open('popup.html', env);
+  try {
+    await page.click(`[data-focus="ws:${ids.A}"]`);
+    assert.equal(await page.closed(), true);
+    assert.deepEqual(page.sent.filter((m) => m.type === 'show'), [{ type: 'show', windowId: win, wsId: ids.A }]);
+    assert.equal(where(env, 'a2').win.id, win);
+  } finally {
+    await page.close();
+  }
+
+  // Ohne Tabs in der Ablage schließt der Klick das Popup nur
+  const again = await browser.open('popup.html', env);
+  try {
+    await again.click(`[data-focus="ws:${ids.A}"]`);
+    assert.equal(await again.closed(), true);
+    assert.equal(again.sent.some((m) => m.type === 'show'), false);
+  } finally {
+    await again.close();
+  }
+});
+
 test('Der Tooltip eines Eintrags zeigt den vollen Namen, bei 1 bis 9 mit der Taste dahinter (#162)', { skip }, async () => {
   const long = 'Bachelorarbeit Kapitel 3 Literaturrecherche und Gliederung';
   const names = [long, 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];

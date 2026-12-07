@@ -190,6 +190,59 @@ test('Popup: Workspace, den ein anderes Fenster zeigt, holt dieses Fenster nach 
   check(env, ALL);
 });
 
+// Fenster 1 und 2 zeigen A, Fenster 1 wechselt nach B: Die Tabs von A aus Fenster 1 liegen
+// in der Ablage, während Fenster 2 A weiter zeigt
+async function strandedInStash(env) {
+  const { b, w, win, ids } = env;
+  const win2 = await newWindow(env);
+  assert.equal(shows(env, win2), 'A');
+  await openTabs(b, win2, ['a4']);
+  await w.settle();
+  await ok(w.request({ type: 'switch', windowId: win, wsId: ids.B }));
+  for (const n of ['a1', 'a2', 'a3']) assert.equal(where(env, n).stash, true, `${n} liegt nicht in der Ablage`);
+  assert.equal(where(env, 'a4').win.id, win2);
+  return win2;
+}
+
+test('Popup: Workspace in einem anderen Fenster holt seine Tabs aus der Ablage dorthin (#382)', async () => {
+  const env = await setup(SPEC);
+  const { b, w, win, ids } = env;
+  const win2 = await strandedInStash(env);
+  await b.chrome.windows.update(win, { focused: true });
+  await w.settle();
+  const before = tabIds(env);
+
+  await ok(w.request({ type: 'show', windowId: win, wsId: ids.A }));
+  assert.equal(b.windows.find((x) => x.id === win2).focused, true);
+  assert.equal(shows(env, win), 'B');
+  assert.equal(shows(env, win2), 'A');
+  for (const n of ['a1', 'a2', 'a3', 'a4']) assert.equal(where(env, n).win.id, win2, `${n} ist nicht in Fenster 2`);
+  assert.deepEqual(tabIds(env), before, 'Tabs wurden neu angelegt');
+  check(env, { ...ALL, A: [...SPEC.workspaces.A, 'a4'] });
+});
+
+test('Popup: Klick auf den eigenen Workspace holt seine Tabs aus der Ablage (#382)', async () => {
+  const env = await setup(SPEC);
+  const { w, ids } = env;
+  const win2 = await strandedInStash(env);
+  const before = tabIds(env);
+  const activeIn = () => env.b.windows.find((x) => x.id === win2).tabs.find((t) => t.active).id;
+  const active = activeIn();
+
+  // In Fenster 2 zählt A die Tabs der Ablage mit, die dort nicht zu sehen sind
+  const st = await ok(w.request({ type: 'state', windowId: win2 }));
+  assert.equal(st.current, ids.A);
+  assert.equal(st.workspaces.find((x) => x.id === ids.A).stashed, 3);
+
+  await ok(w.request({ type: 'show', windowId: win2, wsId: ids.A }));
+  assert.equal(shows(env, win2), 'A');
+  for (const n of ['a1', 'a2', 'a3', 'a4']) assert.equal(where(env, n).win.id, win2, `${n} ist nicht in Fenster 2`);
+  assert.equal(activeIn(), active, 'der aktive Tab hat gewechselt');
+  assert.deepEqual(tabIds(env), before, 'Tabs wurden neu angelegt');
+  assert.equal((await ok(w.request({ type: 'state', windowId: win2 }))).workspaces.find((x) => x.id === ids.A).stashed, 0);
+  check(env, { ...ALL, A: [...SPEC.workspaces.A, 'a4'] });
+});
+
 test('Workspace ohne Ablage-Fenster, der schon anderswo offen ist, kommt nicht aus der Sicherung', async () => {
   const env = await setup(SPEC);
   const { b, w, win } = env;

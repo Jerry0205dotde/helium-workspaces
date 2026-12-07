@@ -555,7 +555,8 @@ function reorder(ids, focus) {
 
 async function switchTo(id) {
   if (busy) return;
-  if (id === state.current) {
+  // Beim eigenen Workspace nur, wenn seine Ablage Tabs hat, die hier fehlen (#382)
+  if (id === state.current && !state.workspaces.find((w) => w.id === id)?.stashed) {
     if (await flush()) window.close();
     return;
   }

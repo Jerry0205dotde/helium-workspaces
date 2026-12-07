@@ -10,7 +10,7 @@ The keyboard shortcuts and the most important actions are in the [README](../REA
 - Pinned tabs belong to all workspaces and always stay in the window.
 - Tab groups survive switching.
 - If you pick a tab from a stash window, for example via the tab search, the last used main window shows its workspace with the selected tab.
-- Several windows may show the same workspace, for example after <kbd>Ctrl</kbd>+<kbd>N</kbd>. Clicking a workspace in the list that another window shows brings that window to the front.
+- Several windows may show the same workspace, for example after <kbd>Ctrl</kbd>+<kbd>N</kbd>. Clicking a workspace in the list that another window shows brings that window to the front. If one of these windows switched away, its tabs of that workspace stay in the stash: clicking the workspace, also your own, brings them into the window that shows it.
 - A deleted workspace can be brought back with **Undo** at the top of the list until the browser restarts, tabs included. Its tabs then open again from the backup when you switch to it. The same goes for the workspaces removed by **Replace** on import.
 
 ## Moving tabs by keyboard
