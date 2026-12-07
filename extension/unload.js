@@ -30,19 +30,26 @@ function saveUnloadLater(ids) {
   return unloadLaterSaved;
 }
 
-async function unloadLaterAdd(tabId) {
+// Trägt den Tab nur in die Kopie im Speicher ein; recreate speichert einmal für alle Tabs
+// einer Welle mit unloadLaterSave (#389). Ergebnis: ob er neu auf der Liste ist.
+async function unloadLaterNote(tabId) {
   const ids = await unloadLaterIds();
+  const fresh = !ids.has(tabId);
   ids.add(tabId);
   loadingSince.set(tabId, Date.now());
-  await saveUnloadLater(ids);
+  return fresh;
 }
 
-// true, wenn der Tab auf der Liste stand; er wird dabei gestrichen
-async function unloadLaterTake(tabId) {
+async function unloadLaterSave() {
+  await saveUnloadLater(await unloadLaterIds());
+}
+
+// Streicht die Tabs von der Liste, ein Schreibzugriff für alle. Ergebnis: die darauf standen
+async function unloadLaterTake(tabIds) {
   const ids = await unloadLaterIds();
-  if (!ids.delete(tabId)) return false;
-  await saveUnloadLater(ids);
-  return true;
+  const taken = tabIds.filter((id) => ids.delete(id));
+  if (taken.length) await saveUnloadLater(ids);
+  return taken;
 }
 
 // Aus der Sicherung laden höchstens LOAD_AT_ONCE Tabs gleichzeitig, sonst rufen 80 Tabs
@@ -141,12 +148,35 @@ async function loadIfDiscarded(tabId) {
   if (t?.active && t.discarded) await chrome.tabs.reload(tabId).catch((e) => console.warn('[workspaces] Tab lädt nicht:', t.url, e));
 }
 
-async function unloadRestored(tabId) {
-  if (await getPending()) return;
-  const t = await chrome.tabs.get(tabId).catch(() => null);
-  if (!t || !discardable(t)) return;
-  const d = await markDiscarding([t.id], () => discard(t));
-  if (d && d.id !== t.id) scheduleSnapshot();
+// Aus der Sicherung angelegte Tabs, die fertig geladen haben. Meist laden mehrere kurz
+// nacheinander fertig: gesammelt und zusammen entladen, mit einem Vermerk und einem
+// Speichern von unloadLater für alle, wie scheduleFeed das Nachlegen bündelt (#389). Bis dahin
+// bleiben sie auf der Liste in storage.session; endet der Service Worker vorher, entlädt das
+// nächste fertige Laden sie.
+const restoredDone = new Set();
+
+function unloadRestoredSoon(tabId) {
+  restoredDone.add(tabId);
+  debounce('unloadRestored', 100, unloadRestored, 500);
+}
+
+async function unloadRestored() {
+  const done = [...restoredDone];
+  restoredDone.clear();
+  const taken = await unloadLaterTake(done);
+  if (!taken.length || (await getPending())) return;
+  const tabs = (await Promise.all(taken.map((id) => chrome.tabs.get(id).catch(() => null)))).filter((t) => t && discardable(t));
+  let replaced = false;
+  await markDiscarding(
+    tabs.map((t) => t.id),
+    async () => {
+      for (const t of tabs) {
+        const d = await discard(t);
+        if (d && d.id !== t.id) replaced = true;
+      }
+    },
+  );
+  if (replaced) scheduleSnapshot();
 }
 
 // Option „Ablagen entladen nach“: Minuten, 0 = nie

@@ -220,8 +220,20 @@ test('40 Tabs aus der Sicherung nachlegen: Sicherungen und Symbole (#346)', asyn
   await ok(w.request({ type: 'switch', windowId: b.mains()[0].id, wsId: env.ids.B }));
   await w.settle();
   check(env, { A: ['a1'], B: tabs });
-  const counts = { backups: backups(n), updateAllIcons: icons.calls, windowsGetAll: n('windows.getAll') };
-  within(counts, { backups: 8, updateAllIcons: 6, windowsGetAll: 61 });
+  const storage = ['local', 'session'].flatMap((a) => ['get', 'set', 'remove'].map((m) => n(`storage.${a}.${m}`))).reduce((x, y) => x + y);
+  const counts = {
+    backups: backups(n),
+    updateAllIcons: icons.calls,
+    windowsGetAll: n('windows.getAll'),
+    storage,
+    sessionSet: n('storage.session.set'),
+    tabsGet: n('tabs.get'),
+    action: n('action.setIcon') + n('action.setTitle') + n('action.setBadgeText'),
+    discarding: n('storage.local.set', (o) => 'discarding' in o),
+  };
+  // Vor #389: 59 × windows.getAll, 645 Speicherzugriffe, davon 122 × storage.session.set,
+  // 203 × tabs.get, 348 Symbol-Aufrufe und 39 Vermerke 'discarding', einer je entladenem Tab
+  within(counts, { backups: 8, updateAllIcons: 6, windowsGetAll: 27, storage: 431, sessionSet: 56, tabsGet: 78, action: 243, discarding: 7 });
 
   // 7 Wellen zu höchstens 6 Tabs, die erste beim Wechsel: je Welle einmal die Symbole und eine
   // Sicherung, dazu je Welle höchstens eine nach dem Entladen der fertig geladenen (unloadRestored)

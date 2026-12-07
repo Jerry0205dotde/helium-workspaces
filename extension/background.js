@@ -113,7 +113,7 @@ chrome.tabs.onCreated.addListener(async (tab) => {
 chrome.tabs.onRemoved.addListener((tabId, info) => {
   forgetTabIcon(tabId);
   // Ein aus der Sicherung angelegter Tab, der vor dem Laden geschlossen wird, lädt nie fertig
-  unloadLaterTake(tabId).catch(() => {});
+  unloadLaterTake([tabId]).catch(() => {});
   if (info.isWindowClosing) {
     if (!isClosing(info.windowId)) closing.set(info.windowId, Date.now());
     return;
@@ -134,8 +134,8 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
   if (info.pinned !== undefined || info.groupId !== undefined) scheduleSnapshot();
   else if (info.url) scheduleSnapshot(tab);
   if (info.audible === false) noteSilent(tabId);
-  if (info.status === 'complete' && (await unloadLaterTake(tabId))) {
-    serial(() => unloadRestored(tabId));
+  if (info.status === 'complete' && (await unloadLaterIds()).has(tabId)) {
+    unloadRestoredSoon(tabId);
     scheduleFeed(); // ein Platz zum Laden ist frei geworden
   }
   // Chromium setzt Symbol, Titel und Plakette eines Tabs beim Laden einer Seite zurück
