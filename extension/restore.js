@@ -92,6 +92,9 @@ async function recreate(list, windowId, pinned = false, join = false, have = [],
   // Nur beim Nachlegen und erneuten Versuch (join) vor den gemerkten Tab
   const anchors = join && list.some((e) => e.at) ? (await chrome.storage.session.get('laterAnchors')).laterAnchors || [] : [];
   let n = 0;
+  // Wie viele aus der Sicherung angelegte Tabs laden: einmal gefragt, danach mitgezählt, statt
+  // in jeder Runde alle ladenden Tabs abzufragen (#389)
+  let loading = null;
   for (const [i, e] of list.entries()) {
     if (!e.url) continue;
     if (gone.includes(i)) {
@@ -101,7 +104,7 @@ async function recreate(list, windowId, pinned = false, join = false, have = [],
     let t = i === ai && haveActive ? haveActive : have[n];
     // Vor dem aktiven Eintrag bleibt ihm ein Platz frei
     const free = i < ai ? LOAD_AT_ONCE - 1 : LOAD_AT_ONCE;
-    if (!t && !pinned && i !== ai && (later.length || (ids.length && (await restoredLoading()).n >= free))) {
+    if (!t && !pinned && i !== ai && (later.length || (ids.length && (loading ??= (await restoredLoading()).n) >= free))) {
       later.push(failedEntry(e, list));
       continue;
     }
@@ -120,12 +123,15 @@ async function recreate(list, windowId, pinned = false, join = false, have = [],
     }
     ids.push(t.id);
     if (e.a) active ??= t.id;
-    if (!pinned) await unloadLaterAdd(t.id);
+    // Ein Tab, der neu auf die Liste kommt, lädt noch und zählt ab jetzt mit
+    if (!pinned && (await unloadLaterNote(t.id)) && loading !== null) loading++;
     if (e.g && !pinned) {
       if (!groups.has(e.g)) groups.set(e.g, []);
       groups.get(e.g).push({ id: t.id, e, i });
     }
   }
+  // Ein Speichern von unloadLater für alle Tabs der Welle
+  if (!pinned && ids.length) await unloadLaterSave();
   for (const members of groups.values()) {
     const { e } = members[0];
     const props = groupProps(e);
@@ -263,35 +269,44 @@ async function feedLater() {
     if (resumed.pinned) pinnedFailed += resumed.failed;
     else addFailed(resumed.ws, resumed.failed);
   }
-  const { backup, pinnedLater } = await getBackup();
+  // Einmal gelesen und an feedInto durchgereicht, statt je Workspace mehrmals (#389). Nur
+  // resumeFeed hat sie seither geändert
+  const { backup, pinnedLater } = resumed ? await getBackup() : { backup: before, pinnedLater: pinnedBefore };
   const todo = Object.keys(backup).filter((ws) => backup[ws].later?.length);
   const s = await sess();
   const { stash, mains } = await scan();
   let more = false;
-  for (const ws of todo) {
-    const { sw, showing } = windowsOf(ws, s, stash, mains);
-    const win = showing[0] || sw;
-    if (!win) continue;
-    if ((await restoredLoading()).n >= LOAD_AT_ONCE) {
-      more = true;
-      break;
+  // Wie Wechsel und Verschieben (#345): Das Nachlegen läuft mit moving(…, true), und erst
+  // snapshot() frischt das Abbild auf, statt dass moving() es nach jedem Nachlegen tut (#389)
+  let saved = false;
+  try {
+    for (const ws of todo) {
+      const { sw, showing } = windowsOf(ws, s, stash, mains);
+      const win = showing[0] || sw;
+      if (!win) continue;
+      if ((await restoredLoading()).n >= LOAD_AT_ONCE) {
+        more = true;
+        break;
+      }
+      const r = await feedInto(ws, win.id, [], [], backup);
+      if (r.more) more = true;
+      addFailed(ws, r.failed);
+      changed = true;
     }
-    const r = await feedInto(ws, win.id);
-    if (r.more) more = true;
-    addFailed(ws, r.failed);
-    changed = true;
+    if (pinnedLater.length && mains.length) {
+      pinnedFailed += (await feedPinned(mains[0].id, [], [], true)).failed;
+      changed = true;
+    }
+    if (more) {
+      const { wait } = await restoredLoading();
+      feedTimer = setTimeout(() => serial(feedLater), wait === Infinity ? 0 : wait);
+    }
+    if (!changed) return { failed, pinnedFailed };
+    await updateAllIcons();
+    saved = await snapshot();
+  } finally {
+    movedSaved(saved);
   }
-  if (pinnedLater.length && mains.length) {
-    pinnedFailed += (await feedPinned(mains[0].id)).failed;
-    changed = true;
-  }
-  if (more) {
-    const { wait } = await restoredLoading();
-    feedTimer = setTimeout(() => serial(feedLater), wait === Infinity ? 0 : wait);
-  }
-  if (!changed) return { failed, pinnedFailed };
-  await updateAllIcons();
-  await snapshot();
   await syncMute(); // moving() übergeht die Stummschaltung neuer Tabs in einer Ablage
   return { failed, pinnedFailed };
 }
@@ -306,14 +321,18 @@ async function noteFed(i, e) {
 // storage.local, welche Tabs schon vorher darin lagen ('pendingFeed'), damit resumeFeed
 // nach einem Ende des Service Workers oder Neuladen der Erweiterung die schon angelegten
 // erkennt; bis dahin sichert snapshot() nichts. have: die schon angelegten.
-async function feedInto(ws, windowId, have = [], gone = []) {
+// backup: die Sicherung, wie feedLater sie gelesen hat; feedLater sichert danach selbst
+// (moving(…, true)). Sie wird hier geändert und gespeichert.
+async function feedInto(ws, windowId, have = [], gone = [], backup = null) {
   if (!have.length && !gone.length) {
     const known = (await chrome.tabs.query({ windowId })).map((t) => t.id);
     await chrome.storage.local.set({ pendingFeed: { ws, windowId, known } });
   }
-  const list = (await getBackup()).backup[ws]?.later || [];
-  const r = await moving(() => recreate(list, windowId, false, true, have, gone, noteFed));
-  const { backup } = await getBackup();
+  const fromFeed = !!backup;
+  backup ??= (await getBackup()).backup;
+  const list = backup[ws]?.later || [];
+  const r = await moving(() => recreate(list, windowId, false, true, have, gone, noteFed).then(counted), fromFeed);
+  if (fromFeed) await rememberFed(windowId, true);
   const b = backup[ws];
   if (b) {
     if (r.later.length) b.later = r.later;
@@ -328,14 +347,37 @@ async function feedInto(ws, windowId, have = [], gone = []) {
   return { more: r.later.length > 0, failed: r.failed.length };
 }
 
+// Während moving() zählt tabs.onCreated eigene Tabs nicht als Änderung. Ohne andere Ereignisse
+// (keine Gruppe, keine neue ID beim Entladen) hielte onWindowRemoved die Welle dann für
+// gesichert. Ergebnis: r von recreate
+function counted(r) {
+  if (r.ids.length) scheduleSnapshot();
+  return r;
+}
+
+// Nach moving(…, true) frischt erst snapshot() am Ende von feedLater das Abbild auf. Die
+// nachgelegten Tabs sind dann schon nicht mehr zurückgestellt: Schließt das letzte Hauptfenster
+// dazwischen, sicherte onWindowRemoved sein Abbild ohne sie. Deshalb kommt das Fenster vorher
+// ins Abbild, wie in finishSwitch (#345), ohne alle Fenster abzufragen. groups: auch seine
+// Gruppen abfragen (sonst behält es die bekannten); eine Ablage übergeht remember ohnehin
+async function rememberFed(windowId, groups) {
+  const [tabs, g] = await Promise.all([
+    chrome.tabs.query({ windowId }).catch(() => []),
+    groups ? chrome.tabGroups.query({ windowId }).catch(() => null) : null,
+  ]);
+  if (tabs.length) remember([{ id: windowId, incognito: INCOGNITO, tabs }], g);
+}
+
 // Legt vorgemerkte angeheftete Tabs (pinnedLater) im Fenster windowId an, abgesichert wie feedInto.
-async function feedPinned(windowId, have = [], gone = []) {
+// thenSnapshot: aus feedLater, das danach selbst sichert (moving(…, true))
+async function feedPinned(windowId, have = [], gone = [], thenSnapshot = false) {
   if (!have.length && !gone.length) {
     const known = (await chrome.tabs.query({ windowId })).map((t) => t.id);
     await chrome.storage.local.set({ pendingFeed: { pinned: true, windowId, known } });
   }
   const list = (await getBackup()).pinnedLater;
-  const r = await moving(() => recreate(list, windowId, true, false, have, gone, noteFed));
+  const r = await moving(() => recreate(list, windowId, true, false, have, gone, noteFed).then(counted), thenSnapshot);
+  if (thenSnapshot) await rememberFed(windowId, false);
   if (r.failed.length) {
     const { backup } = await getBackup();
     const ws = (await sess()).windowWs[windowId] || (await getConfig()).lastWs;

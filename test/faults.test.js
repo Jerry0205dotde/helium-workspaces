@@ -228,10 +228,21 @@ test('Plakette für fehlende Tabs: alle Tabs aktualisiert, Konfiguration und Sic
   const set = (name) => new Map(calls.filter((c) => c.name === name).map((c) => [c.args[0].tabId, c.args[0]]));
   const badges = set('action.setBadgeText');
   const titles = set('action.setTitle');
-  for (const t of tabs) {
+  // Entladene Tabs setzt erst das Laden nach dem Aktivieren (#389)
+  const loaded = tabs.filter((t) => !t.discarded);
+  assert.ok(loaded.length && loaded.length < tabs.length, 'Testfehler: geladene und entladene Tabs erwartet');
+  for (const t of loaded) {
     assert.equal(badges.get(t.id)?.text, '1');
     assert.equal(titles.get(t.id)?.title, 'Workspace: B – 1 Tab nicht wiederhergestellt');
   }
+  for (const t of tabs.filter((x) => x.discarded)) assert.equal(titles.has(t.id), false, 'Symbol eines entladenen Tabs gesetzt');
+  // Aktiviert lädt er und bekommt sie danach
+  const d = tabs.find((t) => t.discarded);
+  await b.chrome.tabs.update(d.id, { active: true });
+  await env.w.settle();
+  const now = (await b.chrome.tabs.query({ windowId: main })).find((t) => t.active);
+  assert.equal(now.discarded, false);
+  assert.equal(b.findTab(now.id).t.action?.badge, '1');
 });
 
 test('Fokuswechsel und Laden einer Seite lesen die Sicherung nur nach einer Änderung, Fokus ins selbe Fenster schreibt nichts (#304)', async () => {

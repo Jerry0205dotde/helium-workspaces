@@ -176,6 +176,48 @@ test('Fenster eines Workspace bewusst geschlossen, während Tabs zurückgestellt
   assert.deepEqual(backupOf(env), []);
 });
 
+// Mit Gruppe (BIG) und ohne. Ohne Gruppe und ohne neue ID beim Entladen (wie in Chromium 151,
+// hier scheitert es) meldet kein Tab-Ereignis der Welle eine Änderung
+for (const [name, spec, plain] of [['mit Gruppe', BIG, false], ['ohne Gruppe', { ...BIG, workspaces: { ...BIG.workspaces, B } }, true]]) {
+  test(`Letztes Hauptfenster schließt, während eine Welle gespeichert wird, ${name}: die nachgelegten Tabs bleiben in der Sicherung (#389)`, async () => {
+    const { env, main } = await startHeld(spec);
+    const { b } = env;
+    if (plain) {
+      b.fail('tabs.discard', { times: Infinity });
+      // Wie direkt nach einer Sicherung (etwa reconcile: snapshot(), dann feedLater): Alles bis
+      // zur Welle ist gesichert
+      b.during('storage.local.set', () => b.worker.eval('savedChanges = changes'), { when: (o) => o.pendingFeed?.known, times: Infinity });
+    }
+    // Die nachgelegten Tabs sind schon nicht mehr zurückgestellt, die Sicherung danach kommt erst
+    b.during('storage.local.set', () => b.chrome.windows.remove(main), { when: (o) => 'backup' in o && o.pendingFeed === null });
+    b.loadOnly(3);
+    await tick(env);
+    assert.equal(b.mains().length, 0, 'Testfehler: Hauptfenster noch offen');
+    b.releaseLoads();
+    await b.worker.settle();
+    assert.deepEqual(backupOf(env).sort(), B.map(url).sort());
+  });
+}
+
+test('Service Worker endet, bevor fertig geladene Tabs gebündelt entladen sind: der nächste entlädt sie (#389)', async () => {
+  const { env } = await startHeld();
+  const { b } = env;
+  b.loadOnly(6);
+  await b.worker.advance(50); // fertig gemeldet, das Entladen wartet noch auf weitere
+  const tab = (n) => b.tabsByUrl(url(n))[0];
+  assert.ok(['b2', 'b3'].every((n) => !tab(n).loading && !tab(n).discarded && !tab(n).active), 'Testfehler: nicht fertig geladen oder schon entladen');
+  b.startWorker(null);
+  await tick(env);
+  await loadOneByOne(env);
+  const live = B.map((n) => b.tabsByUrl(url(n))[0]);
+  assert.deepEqual(
+    live.filter((t) => !t.discarded).map((t) => t.url),
+    live.filter((t) => t.active).map((t) => t.url),
+  );
+  assert.equal(b.session.data.unloadLater, undefined);
+  check(env, ALL);
+});
+
 test('Service Worker endet mitten im Nachlegen: schon angelegte Tabs kommen nicht doppelt', async () => {
   const { env } = await startHeld();
   const { b } = env;

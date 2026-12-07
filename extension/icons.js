@@ -95,7 +95,11 @@ async function updateWindowIcons(windowId, src) {
   const s = await sess();
   const wsId = s.windowWs[windowId];
   if (!wsId) return;
-  const tabs = await chrome.tabs.query({ windowId });
+  // Entladene Tabs nicht: Sie laden neu, bevor sie etwas zeigen, und Chromium setzt dabei
+  // Symbol, Titel und Plakette zurück; onUpdated setzt sie nach dem Laden. Sonst setzte jede
+  // Welle beim Nachlegen die schon entladenen noch einmal, die beim Entladen eine neue ID
+  // bekommen (#389). Bis dahin gilt die Einstellung ohne tabId (setGlobalIcon)
+  const tabs = (await chrome.tabs.query({ windowId })).filter((t) => !t.discarded);
   await Promise.all(tabs.map((t) => setTabIcon(t.id, wsId, src)));
 }
 
