@@ -331,7 +331,7 @@ async function feedInto(ws, windowId, have = [], gone = [], backup = null) {
   const fromFeed = !!backup;
   backup ??= (await getBackup()).backup;
   const list = backup[ws]?.later || [];
-  const r = await moving(() => recreate(list, windowId, false, true, have, gone, noteFed), fromFeed);
+  const r = await moving(() => recreate(list, windowId, false, true, have, gone, noteFed).then(counted), fromFeed);
   if (fromFeed) await rememberFed(windowId, true);
   const b = backup[ws];
   if (b) {
@@ -345,6 +345,14 @@ async function feedInto(ws, windowId, have = [], gone = [], backup = null) {
   await chrome.storage.local.remove('pendingFeed');
   await noteStartFed(ws, r.ids);
   return { more: r.later.length > 0, failed: r.failed.length };
+}
+
+// Während moving() zählt tabs.onCreated eigene Tabs nicht als Änderung. Ohne andere Ereignisse
+// (keine Gruppe, keine neue ID beim Entladen) hielte onWindowRemoved die Welle dann für
+// gesichert. Ergebnis: r von recreate
+function counted(r) {
+  if (r.ids.length) scheduleSnapshot();
+  return r;
 }
 
 // Nach moving(…, true) frischt erst snapshot() am Ende von feedLater das Abbild auf. Die
@@ -368,7 +376,7 @@ async function feedPinned(windowId, have = [], gone = [], thenSnapshot = false) 
     await chrome.storage.local.set({ pendingFeed: { pinned: true, windowId, known } });
   }
   const list = (await getBackup()).pinnedLater;
-  const r = await moving(() => recreate(list, windowId, true, false, have, gone, noteFed), thenSnapshot);
+  const r = await moving(() => recreate(list, windowId, true, false, have, gone, noteFed).then(counted), thenSnapshot);
   if (thenSnapshot) await rememberFed(windowId, false);
   if (r.failed.length) {
     const { backup } = await getBackup();

@@ -176,18 +176,28 @@ test('Fenster eines Workspace bewusst geschlossen, während Tabs zurückgestellt
   assert.deepEqual(backupOf(env), []);
 });
 
-test('Letztes Hauptfenster schließt, während eine Welle gespeichert wird: die nachgelegten Tabs bleiben in der Sicherung (#389)', async () => {
-  const { env, main } = await startHeld();
-  const { b } = env;
-  // Die nachgelegten Tabs sind schon nicht mehr zurückgestellt, die Sicherung danach kommt erst
-  b.during('storage.local.set', () => b.chrome.windows.remove(main), { when: (o) => 'backup' in o && o.pendingFeed === null });
-  b.loadOnly(3);
-  await tick(env);
-  assert.equal(b.mains().length, 0, 'Testfehler: Hauptfenster noch offen');
-  b.releaseLoads();
-  await b.worker.settle();
-  assert.deepEqual(backupOf(env).sort(), B.map(url).sort());
-});
+// Mit Gruppe (BIG) und ohne. Ohne Gruppe und ohne neue ID beim Entladen (wie in Chromium 151,
+// hier scheitert es) meldet kein Tab-Ereignis der Welle eine Änderung
+for (const [name, spec, plain] of [['mit Gruppe', BIG, false], ['ohne Gruppe', { ...BIG, workspaces: { ...BIG.workspaces, B } }, true]]) {
+  test(`Letztes Hauptfenster schließt, während eine Welle gespeichert wird, ${name}: die nachgelegten Tabs bleiben in der Sicherung (#389)`, async () => {
+    const { env, main } = await startHeld(spec);
+    const { b } = env;
+    if (plain) {
+      b.fail('tabs.discard', { times: Infinity });
+      // Wie direkt nach einer Sicherung (etwa reconcile: snapshot(), dann feedLater): Alles bis
+      // zur Welle ist gesichert
+      b.during('storage.local.set', () => b.worker.eval('savedChanges = changes'), { when: (o) => o.pendingFeed?.known, times: Infinity });
+    }
+    // Die nachgelegten Tabs sind schon nicht mehr zurückgestellt, die Sicherung danach kommt erst
+    b.during('storage.local.set', () => b.chrome.windows.remove(main), { when: (o) => 'backup' in o && o.pendingFeed === null });
+    b.loadOnly(3);
+    await tick(env);
+    assert.equal(b.mains().length, 0, 'Testfehler: Hauptfenster noch offen');
+    b.releaseLoads();
+    await b.worker.settle();
+    assert.deepEqual(backupOf(env).sort(), B.map(url).sort());
+  });
+}
 
 test('Service Worker endet, bevor fertig geladene Tabs gebündelt entladen sind: der nächste entlädt sie (#389)', async () => {
   const { env } = await startHeld();
