@@ -272,6 +272,7 @@ class Browser {
       status: t.discarded ? 'unloaded' : t.loading ? 'loading' : 'complete',
       discarded: !!t.discarded,
       audible: !!t.audible,
+      autoDiscardable: t.autoDiscardable !== false,
       mutedInfo: clone(t.mutedInfo || { muted: false }),
       incognito: false,
     };

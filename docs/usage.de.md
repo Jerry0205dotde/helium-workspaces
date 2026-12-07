@@ -19,7 +19,7 @@ Fürs Verschieben schlägt die Erweiterung keine Kürzel vor, weil Chromium höc
 
 ## Ablagen entladen
 
-**Ablagen entladen nach** (Standard: nie) entlädt die Tabs in einer Ablage, sobald sie so lange dort liegen. Die Zeit läuft ab dem Wegwechseln vom Workspace, für einen Tab, der erst danach per **Tab in Workspace verschieben** oder **Link in Workspace öffnen** dazukommt, ab seinem Ankommen. Entladene Tabs geben ihren Arbeitsspeicher frei und behalten Adresse, Titel, Gruppe und Zurück-Verlauf. Beim Zurückwechseln laden sie neu; laufende Videos, Scrollposition und ungespeicherte Eingaben sind dann weg. Tabs, deren Ton zu hören ist oder in dieser Zeit zu hören war, bleiben geladen, etwa ein Videocall, in dem gerade niemand spricht; stummgeschaltete werden mit entladen.
+**Ablagen entladen nach** (Standard: nie) entlädt die Tabs in einer Ablage, sobald sie so lange dort liegen. Die Zeit läuft ab dem Wegwechseln vom Workspace, für einen Tab, der erst danach per **Tab in Workspace verschieben** oder **Link in Workspace öffnen** dazukommt, ab seinem Ankommen. Entladene Tabs geben ihren Arbeitsspeicher frei und behalten Adresse, Titel, Gruppe und Zurück-Verlauf. Beim Zurückwechseln laden sie neu; laufende Videos, Scrollposition und ungespeicherte Eingaben sind dann weg. Tabs, deren Ton zu hören ist oder in dieser Zeit zu hören war, bleiben geladen, etwa ein Videocall, in dem gerade niemand spricht; stummgeschaltete werden mit entladen. Ebenso bleiben Tabs geladen, die der Browser nicht automatisch entladen darf (`autoDiscardable: false`), etwa weil eine andere Erweiterung sie davon ausnimmt.
 
 ## Das letzte Fenster schließen
 
