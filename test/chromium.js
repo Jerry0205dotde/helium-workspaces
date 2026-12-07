@@ -167,11 +167,14 @@ class Chromium {
   // Verbindet sich mit dem Service Worker der Erweiterung, nach dem Neuladen mit dem
   // neuen, sobald die Verbindung zum alten getrennt ist. Der alte kann noch kurz in der
   // Liste stehen, nachdem die Verbindung getrennt ist, und hat dieselbe Adresse.
+  // Hat sich die ID geändert (Umstieg auf die feste ID), bleibt die alte Installation bestehen
+  // und ihr Service Worker kann weiterlaufen, er hat aber eine andere Adresse (#378).
   async attachWorker() {
     const old = this.worker?.targetId;
+    const sameId = this.worker?.extId === this.extId;
     const target = await waitFor(async () => {
       const { targetInfos } = await this.send('Target.getTargets');
-      if (this.worker && !this.worker.detached && targetInfos.some((x) => x.targetId === old)) {
+      if (this.worker && sameId && !this.worker.detached && targetInfos.some((x) => x.targetId === old)) {
         throw new Error('alter Service Worker läuft noch');
       }
       const t = targetInfos.find(
@@ -185,7 +188,7 @@ class Chromium {
       return t;
     });
     const { sessionId } = await this.send('Target.attachToTarget', { targetId: target.targetId, flatten: true });
-    this.worker = { targetId: target.targetId, sessionId };
+    this.worker = { targetId: target.targetId, sessionId, extId: this.extId };
     this.context = target.browserContextId;
     await this.send('Runtime.enable', {}, sessionId);
     await this.send('Runtime.runIfWaitingForDebugger', {}, sessionId);
