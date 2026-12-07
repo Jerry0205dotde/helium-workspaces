@@ -1203,6 +1203,10 @@ class Worker {
       },
       clearTimeout: (id) => this.timers.delete(id),
       OffscreenCanvas: FakeCanvas,
+      // Nachrichten an die Ablage-Seiten (stash.js), die es hier nicht gibt
+      BroadcastChannel: class {
+        postMessage() {}
+      },
       URL,
       TextEncoder,
       btoa,

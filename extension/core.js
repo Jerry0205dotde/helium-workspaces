@@ -35,6 +35,7 @@ async function getConfig() {
   if (!Array.isArray(workspaces) || workspaces.length === 0) {
     workspaces = [{ id: newId(), name: tr('defaultWorkspace'), color: COLORS[0], emoji: '' }];
     await chrome.storage.local.set({ workspaces });
+    stashTitleChanged();
   }
   if (!workspaces.some((w) => w.id === lastWs)) lastWs = workspaces[0].id;
   return { workspaces, lastWs };
@@ -47,8 +48,18 @@ async function ensureToken() {
   if (!token) {
     token = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
     await chrome.storage.local.set({ token });
+    stashTitleChanged();
   }
   return token;
+}
+
+// Die Ablage-Seiten (stash.js) bauen ihren Titel aus workspaces und token. Ändert sich einer
+// davon, bekommen sie eine leere Nachricht und lesen beide neu. storage.onChanged schickte jeder
+// Seite bei jedem Schreiben alten und neuen Wert, etwa die ganze Sicherung, und weckte sie bei
+// jedem Tab-Klick (#388).
+let stashTitle;
+function stashTitleChanged() {
+  (stashTitle ??= new BroadcastChannel(STASH_TITLE)).postMessage(0);
 }
 
 // install.sh meldet native-host.sh unter diesem Namen als Native-Messaging-Host an. Er schreibt
@@ -143,6 +154,7 @@ function olderVersion(a, b) {
 
 async function saveWorkspaces(workspaces) {
   await chrome.storage.local.set({ workspaces });
+  stashTitleChanged();
   await buildMenus();
 }
 
@@ -289,6 +301,7 @@ async function setLocal(items) {
   const gen = ++backupGen;
   await chrome.storage.local.set(items);
   if (gen === backupGen) failedCache = { gen: ++backupGen, counts: countFailed(items.backup) };
+  if ('workspaces' in items) stashTitleChanged();
 }
 
 async function getBackup() {
