@@ -218,6 +218,21 @@ test('Doppelklick auf ＋ legt nur einen Workspace an, der Fokus steht im neuen 
   }
 });
 
+test('Im Namensfeld eines neuen Workspace ist der vorgeschlagene Name markiert, Tippen ersetzt ihn', { skip }, async () => {
+  const env = await setup({ workspaces: { A: ['a1'] } });
+  const page = await browser.open('popup.html', env);
+  try {
+    await page.click('#add');
+    const id = env.b.local.data.workspaces[1].id;
+    assert.equal(await page.focused(), `name:${id}`);
+    // Ohne vorher zu markieren wie page.type (#392)
+    await page.send('Input.insertText', { text: 'Uni' });
+    assert.equal(await page.eval('document.activeElement.value'), 'Uni');
+  } finally {
+    await page.close();
+  }
+});
+
 test('Speicher: kein Hinweis bei 10 MB, ein gelber bei 1 MB, eine rote Warnung ab 98 %', { skip }, async () => {
   const env = await setup({ workspaces: { A: ['a1'] } });
   const shown = async () => {
