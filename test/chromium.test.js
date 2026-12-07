@@ -409,6 +409,49 @@ test('Echter Chromium: Wechsel, Neuladen, Neustart und Schließen per X', { skip
     await env.cycle();
   });
 
+  await step('Zwei Fenster zeigen A, eines wechselt weg: Ein Klick im Popup holt die Tabs aus der Ablage (#382)', async () => {
+    const { main } = await env.settled({ live: true });
+    const win2 = await b.sw('return (await chrome.windows.create({ focused: true })).id;');
+    await waitFor(async () => assert.equal((await env.state()).windowWs[win2], env.ids.A, 'neues Fenster zeigt nicht A'));
+    const own = SPEC.workspaces.A.length;
+    // Wo liegen die Tabs von A? Anzahl je Fenster, Ablagen als „Ablage“
+    const placeOfA = async () => {
+      const st = await env.state();
+      const count = {};
+      for (const w of st.windows) {
+        const first = pageOf(w)?.url || '';
+        const key = first.startsWith(env.stash) ? 'Ablage' : w.id;
+        const n = w.tabs.filter((t) => !t.pinned && SPEC.workspaces.A.some((e) => t.url === env.base + norm(e).name)).length;
+        if (n) count[key] = (count[key] || 0) + n;
+      }
+      return { count, st };
+    };
+    const expectA = async (key, msg) => {
+      const { count, st } = await placeOfA();
+      assert.deepEqual(count, { [key]: own }, `${msg}\n${env.describe(st)}`);
+    };
+
+    // Fenster 1 wechselt nach B, Fenster 2 zeigt A weiter: Die Tabs von A liegen in der Ablage
+    await b.action('(w, ws) => switchTo(w, ws)', main.id, env.ids.B);
+    await expectA('Ablage', 'Tabs von A nicht in der Ablage');
+    // Klick auf A im Popup von Fenster 1 (anderes Fenster): die Tabs kommen nach Fenster 2
+    await b.action('(w, ws, shown) => showWs(w, ws, shown)', main.id, env.ids.A);
+    await expectA(win2, 'Tabs von A nicht in Fenster 2');
+    assert.equal((await env.state()).windowWs[main.id], env.ids.B);
+
+    // Fenster 1 zeigt wieder A, Fenster 2 wechselt nach C: Klick auf den eigenen Workspace A
+    await b.action('(w, ws) => switchTo(w, ws)', main.id, env.ids.A);
+    await b.action('(w, ws) => switchTo(w, ws)', win2, env.ids.C);
+    await expectA('Ablage', 'Tabs von A nicht in der Ablage');
+    await b.action('(w, ws, shown) => showWs(w, ws, shown)', main.id, env.ids.A);
+    await expectA(main.id, 'Tabs von A nicht in Fenster 1');
+
+    // Aufräumen wie oben: C zurück in die Ablage, Fenster 2 schließen
+    await b.action('(w, ws) => switchTo(w, ws)', win2, env.ids.A);
+    await b.sw('await chrome.windows.remove(args[0]);', win2);
+    await env.cycle();
+  });
+
   await step('Seite lädt noch: Das Symbol zeigt schon den Workspace (#187)', async () => {
     const { main, shows } = await env.settled({ live: true });
     const want = await b.sw('return tr("iconTitle", args[0]);', shows);

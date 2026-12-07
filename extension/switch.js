@@ -348,13 +348,28 @@ async function finishSwitch() {
 // Fenster nach vorn, statt dass das aktuelle Fenster wechselt und nur eine leere Seite
 // zeigt, weil die Tabs drüben bleiben (#190). Denselben Workspace in zwei Fenstern gibt es
 // weiter über Strg+N und die Tastenkürzel.
+// Zeigt schon ein Fenster den Workspace, kann seine Ablage trotzdem Tabs haben: Zeigten zwei
+// Fenster ihn und eines wechselte weg, liegen dessen Tabs dort. Sie kommen in das Fenster, das
+// ihn zeigt, wie in showStashTab() (#382).
 async function showWs(windowId, wsId, shown) {
   await resumeSwitch();
   const s = await sess();
   const found = await scan();
-  const other = s.windowWs[windowId] !== wsId && found.mains.find((w) => w.id !== windowId && s.windowWs[w.id] === wsId);
+  const here = s.windowWs[windowId] === wsId;
+  const other = !here && found.mains.find((w) => w.id !== windowId && s.windowWs[w.id] === wsId);
+  if (!here && !other) return switchTo(windowId, wsId, shown, { s, found });
+  const target = here ? windowId : other.id;
+  const sw = found.stash.get(wsId);
+  if (sw && stashTabsOf(sw).length) {
+    await moving(() => moveOrdered(stashTabsOf(sw), target));
+    // Erst sichern: Bis dahin kennen das Abbild und stashWins die geholten Tabs noch nicht (#345)
+    try {
+      await snapshot();
+    } finally {
+      await updateIcons(target);
+    }
+  }
   if (other) await chrome.windows.update(other.id, { focused: true });
-  else await switchTo(windowId, wsId, shown, { s, found });
 }
 
 async function switchRelative(windowId, step) {

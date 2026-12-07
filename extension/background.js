@@ -259,7 +259,9 @@ async function stateFor(windowId) {
     const silenced = silencedOf(ws.id, s, stash, mains, !!muteStash).length;
     // Zeigt dieses Fenster den Workspace selbst, steht die Tab-Zahl da, nicht „anderes Fenster“ (#220)
     const elsewhere = s.windowWs[windowId] !== ws.id && showing.some((w) => w.id !== windowId);
-    return { ...ws, count, failed, audible, silenced, elsewhere };
+    // Tabs in der Ablage eines Workspace, den ein Fenster zeigt: Ein Klick im Popup holt sie (#382)
+    const stashed = showing.length && sw ? stashTabsOf(sw).length : 0;
+    return { ...ws, count, failed, audible, silenced, elsewhere, stashed };
   });
   return {
     workspaces: list,

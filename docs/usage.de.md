@@ -10,7 +10,7 @@ Die Tastenkürzel und die wichtigsten Aktionen stehen in der [README](../README.
 - Angeheftete Tabs gehören zu allen Workspaces und bleiben immer im Fenster.
 - Tab-Gruppen bleiben beim Wechseln erhalten.
 - Wählst du einen Tab aus einer Ablage, etwa über die Tab-Suche, zeigt das zuletzt benutzte Hauptfenster dessen Workspace mit dem gewählten Tab.
-- Mehrere Fenster dürfen denselben Workspace zeigen, etwa nach <kbd>Strg</kbd>+<kbd>N</kbd>. Ein Klick in der Liste auf einen Workspace, den ein anderes Fenster zeigt, holt dieses Fenster nach vorn.
+- Mehrere Fenster dürfen denselben Workspace zeigen, etwa nach <kbd>Strg</kbd>+<kbd>N</kbd>. Ein Klick in der Liste auf einen Workspace, den ein anderes Fenster zeigt, holt dieses Fenster nach vorn. Wechselt eines dieser Fenster weg, bleiben seine Tabs des Workspace in der Ablage: Ein Klick auf den Workspace, auch auf den eigenen, holt sie in das Fenster, das ihn zeigt.
 - Einen gelöschten Workspace holt **Rückgängig** oben in der Liste bis zum nächsten Browserstart samt Tabs zurück. Seine Tabs öffnen sich dann beim Wechseln dorthin neu aus der Sicherung. Dasselbe gilt für die Workspaces, die **Ersetzen** beim Import entfernt.
 
 ## Tabs per Tastatur verschieben
