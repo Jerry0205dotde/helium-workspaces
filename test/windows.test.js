@@ -324,6 +324,29 @@ test('Link in Workspace öffnen übernimmt nichts aus privaten Fenstern und kein
   check(env, ALL);
 });
 
+// Auf javascript:-Links lehnt tabs.create ab; vorher legte openLinkInWs für einen Workspace
+// ohne Fenster schon eine leere Ablage an (#384)
+test('Link in Workspace öffnen gibt es nur auf Links, die ein Tab laden kann (#384)', async () => {
+  const env = await setup(SPEC);
+  const { b, w, ids } = env;
+  const d = (ids.D = (await ok(w.request({ type: 'create', name: 'D' }))).id);
+  await w.settle();
+  const before = tabIds(env);
+  const windows = b.windows.length;
+  for (const m of b.menus.filter((x) => x.id === 'link' || x.parentId === 'link')) {
+    assert.deepEqual(m.targetUrlPatterns, ['http://*/*', 'https://*/*'], m.id);
+  }
+  const tab = where(env, 'a1').tab;
+  for (const linkUrl of ['javascript:void(0)', 'JavaScript:alert(1)', 'data:text/html,x', 'vbscript:x', 'file:///etc/hosts', 'ftp://example.com/x', 'kein Link']) {
+    b.fire('contextMenus.onClicked', { menuItemId: `link:${d}`, linkUrl }, tab);
+  }
+  await w.settle();
+  assert.equal(b.windows.length, windows, 'eine Ablage wurde angelegt');
+  assert.equal(b.windows.some((x) => b.stashOf(x) === d), false);
+  assert.deepEqual(tabIds(env), before);
+  check(env, { ...ALL, D: [] });
+});
+
 test('Schließen eines von zwei Fenstern verwirft nur dessen Tabs', async () => {
   const env = await setup(SPEC);
   const { b, w, win, ids } = env;
