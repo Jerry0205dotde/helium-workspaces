@@ -699,6 +699,47 @@ test('Echter Chromium: Ersetzen stellt Reihenfolge und Gruppen eines übernommen
   assert.deepEqual(b.errors, [], 'unbehandelte Fehler im Service Worker');
 });
 
+// Die Exportseite läuft in einem eigenen Popup-Fenster. Ist das Hauptfenster dabei minimiert,
+// bleibt es beim Ersetzen Hauptfenster samt angehefteten Tabs, statt zur Ablage zu werden und
+// einem neuen Hauptfenster ohne sie Platz zu machen (#380)
+test('Echter Chromium: Ersetzen bei minimiertem Hauptfenster lässt es Hauptfenster samt angehefteten Tabs (#380)', { skip: !bin && 'CHROME ist nicht gesetzt', timeout: 180000 }, async (t) => {
+  const { server, hits, base } = await startServer();
+  const env = new Env(bin, base);
+  const b = env.browser;
+  t.after(async () => {
+    await b.kill();
+    server.close();
+    fs.rmSync(env.profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+  });
+  await env.launch('last');
+  await build(env, await env.state());
+  const file = JSON.stringify(await b.action('() => exportAll()'));
+  const { main } = await env.settled();
+  const pinned = main.tabs.filter((x) => x.pinned).map((x) => x.id);
+  await b.sw(
+    `const [id, url] = args;
+     await chrome.windows.create({ url, type: 'popup' });
+     await chrome.windows.update(id, { state: 'minimized' });`,
+    main.id,
+    `chrome-extension://${b.extId}/transfer.html`,
+  );
+  await waitFor(async () => assert.equal((await env.state()).windows.find((w) => w.id === main.id).state, 'minimized'));
+  const loads = new Map(hits);
+
+  const res = await b.action('(text) => importExchange(text, "replace", true)', file);
+  assert.deepEqual([res.kept, res.closed, res.failed], [9, 0, 0]);
+  for (const w of (await env.state()).workspaces) env.ids[w.name] = w.id;
+  const r = await env.settled();
+  assert.equal(r.main.id, main.id, 'das Hauptfenster wurde zur Ablage');
+  assert.equal(r.shows, 'A');
+  assert.deepEqual(r.main.tabs.filter((x) => x.pinned).map((x) => x.id), pinned, 'angeheftete Tabs wurden neu angelegt');
+  const { backupPinned } = await b.sw("return chrome.storage.local.get('backupPinned');");
+  assert.deepEqual(backupPinned.map((e) => env.name(e.url)), SPEC.pinned);
+  assert.deepEqual(new Map(hits), loads, 'eine Seite wurde neu geladen');
+  await env.cycle();
+  assert.deepEqual(b.errors, [], 'unbehandelte Fehler im Service Worker');
+});
+
 // install.sh mit nachgebildeten KDE-Befehlen, kwinrc ist eine Datei je Schlüssel. Chromium
 // nutzt das Profil unter $XDG_CONFIG_HOME/chromium wie sein Standardprofil, install.sh meldet
 // den Host also genau dort an, wo Chromium ihn sucht. ext: Ordner der Erweiterung, oder eine
