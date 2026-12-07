@@ -321,7 +321,10 @@ test('Geschlossenes Zweitfenster mit Strg+Shift+T zurückgeholt: es zeigt wieder
 
 // Ein neues Fenster ordnet der Abgleich erst nach 800 ms zu. Eine Aktion davor zieht ihn vor,
 // sonst gälte das Fenster als lastWs und seine Tabs kämen in dessen Ablage (#379)
-test('Mit Strg+Shift+T zurückgeholtes Fenster, sofort per Tastenkürzel gewechselt: seine Tabs bleiben in ihrem Workspace (#379)', async () => {
+// busy: Eine andere Aufgabe hält die Warteschlange auf, der Zeitgeber des Abgleichs läuft ab,
+// während das Tastenkürzel noch dahinter wartet
+for (const busy of [false, true]) {
+test(`Mit Strg+Shift+T zurückgeholtes Fenster, sofort per Tastenkürzel gewechselt${busy ? ', Warteschlange belegt' : ''}: seine Tabs bleiben in ihrem Workspace (#379)`, async () => {
   const env = await setup(SPEC);
   const { b, w, win, ids } = env;
   // Fenster 2 zeigt A, das erste Fenster (mit den angehefteten Tabs) zuletzt B
@@ -336,6 +339,7 @@ test('Mit Strg+Shift+T zurückgeholtes Fenster, sofort per Tastenkürzel gewechs
   b.now += 60000;
   const win3 = b.reopenClosed();
   assert.equal(where(env, 'a1').win.id, win3);
+  if (busy) w.eval('serial(() => new Promise((r) => setTimeout(r, 1000)))');
   b.fire('commands.onCommand', 'switch-3', { id: b.windows.find((x) => x.id === win3).tabs[0].id, windowId: win3 });
   await w.settle();
   assert.equal(shows(env, win3), 'C');
@@ -343,6 +347,7 @@ test('Mit Strg+Shift+T zurückgeholtes Fenster, sofort per Tastenkürzel gewechs
   assert.equal(where(env, 'a1').ws, ids.A);
   check(env, ALL);
 });
+}
 
 test('Popup gleich nach Strg+Shift+T: der Workspace des zurückgeholten Fensters ist markiert (#379)', async () => {
   const env = await setup(SPEC);

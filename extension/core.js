@@ -338,17 +338,17 @@ function userActionShown(fn) {
 }
 
 // Zusammenfassen von Ereignissen, aber spätestens maxMs nach dem Aufruf ausführen. Bei
-// verschiedenen maxMs gilt die früheste Frist (due: Zeitpunkt, solange einer aussteht).
+// verschiedenen maxMs gilt die früheste Frist (due: Zeitpunkt, solange einer aussteht). Ein Lauf
+// steht aus, bis er in serial() an der Reihe ist: So kann takeDue ihn auch dann noch vorziehen,
+// wenn sein Zeitgeber schon abgelaufen ist und er hinter einer Aktion wartet (#379).
 const timers = {};
 const due = {};
 function debounce(name, ms, fn, maxMs = Infinity) {
   due[name] = Math.min(due[name] ?? Infinity, Date.now() + maxMs);
   clearTimeout(timers[name]);
   const wait = Math.max(0, Math.min(ms, due[name] - Date.now()));
-  timers[name] = setTimeout(() => {
-    delete due[name];
-    serial(fn);
-  }, wait);
+  const id = setTimeout(() => serial(() => timers[name] === id && takeDue(name) && fn()), wait);
+  timers[name] = id;
 }
 
 // Nimmt einen geplanten Lauf aus dem Zeitplan, damit der Aufrufer ihn gleich selbst ausführt.
