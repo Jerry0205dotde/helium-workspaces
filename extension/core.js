@@ -301,6 +301,7 @@ async function setLocal(items) {
   const gen = ++backupGen;
   await chrome.storage.local.set(items);
   if (gen === backupGen) failedCache = { gen: ++backupGen, counts: countFailed(items.backup) };
+  if ('workspaces' in items) stashTitleChanged();
 }
 
 async function getBackup() {

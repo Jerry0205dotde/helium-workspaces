@@ -1447,6 +1447,14 @@ test('Echter Chromium: Titel der Ablage folgt Umbenennen und neuem Schlüssel oh
   const fresh = await b.sw(`await chrome.storage.local.remove('token'); return serial(ensureToken);`);
   assert.notEqual(fresh, token);
   await title(`HWS-Ablage ${fresh} · A neu`);
+  // Import und Löschen schreiben workspaces zusammen mit der Sicherung über setLocal
+  await b.sw(
+    `const { workspaces } = await chrome.storage.local.get('workspaces');
+     const { backup } = await getBackup();
+     await serial(() => setLocal({ backup, workspaces: workspaces.map((w) => (w.id === args[0] ? { ...w, name: 'A importiert' } : w)) }));`,
+    a,
+  );
+  await title(`HWS-Ablage ${fresh} · A importiert`);
   assert.deepEqual(b.errors, [], 'unbehandelte Fehler im Service Worker');
 });
 
