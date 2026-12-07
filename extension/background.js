@@ -134,6 +134,8 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
   if (info.pinned !== undefined || info.groupId !== undefined) scheduleSnapshot();
   else if (info.url) scheduleSnapshot(tab);
   if (info.audible === false) noteSilent(tabId);
+  // Ein entladener Tab lädt wieder: syncMute hat ihn übergangen (#390)
+  if (info.discarded === false) scheduleMute();
   if (info.status === 'complete' && (await unloadLaterIds()).has(tabId)) {
     unloadRestoredSoon(tabId);
     scheduleFeed(); // ein Platz zum Laden ist frei geworden

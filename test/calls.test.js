@@ -306,6 +306,40 @@ test('Wechsel mit „Ablagen stummschalten“: Stummschalten und stashMuted (#34
   assert.ok(peak >= N, `höchstens ${peak} gleichzeitig umgeschaltet statt ${N}`);
 });
 
+test('Wechsel: Speicherzugriffe, die Sicherung liest jeden Speicher einmal (#390)', async () => {
+  const N = 20;
+  const env = await setup({ workspaces: { A: many('a', N), B: many('b', N) } });
+  const { b, w, win, ids } = env;
+  await w.settle();
+  const snap = spy(w, 'snapshot');
+  for (const name of ['B', 'A']) {
+    const n = counter(b);
+    await ok(w.request({ type: 'switch', windowId: win, wsId: ids[name] }));
+    await w.settle();
+    assert.equal(snap.calls, name === 'B' ? 1 : 2, 'Testfehler: nicht genau eine Sicherung je Wechsel');
+    const counts = { localGet: n('storage.local.get'), sessionGet: n('storage.session.get'), sessionSet: n('storage.session.set') };
+    // Vor #390: 9 × storage.local.get, 9 × storage.session.get und 5 × storage.session.set
+    within(counts, { localGet: 7, sessionGet: 8, sessionSet: 3 });
+  }
+});
+
+test('Wechsel mit „Ablagen stummschalten“: entladene Tabs nicht umgeschaltet (#390)', async () => {
+  const N = 20;
+  const env = await setup({ workspaces: { A: many('a', N), B: many('b', N) } });
+  const { b, w, win, ids } = env;
+  await ok(w.request({ type: 'muteStash', on: true }));
+  await ok(w.request({ type: 'unloadAfter', minutes: 5 }));
+  await ok(w.request({ type: 'switch', windowId: win, wsId: ids.B }));
+  await w.advance(6 * MIN);
+  assert.ok(many('a', N).every((x) => where(env, x).tab.discarded), 'Testfehler: nicht alle entladen');
+  const n = counter(b);
+  await ok(w.request({ type: 'switch', windowId: win, wsId: ids.A }));
+  await w.settle();
+  // Die Tabs von B stumm, von A nur der gezeigte, der dafür lädt. Vor #390: 2 × N
+  within({ muteCalls: n('tabs.update', (id, p) => !!p && 'muted' in p) }, { muteCalls: N + 1 });
+  assert.ok(many('b', N).every((x) => where(env, x).tab.mutedInfo?.muted));
+});
+
 test('Entlade-Wecker ohne Fälliges: kein Lauf, bis die erste Ablage fällig ist (#348)', async () => {
   const env = await setup({ workspaces: { A: many('a', 5), B: ['b1'] } });
   const { b, w, win, ids } = env;

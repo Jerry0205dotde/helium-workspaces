@@ -7,6 +7,9 @@
 // liegen oder die Option aus ist, und nur, solange sie noch von ihr stumm sind: Von Hand
 // stummgeschaltete Tabs bleiben stumm. Läuft nach jeder Aktion und jedem Abgleich und
 // kurz nachdem ein Tab außerhalb der Hauptfenster entsteht oder dorthin kommt.
+// Entladene Tabs (discarded) spielt nichts ab: Sie werden erst umgeschaltet, wenn sie wieder
+// laden (tabs.onUpdated mit discarded: false, scheduleMute). Bis dahin bleibt ein von ihr stummer
+// entladener Tab in stashMuted, auch in einem Hauptfenster (#390).
 const mutedByUs = (t) => !!t.mutedInfo?.muted && t.mutedInfo.reason === 'extension' && t.mutedInfo.extensionId === chrome.runtime.id;
 
 async function syncMute() {
@@ -22,15 +25,12 @@ async function syncMute() {
     const mute = [];
     for (const t of muteStash ? [...stash.values()].flatMap(stashTabsOf) : []) {
       if (ours.has(t.id) && mutedByUs(t)) keep.add(t.id);
-      else if (!t.mutedInfo?.muted) mute.push(chrome.tabs.update(t.id, { muted: true }).then((r) => r && keep.add(t.id), () => {}));
+      else if (!t.mutedInfo?.muted && !t.discarded) mute.push(chrome.tabs.update(t.id, { muted: true }).then((r) => r && keep.add(t.id), () => {}));
     }
     await Promise.all(mute);
-    await Promise.all(
-      [...stash.values(), ...mains]
-        .flatMap((w) => w.tabs)
-        .filter((t) => ours.has(t.id) && !keep.has(t.id) && mutedByUs(t))
-        .map((t) => chrome.tabs.update(t.id, { muted: false }).catch(() => {})),
-    );
+    const unmute = [...stash.values(), ...mains].flatMap((w) => w.tabs).filter((t) => ours.has(t.id) && !keep.has(t.id) && mutedByUs(t));
+    for (const t of unmute) if (t.discarded) keep.add(t.id);
+    await Promise.all(unmute.filter((t) => !t.discarded).map((t) => chrome.tabs.update(t.id, { muted: false }).catch(() => {})));
     // Nur bei Änderung schreiben, nicht nach jedem Umbenennen oder Umsortieren (#344)
     if (keep.size !== ours.size || [...keep].some((id) => !ours.has(id))) await chrome.storage.local.set({ stashMuted: [...keep] });
   } catch (e) {
@@ -39,9 +39,11 @@ async function syncMute() {
 }
 
 // Öffnet ein Tab in einer Ablage einen neuen (etwa über target=_blank) oder zieht man
-// einen Tab hinein, wäre der sonst bis zur nächsten Aktion hörbar
+// einen Tab hinein, wäre der sonst bis zur nächsten Aktion hörbar. Ebenso ein entladener Tab,
+// der wieder lädt: in einer Ablage noch nicht stumm, in einem Hauptfenster noch stumm (#390).
 async function scheduleMute() {
-  if ((await chrome.storage.local.get('muteStash')).muteStash) debounce('mute', 300, syncMute);
+  const { muteStash, stashMuted = [] } = await chrome.storage.local.get(['muteStash', 'stashMuted']);
+  if (muteStash || stashMuted.length) debounce('mute', 300, syncMute);
 }
 
 // Tabs eines Workspace, die gerade Ton abspielen (angeheftete gehören zu keinem). Chromium

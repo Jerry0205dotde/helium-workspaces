@@ -259,16 +259,20 @@ async function noteStashes(stash) {
 async function snapshot(gone) {
   // Wechsel, Tab-Transfer, Aufbau einer Ablage, Löschen (deleteWs), Nachlegen (feedInto)
   // oder nach dem Start (restoreStart) noch nicht abgeschlossen
-  const { local, session } = await getMarks();
+  // Vermerke, Konfiguration, Laufzeitzustand, Sicherung, Fenster und Gruppen auf einmal statt
+  // nacheinander (#390)
+  const at = changes;
+  const [local, session, { stash, mains: live }, groupList] = await Promise.all([
+    chrome.storage.local.get([...LOCAL_MARKS, 'workspaces', 'lastWs', 'backup']),
+    chrome.storage.session.get([...SESSION_MARKS, ...SESS_KEYS]),
+    scan(),
+    chrome.tabGroups.query({}),
+  ]);
   if (session.pendingSwitch || local.pendingSwitch || local.pendingStash || local.pendingMove) return false;
   if (local.pendingDelete || local.pendingFeed || session.pendingStart || local.pendingStart) return false;
   const { discarding } = local;
-  const at = changes;
-  const cfg = await getConfig();
-  const s = await sess();
-  const scanned = changes;
-  const { stash, mains: live } = await scan();
-  const groupList = await chrome.tabGroups.query({});
+  const cfg = await getConfig(local);
+  const s = await sess(session);
   // Ein schließendes Fenster verliert seine Tabs einzeln: stattdessen sein Abbild sichern
   const mains = live.map((w) => (isClosing(w.id) && image.get(w.id)?.win) || w);
   const imageGroups = live.filter((w) => isClosing(w.id)).flatMap((w) => [...(image.get(w.id)?.groups || [])]);
@@ -282,9 +286,9 @@ async function snapshot(gone) {
   if (!gone) {
     remember(live, groupList, true);
     // Seit scan() eingetroffene Adressänderungen (imageTab) nicht mit live überschreiben
-    if (changes > scanned) refreshImageNow();
+    if (changes > at) refreshImageNow();
   }
-  const { backup } = await getBackup();
+  const backup = local.backup || {};
   const groups = new Map([...(gone?.groups || []), ...imageGroups, ...groupList.map((g) => [g.id, g])]);
 
   for (const ws of cfg.workspaces) {

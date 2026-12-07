@@ -246,3 +246,46 @@ test('Mit „Ablagen stummschalten“ zählt die Ablage nicht für 🔇, das Hau
   await ok(env.w.request({ type: 'unmute', wsId: env.ids.A }));
   assert.equal(muted(env, 'a2'), false);
 });
+
+test('Entladene Tabs schaltet syncMute erst um, wenn sie wieder laden (#390)', async () => {
+  const env = await setup(SPEC);
+  const { b, w } = env;
+  const callsFor = (from, name) => muteCalls(env).filter((c) => b.calls.indexOf(c) >= from && c.args[0] === where(env, name).tab.id);
+
+  // Eine entladene, noch laute Ablage: Einschalten der Option schaltet nur die geladenen stumm
+  await b.chrome.tabs.discard(where(env, 'b1').tab.id);
+  await w.settle();
+  let from = b.calls.length;
+  await option(env, true);
+  assert.deepEqual(callsFor(from, 'b1'), []);
+  assert.equal(muted(env, 'b1'), false);
+  assert.equal(muted(env, 'b2'), true);
+  // Lädt er in der Ablage wieder, ist er gleich stumm
+  await b.chrome.tabs.reload(where(env, 'b1').tab.id);
+  await w.settle();
+  assert.equal(where(env, 'b1').tab.discarded, false);
+  assert.equal(muted(env, 'b1'), true);
+  assert.equal(reason(env, 'b1'), 'extension');
+
+  // Ein von ihr stummer Tab, entladen wie vom Entlade-Wecker (discard() schaltet ihn wieder stumm)
+  await switchTo(env, 'B');
+  await w.eval(`serial(async () => discard(await chrome.tabs.get(${where(env, 'a3').tab.id})))`);
+  assert.equal(where(env, 'a3').tab.discarded, true);
+  assert.equal(muted(env, 'a3'), true);
+  // Zurückgeholt bleibt er entladen und stumm, ohne Aufruf, aber in stashMuted
+  from = b.calls.length;
+  await switchTo(env, 'A');
+  assert.equal(where(env, 'a3').stash, false);
+  assert.equal(where(env, 'a3').tab.discarded, true);
+  assert.deepEqual(callsFor(from, 'a3'), []);
+  assert.ok(b.local.data.stashMuted.includes(where(env, 'a3').tab.id));
+  // Auch ohne die Option: Sobald er wieder lädt, bekommt er seinen Ton zurück
+  await option(env, false);
+  assert.ok(b.local.data.stashMuted.includes(where(env, 'a3').tab.id));
+  await b.chrome.tabs.update(where(env, 'a3').tab.id, { active: true });
+  await w.settle();
+  assert.equal(where(env, 'a3').tab.discarded, false);
+  assert.equal(muted(env, 'a3'), false);
+  assert.deepEqual(b.local.data.stashMuted, []);
+  check(env, ALL);
+});
