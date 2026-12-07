@@ -174,16 +174,17 @@ const adoptable = (all) => [...all.mains, ...all.stashes];
 // danach ein Hauptfenster bleibt, das auch seine angehefteten Tabs hat. Die hat eine alte
 // Ablage nur in Helium ab 0.22, das sie in jedes Fenster legt (#265). Sonst bleibt das Fenster
 // Hauptfenster, etwa das einzige, wenn es beim Import aus dem Popup-Fenster minimiert ist (#380).
-// Bleibt sonst keines, zuerst das mit den meisten angehefteten Tabs. Ergebnis: Fenster → Art.
+// Bleibt sonst keines, zuerst das mit den meisten angehefteten Tabs, dann ein übernommenes.
+// Ergebnis: Fenster → Art.
 function planGone(all, adopt) {
   const adopted = new Set(adopt.values());
-  const pins = (w) => w.tabs.filter((t) => t.pinned).map(urlOf);
+  const pins = (w) => w.tabs.filter((t) => t.pinned).map((t) => ({ url: urlOf(t) }));
   const kind = (w) => (w.state !== 'minimized' ? null : adopted.has(w) ? 'stash' : movableTabsOf(w).every(isNewTab) ? 'close' : null);
   const stays = all.mains.filter((w) => !kind(w));
   const gone = new Map();
-  const candidates = all.mains.filter(kind).sort((a, b) => pins(b).length - pins(a).length);
+  const candidates = all.mains.filter(kind).sort((a, b) => pins(b).length - pins(a).length || adopted.has(b) - adopted.has(a));
   for (const w of candidates) {
-    if (stays.some((m) => pins(w).every((u) => pins(m).includes(u)))) gone.set(w, kind(w));
+    if (stays.some((m) => !missingIn(pins(w), pins(m)).length)) gone.set(w, kind(w));
     else stays.push(w);
   }
   return gone;

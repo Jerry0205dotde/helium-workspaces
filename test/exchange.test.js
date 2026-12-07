@@ -677,6 +677,19 @@ test('Ersetzen bei minimiertem Hauptfenster mit nur einer neuen Tab-Seite: Das F
   check(now, { X: ['x1', { url: 'x2', group: 'G', color: 'pink' }, { url: 'x3', group: 'G', color: 'pink' }], Y: ['y1'], pinned: ['p1', 'p9'] });
 });
 
+test('Ersetzen schließt kein minimiertes Fenster, das einen angehefteten Tab öfter hat als das Hauptfenster (#380)', async () => {
+  const env = await fresh();
+  const { b } = env;
+  await b.chrome.tabs.create({ windowId: b.mains()[0].id, url: url('p1'), pinned: true });
+  const extra = b.createWindow({ url: NEWTAB, state: 'minimized' });
+  for (let i = 0; i < 2; i++) await b.chrome.tabs.create({ windowId: extra.id, url: url('p1'), pinned: true });
+  await env.w.settle();
+
+  await importFromPopup(env, REPLACEMENT);
+  assert.ok(b.windows.some((w) => w.id === extra.id), 'das Fenster mit dem doppelten angehefteten Tab wurde geschlossen');
+  assert.deepEqual(b.local.data.backupPinned.map((e) => e.url).sort(), ['p1', 'p1', 'p9'].map(url));
+});
+
 // Fehlen im übernommenen Fenster mehr Tabs, als gleichzeitig laden dürfen, kommt der Rest
 // nach und nach und fehlt nicht in der Sicherung (#184)
 test('Ersetzen: Ein übernommenes Fenster bekommt auch die zurückgestellten fehlenden Tabs (#184)', async () => {
