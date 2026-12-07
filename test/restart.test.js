@@ -1128,6 +1128,67 @@ test('Nach einem Browserstart zeigt der Wechsel den zuletzt aktiven Tab des Work
   }
 });
 
+// Aus der Sicherung laden höchstens LOAD_AT_ONCE Tabs gleichzeitig, der Rest kommt nach later.
+// Der zuletzt aktive Tab belegt trotzdem gleich einen Platz, auch als achter von acht. Die
+// zurückgestellten davor kommen beim Nachlegen vor ihn, nicht dahinter (#383).
+test('Zuletzt aktiver Tab hinter dem sechsten übersteht den Neuaufbau aus der Sicherung (#383)', async () => {
+  const many = Array.from({ length: 8 }, (_, i) => `m${i + 1}`);
+  const spec = { workspaces: { A: ['a1'], B: many } };
+  const active = (b, id) => b.windows.find((x) => x.id === id).tabs.find((t) => t.active)?.url;
+  for (const how of ['x', 'start', 'switch']) {
+    const env = await setup(spec);
+    const { b, ids } = env;
+    await ok(env.w.request({ type: 'switch', windowId: env.win, wsId: ids.B }));
+    // Aktivieren allein schreibt die Sicherung nicht (#349), erst die nächste Änderung
+    await b.chrome.tabs.update(where(env, 'm8').tab.id, { active: true });
+    await b.chrome.tabs.create({ windowId: env.win, url: url('x0'), active: false });
+    await env.w.settle();
+    await b.chrome.tabs.remove(where(env, 'x0').tab.id);
+    await env.w.settle();
+    if (how === 'x') await b.chrome.windows.remove(env.win);
+    else if (how === 'switch') await ok(env.w.request({ type: 'switch', windowId: env.win, wsId: ids.A }));
+    await env.w.settle();
+    // x: Schließen per X, Chromium stellt nur die Ablage von A wieder her und der Abgleich baut
+    // das Hauptfenster neu auf. start: Start mit neuer Tab-Seite, B entsteht beim Start.
+    // switch: Start mit neuer Tab-Seite in A, B entsteht beim Wechsel aus der Sicherung.
+    b.restart(how === 'x' ? {} : { restore: 'none' });
+    b.holdLoads = true;
+    await b.startWorker('startup').settle();
+    let main = b.mains()[0].id;
+    if (how === 'switch') {
+      assert.equal(shows(env, main), 'A', how);
+      await ok(env.w.request({ type: 'switch', windowId: main, wsId: ids.B }));
+    }
+    assert.equal(shows(env, main), 'B', how);
+    assert.equal(active(b, main), url('m8'), `${how}: zuletzt aktiver Tab nicht aktiv`);
+    // Angelegt vor m6 und m7, die zurückgestellt waren (Tab-IDs steigen)
+    const id = (n) => where(env, n).tab.id;
+    assert.ok(id('m8') < id('m6') && id('m8') < id('m7'), `${how}: Testfehler, nichts zurückgestellt`);
+    b.releaseLoads();
+    await env.w.settle();
+    main = b.mains()[0].id;
+    assert.equal(active(b, main), url('m8'), `${how}: nach dem Nachlegen`);
+    assert.equal(!!where(env, 'm8').tab.discarded, false, `${how}: zuletzt aktiver Tab entladen`);
+    check(env, { A: ['a1'], B: many });
+    const order = b.windows.find((x) => x.id === main).tabs.map((t) => t.url);
+    assert.deepEqual(order, many.map(url), `${how}: Reihenfolge`);
+    const marked = [...b.local.data.backup[ids.B].shown, ...b.local.data.backup[ids.B].stash].filter((e) => e.a);
+    assert.deepEqual(marked.map((e) => e.url), [url('m8')], `${how}: Markierung in der Sicherung`);
+  }
+});
+
+// recreate legt den markierten Eintrag x gleich an, das x davor und m3 kommen nach later.
+// Aus stash gestrichen wird das unmarkierte x, sonst ginge die Markierung verloren (#383).
+test('Zurückstellen streicht bei gleicher Adresse nicht den zuletzt aktiven Eintrag (#383)', async () => {
+  const env = await setup({ workspaces: { A: ['a1'] } });
+  const e = (n, a) => ({ url: url(n), ...(a ? { a: true } : {}) });
+  const backup = { w: { shown: [], stash: [e('m1'), e('x'), e('m3'), e('x', true)] } };
+  const later = [e('x'), e('m3')];
+  const b = JSON.parse(env.w.eval(`(() => { const b = ${JSON.stringify(backup)}; addLater(b, 'w', ${JSON.stringify(later)}, 'saved'); return JSON.stringify(b.w); })()`));
+  assert.deepEqual(b.stash, [e('m1'), e('x', true)]);
+  assert.deepEqual(b.later, later);
+});
+
 // Nach Schließen per X stellt Chromium nur eine Ablage wieder her, der Abgleich baut das
 // Hauptfenster aus der Sicherung neu auf (#351)
 test('Schließen per X und Neustart: das neu aufgebaute Hauptfenster zeigt den zuletzt aktiven Tab (#351)', async () => {

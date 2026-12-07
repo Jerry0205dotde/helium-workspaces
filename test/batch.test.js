@@ -356,6 +356,8 @@ test('Wechsel weg, bevor mehr als die leere neue Tab-Seite angelegt ist: die zur
   const { b } = env;
   // Die Sicherung von B beginnt mit einer neuen Tab-Seite (vor #219 so abgelegt)
   const saved = b.local.data.backup[env.ids.B];
+  // Ohne Markierung des zuletzt aktiven Tabs wie vor #351: Der käme sonst gleich mit (#383)
+  for (const e of saved.stash) delete e.a;
   saved.stash = [{ url: NEWTAB }, ...saved.stash];
   b.restart({ restore: 'none' });
   b.holdLoads = true;

@@ -33,6 +33,21 @@ async function groupEntry(tabIds, windowId, e, groupId = null) {
   return gid;
 }
 
+// Tabs, vor denen zurückgestellte Einträge (at) angelegt werden (#383). Nur in
+// storage.session: Nach einem Browserstart vergibt Chromium die IDs neu.
+async function addAnchor(tabId) {
+  const { laterAnchors = [] } = await chrome.storage.session.get('laterAnchors');
+  if (!laterAnchors.includes(tabId)) await chrome.storage.session.set({ laterAnchors: [...laterAnchors, tabId].slice(-20) });
+}
+
+// { index } für den Tab zu Eintrag e: die Stelle seines gemerkten Tabs (at), wenn der noch
+// nicht angeheftet in windowId liegt, sonst {} (hinten anhängen)
+async function anchorIndex(e, windowId, anchors) {
+  if (!e.at || !anchors.includes(e.at)) return {};
+  const t = await chrome.tabs.get(e.at).catch(() => null);
+  return t && t.windowId === windowId && !t.pinned ? { index: t.index } : {};
+}
+
 // Legt gesicherte Tabs neu an (nur nötig, wenn ihr Fenster nicht mehr existiert).
 // Gibt die neuen Tab-IDs und die Einträge zurück, die nicht angelegt werden konnten.
 // Lässt sich eine Gruppe nicht anlegen, werden ihre Tabs wieder geschlossen und
@@ -51,6 +66,9 @@ async function groupEntry(tabIds, windowId, e, groupId = null) {
 // einen): Die übrigen Einträge kommen nach later, samt den URLs ihrer Geschwister wie bei
 // failed. Der Aufrufer bewahrt sie mit keepLater auf, feedLater legt sie nach und nach an.
 // active: der Tab zum zuletzt aktiven Eintrag (a: true), sofern er angelegt ist (#351).
+// Beim Aufbau aus der Sicherung (ohne join) kommt dieser Eintrag nie nach later, sondern
+// belegt einen der LOAD_AT_ONCE Plätze, auch hinter schon zurückgestellten Einträgen (#383).
+// Die zurückgestellten davor merken sich seinen Tab (at), feedLater legt sie vor ihm an.
 async function recreate(list, windowId, pinned = false, join = false, have = [], gone = [], onFail = null, onOpen = null) {
   const ids = [];
   const failed = [];
@@ -58,6 +76,21 @@ async function recreate(list, windowId, pinned = false, join = false, have = [],
   let active = null; // Tab zum Eintrag mit a: true (#351)
   const groups = new Map();
   const used = new Set(); // in diesem Aufruf belegte Gruppen gehören zu einer anderen Sicherung
+  const ai = pinned || join ? -1 : list.findIndex((e, i) => e.a && e.url && !gone.includes(i));
+  // Ein abgebrochener Aufruf legt den aktiven Eintrag außer der Reihe an, sein Tab steht dann
+  // als letzter in have. Passt dessen Adresse zum aktiven Eintrag, aber nicht zu dem, den er
+  // der Reihe nach bekäme, gehört er dem aktiven.
+  let haveActive = null;
+  if (ai >= 0 && have.length) {
+    const before = list.slice(0, ai).filter((e, i) => e.url && !gone.includes(i));
+    const last = have.at(-1);
+    if (have.length <= before.length && urlOf(last) === list[ai].url && urlOf(last) !== before[have.length - 1].url) {
+      haveActive = last;
+      have = have.slice(0, -1);
+    }
+  }
+  // Nur beim Nachlegen und erneuten Versuch (join) vor den gemerkten Tab
+  const anchors = join && list.some((e) => e.at) ? (await chrome.storage.session.get('laterAnchors')).laterAnchors || [] : [];
   let n = 0;
   for (const [i, e] of list.entries()) {
     if (!e.url) continue;
@@ -65,19 +98,25 @@ async function recreate(list, windowId, pinned = false, join = false, have = [],
       failed.push(pinned ? e : failedEntry(e, list));
       continue;
     }
-    let t = have[n];
-    if (!t && !pinned && (later.length || (ids.length && (await restoredLoading()).n >= LOAD_AT_ONCE))) {
+    let t = i === ai && haveActive ? haveActive : have[n];
+    // Vor dem aktiven Eintrag bleibt ihm ein Platz frei
+    const free = i < ai ? LOAD_AT_ONCE - 1 : LOAD_AT_ONCE;
+    if (!t && !pinned && i !== ai && (later.length || (ids.length && (await restoredLoading()).n >= free))) {
       later.push(failedEntry(e, list));
       continue;
     }
     n++;
     if (!t) {
-      t = await openEntry(e, { windowId, pinned }, list, failed);
+      t = await openEntry(e, { windowId, pinned, ...(await anchorIndex(e, windowId, anchors)) }, list, failed);
       if (!t) {
         await onFail?.(i, e);
         continue;
       }
       await onOpen?.(i, t);
+    }
+    if (i === ai && later.length) {
+      for (const [k, x] of later.entries()) later[k] = { ...x, at: t.id };
+      await addAnchor(t.id);
     }
     ids.push(t.id);
     if (e.a) active ??= t.id;
@@ -167,11 +206,12 @@ async function keepLater(wsId, later, from = null) {
 function addLater(backup, wsId, later, from = null) {
   const b = (backup[wsId] ??= { stash: [], shown: [] });
   const old = b.later || [];
-  // Von hinten durchsuchen: zurückgestellt wird immer das Ende der Liste
+  // Von hinten durchsuchen: zurückgestellt wird das Ende der Liste. Nur der zuletzt aktive
+  // Eintrag (a: true) kann dahinter angelegt sein (#383): Er ist nie gemeint.
   const pool = from === 'saved' ? [old, (b.stash ??= []), (b.shown ??= [])] : from === 'shown' ? [(b.shown ??= [])] : [];
   for (const e of [...later].reverse()) {
     for (const arr of pool) {
-      const i = arr.findLastIndex((a) => a.url === e.url);
+      const i = arr.findLastIndex((a) => a.url === e.url && !a.a === !e.a);
       if (i >= 0) {
         arr.splice(i, 1);
         break;
@@ -279,6 +319,8 @@ async function feedInto(ws, windowId, have = [], gone = []) {
     if (r.later.length) b.later = r.later;
     else delete b.later;
     if (r.failed.length) b.failed = [...(b.failed || []), ...r.failed];
+    // Die neuen Tabs fehlen danach in later und stehen erst nach snapshot() in der Sicherung
+    await markSnapshotDue();
     await setLocal({ backup, pendingFeed: null });
   }
   await chrome.storage.local.remove('pendingFeed');
