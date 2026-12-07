@@ -14,6 +14,9 @@
 // daran bleiben in der Inkognito-Sitzung.
 
 const INCOGNITO = !!chrome.extension?.inIncognitoContext;
+// Kanal, über den der Service Worker die Ablage-Seiten ihren Titel neu lesen lässt (core.js,
+// stash.js). Die Inkognito-Instanz hat einen eigenen, damit sie nur ihre eigenen Ablagen erreicht.
+const STASH_TITLE = INCOGNITO ? 'stash-title-incognito' : 'stash-title';
 // Aus dem normalen Profil übernommen, wenn eine Inkognito-Sitzung beginnt
 const INCOGNITO_SEED = ['workspaces', 'token', 'muteStash', 'unloadAfter'];
 
@@ -56,8 +59,6 @@ function useIncognitoStorage(init) {
     if (init) await start(db);
     return db;
   });
-  // Ersetzt storage.onChanged für die Seiten (stash.js)
-  const channel = new BroadcastChannel('incognito-storage');
 
   // Die Teile der chrome.storage-Schnittstelle, die die Erweiterung benutzt. Werte gehen wie
   // dort als JSON hinein, getBytesInUse fehlt (sessionUsage schätzt dann).
@@ -77,32 +78,21 @@ function useIncognitoStorage(init) {
     },
     async set(items) {
       const tx = (await ready).transaction(name, 'readwrite');
-      const changes = {};
       for (const [k, v] of Object.entries(items)) {
-        if (v === undefined) continue;
-        const value = JSON.parse(JSON.stringify(v));
-        tx.objectStore(name).put(value, k);
-        changes[k] = { newValue: value };
+        if (v !== undefined) tx.objectStore(name).put(JSON.parse(JSON.stringify(v)), k);
       }
       await done(tx);
-      channel.postMessage({ changes, name });
     },
     async remove(keys) {
       const tx = (await ready).transaction(name, 'readwrite');
-      const changes = {};
-      for (const k of [].concat(keys)) {
-        tx.objectStore(name).delete(k);
-        changes[k] = {};
-      }
+      for (const k of [].concat(keys)) tx.objectStore(name).delete(k);
       await done(tx);
-      channel.postMessage({ changes, name });
     },
   });
 
   const replace = (key, value) => Object.defineProperty(chrome.storage, key, { value, configurable: true });
   replace('local', area('local'));
   replace('session', area('session'));
-  replace('onChanged', { addListener: (fn) => channel.addEventListener('message', (e) => fn(e.data.changes, e.data.name)) });
 }
 
 // Vor allen anderen Skripten, die den Speicher benutzen: im Service Worker als erstes von

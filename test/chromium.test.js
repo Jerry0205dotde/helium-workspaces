@@ -1409,6 +1409,47 @@ test('Echter Chromium: Export meldet Erfolg erst nach dem Speichern, einen verwe
   assert.deepEqual(b.errors, [], 'unbehandelte Fehler im Service Worker');
 });
 
+// Die Ablage-Seite braucht für ihren Titel nur workspaces und token. Sie hört nicht auf
+// storage.onChanged, das ihr bei jeder Sicherung die ganze Sicherung schickte und sie bei jedem
+// Tab-Klick weckte, sondern auf eine leere Nachricht des Service Workers (#388). Umbenennen und
+// ein neuer Schlüssel erreichen den Titel trotzdem.
+test('Echter Chromium: Titel der Ablage folgt Umbenennen und neuem Schlüssel ohne storage.onChanged (#388)', { skip: !bin && 'CHROME ist nicht gesetzt', timeout: 120000 }, async (t) => {
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'hws-title-'));
+  const b = new Chromium(bin, profile, EXT);
+  t.after(async () => {
+    await b.kill();
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+  });
+  await b.launch();
+  await waitFor(async () => {
+    const s = await b.sw('return (await chrome.storage.session.get("windowWs")).windowWs;');
+    assert.ok(s && Object.keys(s).length, 'noch kein Hauptfenster zugeordnet');
+  });
+  const { a, token } = await b.sw(`
+    const a = (await getConfig()).workspaces[0].id;
+    await userAction(() => updateWs(a, { name: 'A' }));
+    await userAction(() => createWs('B'));
+    const B = (await getConfig()).workspaces.find((w) => w.name === 'B');
+    const { mains } = await scan();
+    // Ohne Tabs bekommt A keine Ablage
+    await chrome.tabs.create({ windowId: mains[0].id, url: 'about:blank#a0' });
+    await userAction(() => switchTo(mains[0].id, B.id));
+    return { a, token: await serial(ensureToken) };
+  `);
+  const url = `chrome-extension://${b.extId}/stash.html#${a}`;
+  const inPage = (expression) => b.withPage(url, async (s) => (await b.send('Runtime.evaluate', { expression, returnByValue: true }, s)).result.value);
+  const title = (want) => waitFor(async () => assert.equal(await inPage('document.title'), want));
+  await title(`HWS-Ablage ${token} · A`);
+  assert.equal(await inPage('chrome.storage.onChanged.hasListeners()'), false, 'die Ablage-Seite hört auf storage.onChanged');
+
+  await b.sw(`await userAction(() => updateWs(args[0], { name: 'A neu' }));`, a);
+  await title(`HWS-Ablage ${token} · A neu`);
+  const fresh = await b.sw(`await chrome.storage.local.remove('token'); return serial(ensureToken);`);
+  assert.notEqual(fresh, token);
+  await title(`HWS-Ablage ${fresh} · A neu`);
+  assert.deepEqual(b.errors, [], 'unbehandelte Fehler im Service Worker');
+});
+
 // Für Inkognito zugelassen (#250): Die Inkognito-Instanz übernimmt die Workspaces des Profils
 // ohne Tabs und wechselt dort mit eigenen Inkognito-Ablagen. Weder ihre Tabs noch ihre
 // Änderungen erreichen den Speicher des Profils, auch nicht nach dem Neuladen der Erweiterung.
