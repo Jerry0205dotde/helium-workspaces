@@ -17,19 +17,33 @@ if (TAB_CONTEXT) Object.assign(MENUS, { tabMove: tr('menuTabMove'), tabGroup: tr
 const CONTEXTS = ['page', 'frame', 'selection', 'link', 'editable', 'image', 'video', 'audio', 'action'];
 const contextsOf = (kind) => (kind === 'link' ? ['link'] : kind.startsWith('tab') ? [TAB_CONTEXT] : CONTEXTS);
 
+// „Link in Workspace öffnen“ nur auf Links, die ein Tab laden kann: Auf javascript:-Links
+// lehnt tabs.create ab, nachdem openLinkInWs schon eine Ablage angelegt hat (#384)
+// file: lädt tabs.create ohne Dateizugriff nicht, ftp: kann Chrome nicht mehr laden
+const LINK_PATTERNS = ['http://*/*', 'https://*/*'];
+const menuOf = (kind) => ({ contexts: contextsOf(kind), ...(kind === 'link' && { targetUrlPatterns: LINK_PATTERNS }) });
+const isLinkUrl = (url) => {
+  try {
+    return ['http:', 'https:'].includes(new URL(url).protocol);
+  } catch {
+    return false;
+  }
+};
+const menuFailed = (e) => console.warn('[workspaces] Menüaktion fehlgeschlagen', e);
+
 async function buildMenus() {
   const cfg = await getConfig();
   // Nur die eigenen Wurzeleinträge samt Untereinträgen: removeAll() entfernt auch die
   // Einträge der anderen Instanz, Profil oder Inkognito (#287)
   await Promise.all(Object.keys(MENUS).map((kind) => chrome.contextMenus.remove(kind).catch(() => {})));
   for (const [kind, title] of Object.entries(MENUS)) {
-    chrome.contextMenus.create({ id: kind, title, contexts: contextsOf(kind), visible: kind !== 'group' });
+    chrome.contextMenus.create({ id: kind, title, ...menuOf(kind), visible: kind !== 'group' });
     for (const ws of cfg.workspaces) {
       chrome.contextMenus.create({
         id: `${kind}:${ws.id}`,
         parentId: kind,
         title: `${ws.emoji ? ws.emoji + ' ' : ''}${ws.name}`,
-        contexts: contextsOf(kind),
+        ...menuOf(kind),
       });
     }
   }
@@ -80,14 +94,15 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   const wsId = id.slice(kind.length + 1);
   if (!wsId || !Object.hasOwn(MENUS, kind)) return;
   if (kind === 'link') {
-    // Nichts aus privaten Fenstern in die normalen Workspaces (und ihre Sicherung) übernehmen
-    // und keine Seiten der Erweiterung, etwa eine zweite Ablage-Seite
+    // Nichts aus privaten Fenstern in die normalen Workspaces (und ihre Sicherung) übernehmen.
+    // Nur Links, die ein Tab laden kann, also keine javascript:-Links (#384) und keine Seiten
+    // der Erweiterung, etwa eine zweite Ablage-Seite
     const url = info.linkUrl;
-    if (!url || !!tab?.incognito !== INCOGNITO || isOwnPage(url, chrome.runtime.getURL(''))) return;
-    userAction(() => openLinkInWs(url, wsId, tab?.windowId));
+    if (!isLinkUrl(url) || !!tab?.incognito !== INCOGNITO) return;
+    userAction(() => openLinkInWs(url, wsId, tab?.windowId)).catch(menuFailed);
     return;
   }
   const group = kind === 'group' || kind === 'tabGroup';
   if (kind === 'tabGroup' && !(tab?.groupId >= 0)) return;
-  if (tab) userAction(() => moveTabToWs(tab.id, wsId, group));
+  if (tab) userAction(() => moveTabToWs(tab.id, wsId, group)).catch(menuFailed);
 });
