@@ -630,6 +630,66 @@ test('Umstieg: Eine alte Ablage mit neuer Tab-Seite wird übernommen, die Tab-Se
   assert.deepEqual(b.tabsByUrl(url('b1')).map((t) => t.id), [b1], 'b1 wurde neu angelegt');
 });
 
+// Die Exportseite läuft in einem eigenen Popup-Fenster. Ist das einzige Hauptfenster dabei
+// minimiert, ist es keine alte Ablage: Es bleibt Hauptfenster samt angehefteten Tabs (#380)
+const importFromPopup = async (env, file) => {
+  const { b } = env;
+  const popup = b.createWindow({ url: `${b.origin}transfer.html`, type: 'popup' });
+  await env.w.settle();
+  const res = plain(await ok(env.w.request({ type: 'import', text: JSON.stringify(file), mode: 'replace', confirmed: true }, popup.tabs[0].id)));
+  await b.chrome.windows.remove(popup.id);
+  await env.w.settle();
+  return res;
+};
+
+test('Ersetzen bei minimiertem Hauptfenster: Das übernommene Fenster bleibt Hauptfenster samt angehefteten Tabs (#380)', async () => {
+  const env = await setup(SPEC);
+  const { b } = env;
+  const file = await request(env, { type: 'export' });
+  const main = b.mains()[0];
+  const pinned = main.tabs.filter((t) => t.pinned).map((t) => t.id);
+  await b.chrome.windows.update(main.id, { state: 'minimized' });
+  await env.w.settle();
+
+  const res = await importFromPopup(env, file);
+  assert.equal(res.closed, 0);
+  const now = envOf(b);
+  assert.equal(b.stashOf(main), null, 'das Hauptfenster wurde zur Ablage');
+  assert.deepEqual(b.mains().map((w) => w.id), [main.id], 'ein neues Hauptfenster ist entstanden');
+  assert.equal(shows(now, main.id), 'A');
+  assert.deepEqual(main.tabs.filter((t) => t.pinned).map((t) => t.id), pinned, 'angeheftete Tabs wurden neu angelegt');
+  assert.deepEqual(b.local.data.backupPinned.map((e) => e.url), SPEC.pinned.map(url));
+  check(now, ALL, { allowNewTab: false });
+  await cycle(now, ['B', 'C', 'A'], ALL);
+});
+
+test('Ersetzen bei minimiertem Hauptfenster mit nur einer neuen Tab-Seite: Das Fenster bleibt offen (#380)', async () => {
+  const env = await fresh();
+  const { b } = env;
+  const main = b.mains()[0];
+  await b.chrome.windows.update(main.id, { state: 'minimized' });
+  await env.w.settle();
+
+  await importFromPopup(env, REPLACEMENT);
+  const now = envOf(b);
+  assert.ok(b.windows.some((w) => w.id === main.id), 'das Hauptfenster wurde geschlossen');
+  assert.deepEqual(b.mains().map((w) => w.id), [main.id], 'ein neues Hauptfenster ist entstanden');
+  check(now, { X: ['x1', { url: 'x2', group: 'G', color: 'pink' }, { url: 'x3', group: 'G', color: 'pink' }], Y: ['y1'], pinned: ['p1', 'p9'] });
+});
+
+test('Ersetzen schließt kein minimiertes Fenster, das einen angehefteten Tab öfter hat als das Hauptfenster (#380)', async () => {
+  const env = await fresh();
+  const { b } = env;
+  await b.chrome.tabs.create({ windowId: b.mains()[0].id, url: url('p1'), pinned: true });
+  const extra = b.createWindow({ url: NEWTAB, state: 'minimized' });
+  for (let i = 0; i < 2; i++) await b.chrome.tabs.create({ windowId: extra.id, url: url('p1'), pinned: true });
+  await env.w.settle();
+
+  await importFromPopup(env, REPLACEMENT);
+  assert.ok(b.windows.some((w) => w.id === extra.id), 'das Fenster mit dem doppelten angehefteten Tab wurde geschlossen');
+  assert.deepEqual(b.local.data.backupPinned.map((e) => e.url).sort(), ['p1', 'p1', 'p9'].map(url));
+});
+
 // Fehlen im übernommenen Fenster mehr Tabs, als gleichzeitig laden dürfen, kommt der Rest
 // nach und nach und fehlt nicht in der Sicherung (#184)
 test('Ersetzen: Ein übernommenes Fenster bekommt auch die zurückgestellten fehlenden Tabs (#184)', async () => {

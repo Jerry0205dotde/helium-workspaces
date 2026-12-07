@@ -167,18 +167,31 @@ function planAdopt(data, wins) {
 // Fenster, die übernommen werden können: Hauptfenster und Ablagen
 const adoptable = (all) => [...all.mains, ...all.stashes];
 
-// Eine alte leere Ablage, etwa nach dem Umstieg auf die feste ID (Chromium ersetzt die
-// Ablage-Seite der alten ID durch eine neue Tab-Seite): minimiert, ohne eigene Tabs außer
-// neuen Tab-Seiten. Angeheftete Tabs hat sie nur in Helium ab 0.22, das sie in jedes Fenster
-// legt (#265); sie gehen beim Schließen nicht verloren, weil ein anderes Fenster sie auch hat.
-function oldEmptyStash(w, wins) {
-  if (w.state !== 'minimized' || !movableTabsOf(w).every(isNewTab)) return false;
-  const elsewhere = new Set(wins.filter((x) => x !== w).flatMap((x) => x.tabs.filter((t) => t.pinned).map(urlOf)));
-  return w.tabs.every((t) => !t.pinned || elsewhere.has(urlOf(t)));
+// Minimierte Hauptfenster, die beim Ersetzen verschwinden. Ein übernommenes wird wieder zur
+// Ablage ('stash'), etwa eine alte Ablage nach dem Umstieg auf die feste ID. Eine alte leere
+// Ablage wird geschlossen ('close'): nicht übernommen, ohne eigene Tabs außer neuen Tab-Seiten
+// (Chromium ersetzt die Ablage-Seite der alten ID durch eine neue Tab-Seite). Beides nur, wenn
+// danach ein Hauptfenster bleibt, das auch seine angehefteten Tabs hat. Die hat eine alte
+// Ablage nur in Helium ab 0.22, das sie in jedes Fenster legt (#265). Sonst bleibt das Fenster
+// Hauptfenster, etwa das einzige, wenn es beim Import aus dem Popup-Fenster minimiert ist (#380).
+// Bleibt sonst keines, zuerst das mit den meisten angehefteten Tabs, dann ein übernommenes.
+// Ergebnis: Fenster → Art.
+function planGone(all, adopt) {
+  const adopted = new Set(adopt.values());
+  const pins = (w) => w.tabs.filter((t) => t.pinned).map((t) => ({ url: urlOf(t) }));
+  const kind = (w) => (w.state !== 'minimized' ? null : adopted.has(w) ? 'stash' : movableTabsOf(w).every(isNewTab) ? 'close' : null);
+  const stays = all.mains.filter((w) => !kind(w));
+  const gone = new Map();
+  const candidates = all.mains.filter(kind).sort((a, b) => pins(b).length - pins(a).length || adopted.has(b) - adopted.has(a));
+  for (const w of candidates) {
+    if (stays.some((m) => !missingIn(pins(w), pins(m)).length)) gone.set(w, kind(w));
+    else stays.push(w);
+  }
+  return gone;
 }
 
-// Ein übernommenes Fenster, das danach den Workspace zeigt: weder Ablage noch minimiert
-const showsAdopted = (win) => win.state !== 'minimized' && !win.tabs.some(isStashTab);
+// Ein übernommenes Fenster, das danach den Workspace zeigt: weder Ablage noch wird es eine
+const showsAdopted = (win, gone) => !gone.has(win) && !win.tabs.some(isStashTab);
 
 // Tabs, die beim Ersetzen in übernommenen Fenstern offen bleiben (zählt wie collectAll)
 const keptIn = (adopt) => [...adopt.values()].reduce((n, w) => n + movableTabsOf(w).filter(urlOf).length, 0);
@@ -300,11 +313,11 @@ async function arrangeAdopted(entries, win) {
 
 // Macht die übernommenen Fenster zu Fenstern der neuen Workspaces (ids wie data.workspaces).
 // Eine Ablage bleibt Ablage, ihre Ablage-Seite zeigt danach auf den neuen Workspace (#248).
-// Ein minimiertes Fenster wird wieder zur Ablage, etwa eine alte Ablage nach dem Umstieg;
-// ein sichtbares zeigt den Workspace. Die offenen Tabs bekommen Reihenfolge und Gruppen der
-// Datei (arrangeAdopted). Fehlende Tabs werden in later vorgemerkt und danach über feedLater
-// angelegt (#184, #234).
-async function adoptWindows(data, ids, adopt, stamp) {
+// Ein minimiertes Fenster wird wieder zur Ablage, soweit planGone das vorsieht (gone), etwa
+// eine alte Ablage nach dem Umstieg; jedes andere zeigt den Workspace. Die offenen Tabs
+// bekommen Reihenfolge und Gruppen der Datei (arrangeAdopted). Fehlende Tabs werden in later
+// vorgemerkt und danach über feedLater angelegt (#184, #234).
+async function adoptWindows(data, ids, adopt, gone, stamp) {
   const s = await sess();
   for (const [i, win] of adopt) {
     const id = ids[i];
@@ -316,10 +329,11 @@ async function adoptWindows(data, ids, adopt, stamp) {
       await saveSess(s);
       await chrome.tabs.update(st.id, { url: `${urlOf(st).split('#')[0]}#${id}` });
       await rememberStashWin(win.id, id, stashTabsOf(win).map((t) => t.id));
-    } else if (win.state === 'minimized') {
+    } else if (gone.has(win)) {
       delete s.windowWs[win.id];
       await saveSess(s);
       await moving(() => chrome.tabs.create({ windowId: win.id, url: `${STASH_PAGE}#${id}`, index: 0, active: true }));
+      await rememberStashWin(win.id, id, stashTabsOf(win).map((t) => t.id));
     } else {
       s.windowWs[win.id] = id;
       await saveSess(s);
@@ -346,18 +360,12 @@ function projectImport(data, all, plan, mode, settings, extOrigin, adopt) {
   };
   let list;
   if (mode === 'replace') {
-    const shown = [...adopt].filter(([, w]) => showsAdopted(w)).map(([i]) => i);
+    const gone = planGone(all, adopt);
+    const shown = [...adopt].filter(([, w]) => showsAdopted(w, gone)).map(([i]) => i);
     let target = data.workspaces.findIndex((_, i) => !shown.includes(i));
     if (target < 0) target = 0;
     const adopted = new Set(adopt.values());
-    // Wie in importExchange: Ein geschlossenes Fenster bürgt nicht für die übrigen
-    const rest = adoptable(all);
-    let extraWins = 0;
-    for (const w of all.mains) {
-      if (adopted.has(w)) continue;
-      if (oldEmptyStash(w, rest)) rest.splice(rest.indexOf(w), 1);
-      else extraWins++;
-    }
+    const extraWins = all.mains.filter((w) => !adopted.has(w) && !gone.has(w)).length;
     list = data.workspaces.map((imp, i) => {
       const entries = [...importEntries(imp.tabs, 'i0')];
       const win = adopt.get(i);
@@ -509,20 +517,18 @@ async function importExchange(text, mode, confirmed) {
       const { sw, showing } = windowsOf(id, s, all.stash, all.mains);
       if (showing.some((w) => adoptedWins.has(w.id)) || (sw && adoptedWins.has(sw.id))) saved.set(id, backupOf(sw, showing, all.groups, s.lastTab[id], backup[id]));
     }
-    await adoptWindows(data, ids, adopt, stamp);
+    const gone = planGone(all, adopt);
+    await adoptWindows(data, ids, adopt, gone, stamp);
     // Erst die übrigen Fenster zu einem neuen Workspace wechseln, den noch kein übernommenes
     // Fenster zeigt, dann die alten löschen. Eine alte leere Ablage wird geschlossen.
-    const shown = [...adopt].filter(([, w]) => showsAdopted(w)).map(([i]) => ids[i]);
+    const shown = [...adopt].filter(([, w]) => showsAdopted(w, gone)).map(([i]) => ids[i]);
     const target = ids.find((id) => !shown.includes(id)) ?? ids[0];
     const taken = [...adopt.values()];
     // Die neuen Tab-Seiten alter leerer Ablagen zählen nicht als geschlossene Tabs
     let blanks = 0;
-    // Ein geschlossenes Fenster bürgt nicht mehr für die angehefteten Tabs der übrigen
-    const rest = adoptable(all);
     for (const w of all.mains) {
       if (taken.includes(w)) continue;
-      if (oldEmptyStash(w, rest)) {
-        rest.splice(rest.indexOf(w), 1);
+      if (gone.has(w)) {
         blanks += movableTabsOf(w).length;
         const s = await sess();
         delete s.windowWs[w.id];
