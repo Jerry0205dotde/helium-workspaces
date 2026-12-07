@@ -481,6 +481,28 @@ test('Rückgängig nach dem Ersetzen holt auch den Workspace des übernommenen F
   assert.deepEqual(urls, ['a1', 'a2', 'a3', 'a4'].map(url));
 });
 
+test('Rückgängig nach dem Ersetzen: Eine übernommene Ablage behält ihre noch ungesicherte Änderung (#385)', async () => {
+  const env = await setup({ workspaces: { A: ['a1'], B: ['b1', 'b2', 'b3'] } });
+  const { b, ids } = env;
+  const at = where(env, 'b3');
+  assert.equal(at.stash, true, 'Testfehler: b3 liegt nicht in einer Ablage');
+  // Eine reine Adressänderung sichert erst nach bis zu 15 s, der Import kommt davor
+  await b.chrome.tabs.update(at.tab.id, { url: url('b9') });
+  assert.ok(!b.local.data.backup[ids.B].stash.some((e) => e.url === url('b9')), 'Testfehler: schon gesichert');
+  const file = fileOf([{ name: 'A', color: '#abcdef', tabs: [tab('a1')] }, { name: 'B', color: '#abcdef', tabs: ['b1', 'b2', 'b9', 'b4'].map((n) => tab(n)) }]);
+  await importFile(env, file, 'replace', true);
+  const now = envOf(b);
+  const stash = b.windows.find((w) => w.id === at.tab.windowId);
+  assert.equal(stash && b.stashOf(stash), now.ids.B, 'Ablage von B wurde nicht übernommen');
+
+  await request(now, { type: 'undoDelete' });
+  await now.w.settle();
+  const old = b.local.data.workspaces.find((w) => w.id === ids.B);
+  assert.ok(old, 'B nicht zurückgeholt');
+  const saved = (x) => [...(x.shown || []), ...(x.stash || [])].map((e) => e.url);
+  assert.deepEqual(saved(b.local.data.backup[ids.B]), ['b1', 'b2', 'b9'].map(url));
+});
+
 test('Nach dem Ersetzen hat das Importfenster wieder den Fokus, seine Meldung bleibt sichtbar', async () => {
   // Frisches Profil mit einer geöffneten Seite: Der angezeigte Workspace hat noch keine Ablage
   const env = await fresh();

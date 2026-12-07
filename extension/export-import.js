@@ -499,14 +499,15 @@ async function importExchange(text, mode, confirmed) {
     adoptedIds = [...adopt.keys()].map((i) => ids[i]);
     await setLocal({ backup, workspaces: cfg.workspaces, ...(plan.pinnedAdd.length ? { pinnedLater: nextPinned } : {}) });
     await buildMenus();
-    // Zeigt ein übernommenes Hauptfenster einen alten Workspace, gehören dessen Tabs danach
-    // zum neuen. Für „Rückgängig“ zählt der Stand des alten von vorher (#342).
+    // Zeigt ein übernommenes Hauptfenster einen alten Workspace oder ist seine Ablage
+    // übernommen, gehören dessen Tabs danach zum neuen. Für „Rückgängig“ zählt der Stand des
+    // alten von vorher (#342, #385).
     const s = await sess();
     const adoptedWins = new Set([...adopt.values()].map((w) => w.id));
     const saved = new Map();
     for (const id of oldIds) {
       const { sw, showing } = windowsOf(id, s, all.stash, all.mains);
-      if (showing.some((w) => adoptedWins.has(w.id))) saved.set(id, backupOf(sw, showing, all.groups, s.lastTab[id], backup[id]));
+      if (showing.some((w) => adoptedWins.has(w.id)) || (sw && adoptedWins.has(sw.id))) saved.set(id, backupOf(sw, showing, all.groups, s.lastTab[id], backup[id]));
     }
     await adoptWindows(data, ids, adopt, stamp);
     // Erst die übrigen Fenster zu einem neuen Workspace wechseln, den noch kein übernommenes
