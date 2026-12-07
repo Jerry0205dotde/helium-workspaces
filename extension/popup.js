@@ -95,35 +95,46 @@ async function run(busyText, failText, fn, { close = false, focus } = {}) {
   }
 }
 
+// Hinweis mit role="alert" oder "status" (#397), gezeigt, solange data gesetzt ist. Ein Screenreader
+// sagt ihn bei jeder Änderung seines Inhalts an, render() läuft aber nach jeder Aktion. Deshalb nur
+// neu füllen, wenn sich data geändert hat, sonst käme dieselbe Warnung nach jedem Klick noch einmal.
+function fillAlert(box, data, make) {
+  const key = data ? JSON.stringify(data) : '';
+  if (box.dataset.shown === key) return;
+  box.dataset.shown = key;
+  box.hidden = !key;
+  box.replaceChildren(...(key ? make() : []));
+}
+
 // Hinweis, solange die Sicherung nicht gespeichert werden kann
 function renderBackupError() {
   const e = state.backupError;
-  backupErrorEl.hidden = !e;
-  if (!e) return backupErrorEl.replaceChildren();
-  const since = new Date(e.since).toLocaleString(tr('lang'), { dateStyle: 'short', timeStyle: 'short' });
-  backupErrorEl.replaceChildren(
-    el('p', 'msg', tr('backupFailingSince', since)),
-    el('p', null, tr('backupFailingHint')),
-    el('p', 'detail', errorText(e.message)),
-  );
+  fillAlert(backupErrorEl, e, () => {
+    const since = new Date(e.since).toLocaleString(tr('lang'), { dateStyle: 'short', timeStyle: 'short' });
+    return [
+      el('p', 'msg', tr('backupFailingSince', since)),
+      el('p', null, tr('backupFailingHint')),
+      el('p', 'detail', errorText(e.message)),
+    ];
+  });
 }
 
 // Hinweis, wenn die letzte automatische Sicherung als Datei gescheitert ist
 function renderAutoError() {
   const e = state.autoBackupError;
-  autoErrorEl.hidden = !e;
-  if (!e) return autoErrorEl.replaceChildren();
-  const at = new Date(e.at).toLocaleString(tr('lang'), { dateStyle: 'short', timeStyle: 'short' });
-  // Von selbst käme die nächste Sicherung erst nach dem eingestellten Abstand
-  const now = btn('btn', tr('backupNow'), 'backup-now');
-  now.addEventListener('click', () =>
-    run(tr('backingUp'), tr('backupNowFailed'), () => send({ type: 'autoBackupNow' }), { focus: ['backup-now', 'transfer'] }));
-  autoErrorEl.replaceChildren(
-    el('p', 'msg', tr('autoFailed', at)),
-    el('p', null, tr('autoFailedHint')),
-    linkedText('detail', errorText(e.message)),
-    now,
-  );
+  fillAlert(autoErrorEl, e, () => {
+    const at = new Date(e.at).toLocaleString(tr('lang'), { dateStyle: 'short', timeStyle: 'short' });
+    // Von selbst käme die nächste Sicherung erst nach dem eingestellten Abstand
+    const now = btn('btn', tr('backupNow'), 'backup-now');
+    now.addEventListener('click', () =>
+      run(tr('backingUp'), tr('backupNowFailed'), () => send({ type: 'autoBackupNow' }), { focus: ['backup-now', 'transfer'] }));
+    return [
+      el('p', 'msg', tr('autoFailed', at)),
+      el('p', null, tr('autoFailedHint')),
+      linkedText('detail', errorText(e.message)),
+      now,
+    ];
+  });
 }
 
 // Einmaliger Hinweis, solange die automatische Sicherung aus ist. Die Standardeinstellung
@@ -182,8 +193,10 @@ const installCmd = (args) => `cd ${kwin.dir ? shellWord(kwin.dir) : FIND_REPO} &
 // Hinweis, wenn das KWin-Skript die Ablagen nicht verstecken kann (#353), mit fertigem Befehl
 // und Knopf zum Kopieren
 function renderKwinHint() {
-  kwinHintEl.hidden = !kwin;
-  if (!kwin) return kwinHintEl.replaceChildren();
+  fillAlert(kwinHintEl, kwin, kwinHint);
+}
+
+function kwinHint() {
   const [msg, hint, cmd] = {
     notLoaded: [tr('kwinNotLoaded'), tr('kwinNotLoadedHint'), installCmd('')],
     keyUnknown: [tr('kwinKeyUnknown'), tr('kwinKeyUnknownHint'), installCmd(kwin.token)],
@@ -198,7 +211,7 @@ function renderKwinHint() {
     ));
   const line = el('div', 'cmd-line');
   line.append(code, copy);
-  kwinHintEl.replaceChildren(el('p', 'msg', msg), el('p', null, hint), line);
+  return [el('p', 'msg', msg), el('p', null, hint), line];
 }
 
 // Speicher für den Laufzeitzustand: Warnung ab 98 %, sonst ein Hinweis, wenn der Browser
@@ -206,16 +219,14 @@ function renderKwinHint() {
 function renderStorage() {
   const st = state.storage;
   const show = !!st && (st.full || st.tight);
-  storageEl.hidden = !show;
-  if (!show) return storageEl.replaceChildren();
-  const percent = Math.min(100, Math.floor((st.used / st.quota) * 100));
-  const size = Math.round(st.quota / (1024 * 1024));
-  storageEl.className = st.full ? 'error' : 'warning';
-  storageEl.replaceChildren(
-    ...(st.full
+  const percent = show && Math.min(100, Math.floor((st.used / st.quota) * 100));
+  const size = show && Math.round(st.quota / (1024 * 1024));
+  fillAlert(storageEl, show && { full: st.full, tight: st.tight, percent, size }, () => {
+    storageEl.className = st.full ? 'error' : 'warning';
+    return st.full
       ? [el('p', 'msg', tr('storageFull', percent)), el('p', null, tr('storageFullHint')), ...(st.tight ? [el('p', 'detail', tr('storageFullUpdate'))] : [])]
-      : [el('p', 'msg', tr('storageTight', size)), el('p', null, tr('storageTightHint')), el('p', 'detail', tr('storageUsed', percent))]),
-  );
+      : [el('p', 'msg', tr('storageTight', size)), el('p', null, tr('storageTightHint')), el('p', 'detail', tr('storageUsed', percent))];
+  });
 }
 
 // Wie lange ein Workspace nicht gezeigt sein muss, bis seine Tabs entladen werden

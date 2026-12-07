@@ -257,6 +257,26 @@ class Page {
     return r.result.value;
   }
 
+  // Hell oder dunkel wie die Einstellung des Systems (prefers-color-scheme)
+  scheme(value) {
+    return this.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] });
+  }
+
+  // Kontrast der Schrift eines Elements zu seinem Hintergrund nach WCAG 2, auf zwei Stellen
+  // gerundet. Der Hintergrund ist der des nächsten Vorfahren, der einen hat (#397)
+  contrast(selector) {
+    return this.eval(`(() => {
+      const rgb = (c) => c.match(/[\\d.]+/g).map(Number);
+      const lum = (c) => rgb(c).slice(0, 3).map((v) => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+        .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const e = document.querySelector(${JSON.stringify(selector)});
+      let bg = e;
+      while (getComputedStyle(bg).backgroundColor === 'rgba(0, 0, 0, 0)') bg = bg.parentElement;
+      const [a, b] = [lum(getComputedStyle(e).color), lum(getComputedStyle(bg).backgroundColor)].sort((x, y) => y - x);
+      return Math.round(((a + 0.05) / (b + 0.05)) * 100) / 100;
+    })()`);
+  }
+
   // Wartet, bis keine Antwort mehr aussteht, die Seite nicht gesperrt ist und auch
   // nachgelagerte Zeitgeber (setTimeout 0) gelaufen sind
   async idle() {

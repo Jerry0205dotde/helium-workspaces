@@ -391,3 +391,21 @@ test('Exportieren / Importieren zeigt den Befehl mit dem Schlüssel auch ohne na
     await p.close();
   }
 });
+
+test('Kontrast hell und dunkel mindestens 4,5:1 auf den gefüllten Knöpfen (#397)', { skip }, async () => {
+  const env = await setup({ workspaces: { A: ['a1'] } });
+  const p = await browser.open('transfer.html', env);
+  try {
+    // Den roten Knopf zeigt die Seite erst bei der Nachfrage zum Ersetzen
+    await p.eval(`(() => { const b = document.createElement('button'); b.className = 'btn danger'; b.id = 'probe'; b.textContent = 'Ersetzen'; document.querySelector('main').append(b); })()`);
+    for (const scheme of ['light', 'dark']) {
+      await p.scheme(scheme);
+      for (const sel of ['#export', '#probe']) {
+        const ratio = await p.contrast(sel);
+        assert.ok(ratio >= 4.5, `${scheme} ${sel}: ${ratio}:1`);
+      }
+    }
+  } finally {
+    await p.close();
+  }
+});

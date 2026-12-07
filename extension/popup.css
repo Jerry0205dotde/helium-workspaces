@@ -9,12 +9,14 @@
   --danger: #d33;
   --focus: #2563eb;
   --warn: #b45309;
+  --on-fill: #fff;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #2b2b2b;
     --fg: #ececec;
-    --muted: #a0a0a0;
+    /* Mindestens 4,5:1 auch auf --active und --hover (#397) */
+    --muted: #b0b0b0;
     --hover: #383838;
     --active: #3a4252;
     --border: #444444;
@@ -22,6 +24,8 @@
     --danger: #ff6b6b;
     --focus: #8ab4f8;
     --warn: #fbbf24;
+    /* Schrift auf gefüllten Knöpfen: Weiß hätte auf --danger nur 2,8:1 (#397) */
+    --on-fill: #1a1a1a;
   }
 }
 * { box-sizing: border-box; }
@@ -139,7 +143,7 @@ li.drop-after { box-shadow: inset 0 -2px 0 var(--fg); }
 }
 .btn:hover { background: var(--hover); }
 .btn.danger { color: var(--danger); }
-.btn.danger.confirm { background: var(--danger); color: #fff; border-color: var(--danger); }
+.btn.danger.confirm { background: var(--danger); color: var(--on-fill); border-color: var(--danger); }
 .btn:disabled { opacity: .4; cursor: default; }
 .add {
   width: 100%;
