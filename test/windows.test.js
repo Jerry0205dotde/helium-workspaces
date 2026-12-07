@@ -319,6 +319,53 @@ test('Geschlossenes Zweitfenster mit Strg+Shift+T zurückgeholt: es zeigt wieder
   check(env, { ...ALL, A: [...SPEC.workspaces.A, 'b2'], B: [] });
 });
 
+// Ein neues Fenster ordnet der Abgleich erst nach 800 ms zu. Eine Aktion davor zieht ihn vor,
+// sonst gälte das Fenster als lastWs und seine Tabs kämen in dessen Ablage (#379)
+// busy: Eine andere Aufgabe hält die Warteschlange auf, der Zeitgeber des Abgleichs läuft ab,
+// während das Tastenkürzel noch dahinter wartet
+for (const busy of [false, true]) {
+test(`Mit Strg+Shift+T zurückgeholtes Fenster, sofort per Tastenkürzel gewechselt${busy ? ', Warteschlange belegt' : ''}: seine Tabs bleiben in ihrem Workspace (#379)`, async () => {
+  const env = await setup(SPEC);
+  const { b, w, win, ids } = env;
+  // Fenster 2 zeigt A, das erste Fenster (mit den angehefteten Tabs) zuletzt B
+  await ok(w.request({ type: 'switch', windowId: win, wsId: ids.B }));
+  const win2 = await newWindow(env);
+  await ok(w.request({ type: 'switch', windowId: win2, wsId: ids.A }));
+  await ok(w.request({ type: 'switch', windowId: win, wsId: ids.C }));
+  await ok(w.request({ type: 'switch', windowId: win, wsId: ids.B }));
+  await b.chrome.windows.remove(win2);
+  await w.settle();
+
+  b.now += 60000;
+  const win3 = b.reopenClosed();
+  assert.equal(where(env, 'a1').win.id, win3);
+  if (busy) w.eval('serial(() => new Promise((r) => setTimeout(r, 1000)))');
+  b.fire('commands.onCommand', 'switch-3', { id: b.windows.find((x) => x.id === win3).tabs[0].id, windowId: win3 });
+  await w.settle();
+  assert.equal(shows(env, win3), 'C');
+  assert.equal(shows(env, win), 'B');
+  assert.equal(where(env, 'a1').ws, ids.A);
+  check(env, ALL);
+});
+}
+
+test('Popup gleich nach Strg+Shift+T: der Workspace des zurückgeholten Fensters ist markiert (#379)', async () => {
+  const env = await setup(SPEC);
+  const { b, w, win, ids } = env;
+  const win2 = await newWindow(env);
+  await ok(w.request({ type: 'switch', windowId: win2, wsId: ids.B }));
+  await b.chrome.windows.remove(win);
+  await w.settle();
+
+  b.now += 60000;
+  const win3 = b.reopenClosed();
+  let reply = null;
+  w.send({ type: 'state', windowId: win3 }).then((r) => (reply = r));
+  await w.settle({ until: 100 });
+  assert.ok(reply, 'keine Antwort vom Service Worker');
+  assert.equal(reply.result.current, ids.A);
+});
+
 test('Letztes Fenster per X geschlossen: nach dem Start ist alles wieder da', async () => {
   const env = await setup(SPEC);
   const { b, w, win, ids } = env;
