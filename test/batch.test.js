@@ -362,10 +362,12 @@ test('Wechsel weg, bevor mehr als die leere neue Tab-Seite angelegt ist: die zur
   await b.startWorker('startup').advance(1000);
   const main = b.mains()[0].id;
   assert.equal(shows(env, main), 'A');
-  // Die sechs Tabs von A laden noch: Von B entsteht nur die neue Tab-Seite
+  // Die sechs Tabs von A laden noch: Von B entstehen nur die neue Tab-Seite und der zuletzt
+  // aktive Tab b1, der immer gleich angelegt wird (#383)
+  assert.equal(saved.stash.find((e) => e.a)?.url, url('b1'), 'Testfehler: b1 ist nicht markiert');
   await request(env, { type: 'switch', windowId: main, wsId: env.ids.B });
   assert.equal(shows(env, main), 'B');
-  assert.deepEqual(b.local.data.backup[env.ids.B].later.map((e) => e.url), [url('b1'), url('b2')]);
+  assert.deepEqual(b.local.data.backup[env.ids.B].later.map((e) => e.url), [url('b2')]);
   await request(env, { type: 'switch', windowId: main, wsId: env.ids.A });
   assert.deepEqual(b.tabsByUrl(NEWTAB), []);
   assert.deepEqual(backupOf(env).filter((u) => u !== NEWTAB), [url('b1'), url('b2')], 'zurückgestellte Tabs von B verloren');

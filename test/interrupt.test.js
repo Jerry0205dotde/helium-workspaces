@@ -103,6 +103,57 @@ for (const link of [false, true]) {
   });
 }
 
+// Der zuletzt aktive Tab entsteht beim Aufbau aus der Sicherung gleich, auch hinter schon
+// zurückgestellten Einträgen, also außer der Reihe (#383). Abgebrochen erkennt der Abgleich
+// ihn trotzdem als angelegt: Kein Tab fehlt oder steht doppelt da, die Reihenfolge stimmt.
+const MANY = { A: ['a1'], B: Array.from({ length: 8 }, (_, i) => `m${i + 1}`) };
+// B zeigen, m8 aktiv und in der Sicherung markiert
+async function lastActive8() {
+  const env = await setup({ workspaces: MANY });
+  await ok(env.w.request({ type: 'switch', windowId: env.win, wsId: env.ids.B }));
+  await env.b.chrome.tabs.update(where(env, 'm8').tab.id, { active: true });
+  await env.b.chrome.tabs.create({ windowId: env.win, url: url('x0'), active: false });
+  await env.w.settle();
+  await env.b.chrome.tabs.remove(where(env, 'x0').tab.id);
+  await env.w.settle();
+  return env;
+}
+everywhere('Neuaufbau nach Schließen per X, zuletzt aktiv der achte Tab (#383)', {
+  make: async () => {
+    const env = await lastActive8();
+    await env.b.closeWindowByX(env.win);
+    await env.w.settle();
+    env.b.restart();
+    env.b.holdLoads = true;
+    return env;
+  },
+  wake: false,
+  act: (env) => env.b.startWorker('startup'),
+  outcomes: { vollständig: MANY },
+  opts: { allowNewTab: false },
+  done: (env) => {
+    assert.equal(shows(env, env.b.mains()[0].id), 'B');
+    check(env, MANY, { allowNewTab: false });
+  },
+});
+everywhere('Wechsel aus der Sicherung, zuletzt aktiv der achte Tab (#383)', {
+  make: async () => {
+    const env = await lastActive8();
+    await ok(env.w.request({ type: 'switch', windowId: env.win, wsId: env.ids.A }));
+    await env.w.settle();
+    env.b.restart({ restore: 'none' });
+    await env.b.startWorker('startup').settle();
+    env.b.holdLoads = true;
+    return env;
+  },
+  act: (env) => env.w.send({ type: 'switch', windowId: env.b.mains()[0].id, wsId: env.ids.B }),
+  outcomes: { 'unverändert oder gewechselt': MANY },
+  done: (env) => {
+    assert.equal(shows(env, env.b.mains()[0].id), 'B');
+    check(env, MANY);
+  },
+});
+
 const MERGED = { ...ALL, A: [...SPEC.workspaces.A, 'a4', 'a5'], B: [...SPEC.workspaces.B, 'b3'], pinned: ['p1', 'p2'] };
 everywhere('Import mit Zusammenführen', {
   // Der eigene Export mit weiteren Tabs

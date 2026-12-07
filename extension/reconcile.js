@@ -650,7 +650,12 @@ async function resumeStart() {
     let i = 0;
     for (const t of tabs) {
       while (gone.includes(i)) i++;
-      if (urlOf(t) !== list[i]?.url) break;
+      if (urlOf(t) !== list[i]?.url) {
+        // recreate legt den zuletzt aktiven Eintrag außer der Reihe an, hinter den anderen (#383)
+        const ai = list.findIndex((e, k) => e.a && e.url && !gone.includes(k));
+        if (ai > i && urlOf(t) === list[ai].url) have.push(t);
+        break;
+      }
       have.push(t);
       i++;
     }
