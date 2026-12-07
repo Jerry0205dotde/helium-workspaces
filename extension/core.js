@@ -12,6 +12,7 @@ const ownTabs = new Set();
 // Führt fn aus, während die Tab-Ereignisse die eigenen Änderungen übergehen. thenSnapshot: Der
 // Aufrufer ruft danach snapshot() und movedSaved() auf, die das Abbild ohnehin auffrischen (#345)
 async function moving(fn, thenSnapshot = false) {
+  if (!switching) movingWinChanges.clear();
   switching++;
   try {
     return await fn();
@@ -19,6 +20,7 @@ async function moving(fn, thenSnapshot = false) {
     switching--;
     if (!switching && changedMoving && !thenSnapshot) {
       changedMoving = false;
+      movingWinChanges.clear();
       snapshotSoon();
     }
   }
@@ -79,8 +81,23 @@ function stashTitleChanged() {
 // Popup keine Hinweise auf install.sh, etwa in der Erweiterung aus dem Chrome Web Store (#357).
 const NATIVE_HOST = 'helium_workspaces';
 const KEY_RETRY = 10 * 60000;
+// Ab dieser Version tauscht das KWin-Skript Fenster unter Wayland ohne Flackern (#306)
+const KWIN_SWAP_MIN = '0.3.86';
 let delivering = null;
 let deliverNow = false;
+
+async function updateKwinSwap(r) {
+  if (!r?.ok || (!('loaded' in r) && !('session' in r))) return;
+  if (await kwinSwapDisabledKept.get()) return;
+  const on =
+    r.loaded === true &&
+    r.keyKnown !== false &&
+    typeof r.version === 'string' &&
+    !olderVersion(r.version, KWIN_SWAP_MIN) &&
+    r.session === 'wayland';
+  if ((await kwinSwapKept.get()) !== on) await setSession({ kwinSwap: on });
+}
+
 function deliverKey(token, onStart = false) {
   if (!onStart) deliverNow = true;
   delivering ??= (async () => {
@@ -90,8 +107,10 @@ function deliverKey(token, onStart = false) {
         // Ohne Kontakt zum Host bleibt nativeHost, wie es ist
         if (!deliverNow && Date.now() - keyFailedAt < KEY_RETRY) return undefined;
         const r = await chrome.runtime.sendNativeMessage(NATIVE_HOST, { key: token });
-        if (r?.ok) await chrome.storage.session.set({ keyDelivered: token });
-        else {
+        if (r?.ok) {
+          await chrome.storage.session.set({ keyDelivered: token });
+          await updateKwinSwap(r);
+        } else {
           console.warn('[workspaces] Schlüssel nicht eingetragen', r);
           await chrome.storage.session.set({ keyFailedAt: Date.now() });
         }
@@ -137,8 +156,11 @@ async function kwinStatus(onStart = false) {
   const host = await deliverKey(token, onStart);
   if (host === false || (onStart && host !== true)) return null;
   const version = chrome.runtime.getManifest().version;
-  let r = await askHost({ status: true, profile: token });
-  if (!r) return null;
+  const status = await askHost({ status: true, profile: token });
+  if (!status) return null;
+  let r = status;
+  // Auch wenn die Reparatur unten scheitert: kwinSwap folgt dem gemeldeten Zustand (#306)
+  await updateKwinSwap(status);
   if (kwinProblem(r, version)) {
     const { repairFailedAt = 0 } = await chrome.storage.session.get('repairFailedAt');
     if (Date.now() - repairFailedAt >= REPAIR_RETRY) {
@@ -147,6 +169,8 @@ async function kwinStatus(onStart = false) {
       if (!fixed || kwinProblem(r, version)) await chrome.storage.session.set({ repairFailedAt: Date.now() });
     }
   }
+  // Nach einer Reparatur der neue Zustand (Antworten ohne loaded/session ändern nichts)
+  if (r !== status) await updateKwinSwap(r);
   const problem = kwinProblem(r, version);
   if (!problem) return null;
   if (problem === 'keyUnknown') return { problem, token };
@@ -189,26 +213,11 @@ async function saveWorkspaces(workspaces) {
   await buildMenus();
 }
 
-// Laufzeitzustand (überlebt Neustarts des Service Workers, nicht des Browsers).
-// prevWs: je Hauptfenster der Workspace, den es vor dem jetzigen zeigte
-const SESS_KEYS = ['windowWs', 'prevWs', 'lastTab', 'tabOrigin'];
-
-// read: SESS_KEYS, schon mit anderem aus storage.session gelesen (snapshot)
-async function sess(read) {
-  const s = read ?? (await chrome.storage.session.get(SESS_KEYS));
-  return { windowWs: s.windowWs || {}, prevWs: s.prevWs || {}, lastTab: s.lastTab || {}, tabOrigin: s.tabOrigin || {} };
-}
-
-async function saveSess(s) {
-  await chrome.storage.session.set(s);
-  windowWsSaved(s.windowWs);
-}
-
 // Ein Wert aus dem Speicher, den häufige Ereignisse brauchen, im Service Worker gehalten statt
 // je Ereignis gelesen (#349): beim ersten Bedarf nach dem Start gelesen, danach von jedem
 // nachgeführt, der ihn schreibt (set, nachdem das Speichern gelang). Nur dieser Service Worker
-// schreibt ihn. Was get liest, während jemand speichert, gilt danach nicht mehr. Ein Schub von
-// Ereignissen gleich nach dem Start liest ihn einmal, nicht je Ereignis.
+// schreibt ihn. Was get liest, während jemand speichert oder löscht, gilt danach nicht mehr.
+// Ein Schub von Ereignissen gleich nach dem Start liest ihn einmal.
 function kept(load) {
   let value;
   let known = false;
@@ -225,7 +234,7 @@ function kept(load) {
       } finally {
         if (loading === p) loading = null;
       }
-      if (g !== gen) return value;
+      if (g !== gen) return known ? value : this.get();
       value = v;
       known = true;
       return v;
@@ -234,8 +243,126 @@ function kept(load) {
       gen++;
       value = v;
       known = true;
+      loading = null;
+    },
+    clear() {
+      gen++;
+      value = undefined;
+      known = false;
+      loading = null;
+    },
+    peek() {
+      return known ? value : undefined;
     },
   };
+}
+
+// Laufzeitzustand (überlebt Neustarts des Service Workers, nicht des Browsers), im Speicher
+// gehalten, damit Wechsel und Tab-Ereignisse ihn nicht je Aufruf neu lesen. Geschrieben nur über
+// saveSess, setSession und removeSession. prevWs: je Hauptfenster der Workspace, den es vor dem
+// jetzigen zeigte. swappedTo: altes Hauptfenster → Fenster, das es nach einem Fenstertausch ersetzt
+const SESS_KEYS = ['windowWs', 'prevWs', 'lastTab', 'tabOrigin', 'swappedTo'];
+const sessKept = kept(async () => {
+  const s = await chrome.storage.session.get(SESS_KEYS);
+  return {
+    windowWs: s.windowWs || {},
+    prevWs: s.prevWs || {},
+    lastTab: s.lastTab || {},
+    tabOrigin: s.tabOrigin || {},
+    swappedTo: s.swappedTo || {},
+  };
+});
+
+// read: SESS_KEYS, schon mit anderem aus storage.session gelesen (snapshot)
+async function sess(read) {
+  const s = read ?? (await sessKept.get());
+  return {
+    windowWs: { ...s.windowWs },
+    prevWs: { ...s.prevWs },
+    lastTab: { ...s.lastTab },
+    tabOrigin: { ...s.tabOrigin },
+    swappedTo: { ...s.swappedTo },
+  };
+}
+
+async function saveSess(s) {
+  await setSession(s);
+}
+
+// Metadaten der Ablagen und Hauptfenster, Ton-Optionen und KWin-Tauschfähigkeit im Speicher
+// gehalten. setLocal, setSession und removeSession führen sie nach dem Speichern nach.
+const stashMetaKept = kept(async () => {
+  const { stashWins, backupWindows } = await chrome.storage.local.get(['stashWins', 'backupWindows']);
+  return { stashWins: stashWins || {}, backupWindows: backupWindows || [] };
+});
+async function getStashMeta() {
+  const m = await stashMetaKept.get();
+  return { stashWins: { ...m.stashWins }, backupWindows: [...m.backupWindows] };
+}
+const muteKept = kept(async () => {
+  const { muteStash, stashMuted } = await chrome.storage.local.get(['muteStash', 'stashMuted']);
+  return { muteStash: !!muteStash, stashMuted: stashMuted || [] };
+});
+const kwinSwapKept = kept(async () => !!(await chrome.storage.session.get('kwinSwap')).kwinSwap);
+const kwinSwapDisabledKept = kept(async () => !!(await chrome.storage.session.get('kwinSwapDisabled')).kwinSwapDisabled);
+const keepShownKept = kept(async () => (await chrome.storage.session.get('keepShown')).keepShown ?? null);
+
+function syncSessionCache(items, removed = []) {
+  const has = (k) => !!(items && k in items);
+  if (SESS_KEYS.some((k) => has(k) || removed.includes(k))) {
+    const cur = sessKept.peek();
+    if (cur) {
+      const next = { ...cur };
+      for (const k of SESS_KEYS) {
+        if (has(k)) next[k] = { ...(items[k] || {}) };
+        else if (removed.includes(k)) next[k] = {};
+      }
+      sessKept.set(next);
+    } else sessKept.clear();
+  }
+  if (has('kwinSwap')) kwinSwapKept.set(!!items.kwinSwap);
+  else if (removed.includes('kwinSwap')) kwinSwapKept.set(false);
+  if (has('kwinSwapDisabled')) kwinSwapDisabledKept.set(!!items.kwinSwapDisabled);
+  else if (removed.includes('kwinSwapDisabled')) kwinSwapDisabledKept.set(false);
+  if (has('keepShown')) keepShownKept.set(items.keepShown ?? null);
+  else if (removed.includes('keepShown')) keepShownKept.set(null);
+}
+
+function syncLocalCache(items, removed = []) {
+  const has = (k) => !!(items && k in items);
+  if (has('stashWins') || has('backupWindows') || removed.includes('stashWins') || removed.includes('backupWindows')) {
+    const cur = stashMetaKept.peek();
+    if (cur) {
+      const next = { ...cur };
+      if (has('stashWins')) next.stashWins = { ...(items.stashWins || {}) };
+      else if (removed.includes('stashWins')) next.stashWins = {};
+      if (has('backupWindows')) next.backupWindows = [...(items.backupWindows || [])];
+      else if (removed.includes('backupWindows')) next.backupWindows = [];
+      stashMetaKept.set(next);
+    } else stashMetaKept.clear();
+  }
+  if (has('muteStash') || has('stashMuted') || removed.includes('muteStash') || removed.includes('stashMuted')) {
+    const cur = muteKept.peek();
+    if (cur) {
+      const next = { ...cur };
+      if (has('muteStash')) next.muteStash = !!items.muteStash;
+      else if (removed.includes('muteStash')) next.muteStash = false;
+      if (has('stashMuted')) next.stashMuted = [...(items.stashMuted || [])];
+      else if (removed.includes('stashMuted')) next.stashMuted = [];
+      muteKept.set(next);
+    } else muteKept.clear();
+  }
+}
+
+async function setSession(items) {
+  await chrome.storage.session.set(items);
+  syncSessionCache(items);
+  if ('windowWs' in items) windowWsSaved(items.windowWs);
+}
+
+async function removeSession(keys) {
+  await chrome.storage.session.remove(keys);
+  syncSessionCache(null, Array.isArray(keys) ? keys : [keys]);
 }
 
 // Fenster, die die Erweiterung selbst anlegt (Ablagen in ensureStash), brauchen nicht den
@@ -330,11 +457,16 @@ async function failedCounts() {
 // verwirft failedCounts, was es um ein Speichern herum gelesen hat, und von zwei Speichern
 // zählt das spätere.
 async function setLocal(items) {
-  if (!('backup' in items)) return chrome.storage.local.set(items);
+  if (!('backup' in items)) {
+    await chrome.storage.local.set(items);
+    syncLocalCache(items);
+    return;
+  }
   // Für reconcileDue: ob Tabs zum Nachlegen warten, ohne dafür die ganze Sicherung zu lesen (#349)
   items = { ...items, hasLater: Object.values(items.backup || {}).some((b) => b?.later?.length > 0) };
   const gen = ++backupGen;
   await chrome.storage.local.set(items);
+  syncLocalCache(items);
   if (gen === backupGen) failedCache = { gen: ++backupGen, counts: countFailed(items.backup) };
   if ('workspaces' in items) stashTitleChanged();
 }
@@ -349,7 +481,7 @@ async function getBackup() {
 // Alle Änderungen laufen nacheinander, damit sich nichts überschneidet.
 let queue = Promise.resolve();
 function serial(fn) {
-  const p = queue.then(fn);
+  const p = queue.then(() => fn());
   queue = p.catch((e) => console.error('[workspaces]', e));
   return p;
 }
@@ -363,15 +495,22 @@ function serial(fn) {
 // userActions zählt die eingereihten Aktionen, damit keySwitch() erkennt, ob seit seinem
 // Wechsel eine andere Aktion dazugekommen ist (#300).
 let userActions = 0;
+let nextMuteHint = null;
+function setMuteHint(hint) {
+  nextMuteHint = hint;
+}
 function userAction(fn) {
   userActions++;
   return serial(async () => {
     const { entriesUntil } = await chrome.storage.session.get('entriesUntil');
     if (takeDue('reconcile') || entriesUntil === undefined) await reconcile();
+    nextMuteHint = null;
     try {
       return await fn();
     } finally {
-      await syncMute();
+      const hint = nextMuteHint;
+      nextMuteHint = null;
+      await syncMute(hint);
     }
   });
 }
@@ -461,16 +600,18 @@ const windowsOf = (wsId, s, stash, mains) => ({
 
 // ---------------------------------------------------------------- Tabs bewegen
 
-// Verschiebt Tabs in ihrer Reihenfolge ans Ende von windowId. Gruppen werden als
-// Ganzes verschoben, damit Titel/Farbe erhalten bleiben. Gibt die Tab-IDs zurück.
-async function moveOrdered(tabs, windowId) {
+// Verschiebt Tabs in ihrer Reihenfolge an startIndex (-1 = ans Ende) von windowId.
+// Gruppen werden als Ganzes verschoben, damit Titel/Farbe erhalten bleiben. Gibt die Tab-IDs zurück.
+async function moveOrdered(tabs, windowId, startIndex = -1) {
   const sorted = [...tabs].sort((a, b) => a.index - b.index);
   const ids = [];
   const doneGroups = new Set();
   let seg = [];
+  let at = startIndex;
   const flush = async () => {
     if (seg.length) {
-      await chrome.tabs.move(seg, { windowId, index: -1 });
+      await chrome.tabs.move(seg, { windowId, index: at });
+      if (at >= 0) at += seg.length;
       seg = [];
     }
   };
@@ -480,7 +621,8 @@ async function moveOrdered(tabs, windowId) {
       if (doneGroups.has(t.groupId)) continue;
       await flush();
       doneGroups.add(t.groupId);
-      await chrome.tabGroups.move(t.groupId, { windowId, index: -1 });
+      await chrome.tabGroups.move(t.groupId, { windowId, index: at });
+      if (at >= 0) at += sorted.filter((x) => x.groupId === t.groupId).length;
     } else {
       seg.push(t.id);
     }

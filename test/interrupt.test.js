@@ -291,3 +291,62 @@ everywhere('Wechsel mit Nachlegen aus der Sicherung', {
     check(env, BIG_ALL);
   },
 });
+
+// Pfad 2 (E1 + D): Aktiver Tab in der Mitte mit Gruppen davor und dahinter
+const MID_SPEC = {
+  pinned: ['p1'],
+  workspaces: {
+    A: ['a1', { url: 'a2', group: 'Mathe', color: 'blue' }, { url: 'a3', group: 'Mathe', color: 'blue' }],
+    B: ['b0', { url: 'b1', group: 'G1', color: 'red' }, 'b2', 'b2b', { url: 'b3', group: 'G2', color: 'green' }, 'b4'],
+  },
+};
+const MID_ALL = { ...MID_SPEC.workspaces, pinned: MID_SPEC.pinned };
+everywhere('Wechsel mit aktivem Tab in der Mitte (E1)', {
+  make: async () => {
+    const env = await setup(MID_SPEC);
+    await ok(env.w.request({ type: 'switch', windowId: env.win, wsId: env.ids.B }));
+    await env.b.chrome.tabs.update(where(env, 'b2').tab.id, { active: true });
+    await env.w.settle();
+    await ok(env.w.request({ type: 'switch', windowId: env.win, wsId: env.ids.A }));
+    await env.w.settle();
+    return env;
+  },
+  act: (env) => env.w.send({ type: 'show', windowId: env.win, wsId: env.ids.B }),
+  outcomes: { 'unverändert oder gewechselt': MID_ALL },
+  done: (env) => {
+    assert.equal(shows(env, env.win), 'B');
+    assert.equal(where(env, 'b2').tab.active, true);
+    assert.deepEqual(
+      env.b.windows.find((x) => x.id === env.win).tabs.map((t) => t.url),
+      ['p1', 'b0', 'b1', 'b2', 'b2b', 'b3', 'b4'].map(url),
+    );
+    check(env, MID_ALL);
+  },
+});
+
+// Pfad 1: Fenstertausch (Dreiertausch unter KWin Wayland) an jeder Stelle abgebrochen (#306)
+// b_first vor der eingeklappten Gruppe, damit sie beim Aufbau eingeklappt bleibt
+const SWAP_SPEC = {
+  pinned: ['p1'],
+  workspaces: {
+    A: ['a_first', { url: 'ag1', group: 'Mathe', color: 'blue' }, { url: 'ag2', group: 'Mathe', color: 'blue' }, ...Array.from({ length: 13 }, (_, i) => `a${i}`)],
+    B: ['b_first', { url: 'bg1', group: 'Lesen', color: 'red', collapsed: true }, { url: 'bg2', group: 'Lesen', color: 'red', collapsed: true }, ...Array.from({ length: 13 }, (_, i) => `b${i}`)],
+  },
+};
+const SWAP_ALL = { ...SWAP_SPEC.workspaces, pinned: SWAP_SPEC.pinned };
+for (const sharedPins of [false, true]) {
+  everywhere(`Wechsel per Fenstertausch (${sharedPins ? 'geteilte Pins' : 'Chrome-Pins'})`, {
+    make: async () => {
+      const env = await setup(SWAP_SPEC, { sharedPins });
+      env.b.enableKwin();
+      await env.w.settle();
+      return env;
+    },
+    act: (env) => env.w.send({ type: 'show', windowId: env.b.mains()[0].id, wsId: env.ids.B }),
+    outcomes: { 'unverändert oder getauscht': SWAP_ALL },
+    done: (env) => {
+      assert.equal(shows(env, env.b.mains()[0].id), 'B');
+      check(env, SWAP_ALL);
+    },
+  });
+}

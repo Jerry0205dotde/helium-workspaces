@@ -265,7 +265,7 @@ test('Wechsel und Verschieben: höchstens drei volle Abfragen der Fenster (#345)
     await ok(w.request({ type: 'switch', windowId: win, wsId: ids[name] }));
     await w.settle();
     check(env, spec);
-    within({ windowsGetAll: n('windows.getAll') }, { windowsGetAll: 3 });
+    within({ windowsGetAll: n('windows.getAll') }, { windowsGetAll: 0 });
     const { stashWins, backupWindows } = early(from);
     const saved = b.local.data;
     for (const id of Object.keys(stashWins)) assert.deepEqual(stashWins[id], saved.stashWins[id], `stashWins[${id}]`);
@@ -324,7 +324,7 @@ test('Wechsel mit „Ablagen stummschalten“: Stummschalten und stashMuted (#34
   assert.ok(many('a', N).every((x) => where(env, x).tab.mutedInfo?.muted));
   assert.ok(many('b', N).every((x) => !where(env, x).tab.mutedInfo?.muted));
   const counts = { muteCalls: mute.calls, windowsGetAll: n('windows.getAll'), stashMuted: n('storage.local.set', (o) => 'stashMuted' in o) };
-  within(counts, { muteCalls: 2 * N, windowsGetAll: 4, stashMuted: 1 });
+  within(counts, { muteCalls: 2 * N, windowsGetAll: 0, stashMuted: 1 });
   // Gleich viele Tabs wie vorher, aber andere: stashMuted nennt jetzt die von A
   assert.deepEqual(new Set(b.local.data.stashMuted), new Set(many('a', N).map((x) => where(env, x).tab.id)));
   const peak = mute.peak;
@@ -389,4 +389,35 @@ test('Entlade-Wecker ohne Fälliges: kein Lauf, bis die erste Ablage fällig ist
     discard: n('tabs.discard'),
   };
   within(counts, { windowsGetAll: 0, sessionGet: 0, sessionSet: 0, localGet: 0, localSet: 0, discard: 0 });
+});
+
+test('Fenstertausch (KWin Wayland, geteilte Pins): 0 windows.getAll, höchstens 2 tabs.move, 0 tabGroups.move (#306)', async () => {
+  const N = 20;
+  const spec = {
+    pinned: ['p1', 'p2'],
+    workspaces: {
+      A: [...many('a', N - 2), { url: 'ag1', group: 'G1', color: 'blue' }, { url: 'ag2', group: 'G1', color: 'blue' }],
+      B: [...many('b', N - 2), { url: 'bg1', group: 'G2', color: 'red' }, { url: 'bg2', group: 'G2', color: 'red' }],
+    },
+  };
+  const env = await setup(spec, { sharedPins: true });
+  const { b, w, ids } = env;
+  b.enableKwin();
+  await w.settle();
+  const main1 = b.mains()[0].id;
+  const n = counter(b);
+  await ok(w.request({ type: 'switch', windowId: main1, wsId: ids.B }));
+  await w.settle();
+  const main2 = b.mains()[0].id;
+  assert.notEqual(main2, main1, 'Fenstertausch hat stattgefunden');
+  check(env, { ...spec.workspaces, pinned: spec.pinned });
+  within(
+    {
+      windowsGetAll: n('windows.getAll'),
+      tabsMove: n('tabs.move'),
+      tabGroupsMove: n('tabGroups.move'),
+      backups: backups(n),
+    },
+    { windowsGetAll: 0, tabsMove: 2, tabGroupsMove: 0, backups: 1 },
+  );
 });

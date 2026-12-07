@@ -365,7 +365,28 @@ async function replaceTabId(from, to) {
   }
   // wie getPending() und setPending()
   const p = pendingSwitch || local.pendingSwitch || null;
-  if (p?.oldTabs.includes(from)) changed.pendingSwitch = changedLocal.pendingSwitch = { ...p, oldTabs: p.oldTabs.map(swap) };
+  if (
+    p &&
+    (p.oldTabs.includes(from) ||
+      p.beforeIds?.includes(from) ||
+      p.show === from ||
+      p.swap?.show === from ||
+      p.swap?.fromActive === from ||
+      p.swap?.pins?.includes(from))
+  ) {
+    const nextP = { ...p, oldTabs: p.oldTabs.map(swap) };
+    if (nextP.beforeIds) nextP.beforeIds = nextP.beforeIds.map(swap);
+    if (nextP.show === from) nextP.show = to;
+    if (nextP.swap) {
+      nextP.swap = {
+        ...nextP.swap,
+        show: swap(nextP.swap.show),
+        fromActive: swap(nextP.swap.fromActive),
+        pins: nextP.swap.pins?.map(swap),
+      };
+    }
+    changed.pendingSwitch = changedLocal.pendingSwitch = nextP;
+  }
   if (r) changed.pendingRetry = { ...r, open: r.open.map((x) => ({ ...x, id: swap(x.id) })) };
   // wie getStartPlan() und setStartPlan()
   const startPlan = (ps) => ({ ...ps, known: ps.known.map(swap), blank: swap(ps.blank), ...(ps.rebuild ? { move: ps.move.map(swap), links: ps.links.map(swap), drop: ps.drop.map(swap), active: swap(ps.active) } : {}) });
@@ -391,6 +412,6 @@ async function replaceTabId(from, to) {
   if (d?.groups.some((g) => g.tabIds.includes(from))) {
     changedLocal.pendingDelete = { ...d, groups: d.groups.map((g) => ({ ...g, tabIds: g.tabIds.map(swap) })) };
   }
-  if (Object.keys(changed).length) await chrome.storage.session.set(changed);
-  if (Object.keys(changedLocal).length) await chrome.storage.local.set(changedLocal);
+  if (Object.keys(changed).length) await setSession(changed);
+  if (Object.keys(changedLocal).length) await setLocal(changedLocal);
 }

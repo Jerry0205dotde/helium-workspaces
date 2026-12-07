@@ -12,13 +12,32 @@
 // entladener Tab in stashMuted, auch in einem Hauptfenster (#390).
 const mutedByUs = (t) => !!t.mutedInfo?.muted && t.mutedInfo.reason === 'extension' && t.mutedInfo.extensionId === chrome.runtime.id;
 
-async function syncMute() {
+// hint: { toMute, toUnmute } aus einem Wechsel. Ist muteStash an, reichen diese beiden Listen
+// ohne vollen scan() über alle Fenster.
+async function syncMute(hint = null) {
   try {
-    const { muteStash, stashMuted = [] } = await chrome.storage.local.get(['muteStash', 'stashMuted']);
+    const { muteStash, stashMuted } = await muteKept.get();
     // Option aus und nichts mehr von ihr stumm: kein Fenster durchsuchen (#298)
     if (!muteStash && !stashMuted.length) return;
-    const { stash, mains } = await scan();
     const ours = new Set(stashMuted);
+    if (hint && typeof hint === 'object' && muteStash) {
+      const next = new Set(ours);
+      const ops = [];
+      for (const t of hint.toMute || []) {
+        if (ours.has(t.id) && mutedByUs(t)) continue;
+        if (!t.mutedInfo?.muted && !t.discarded) ops.push(chrome.tabs.update(t.id, { muted: true }).then((r) => r && next.add(t.id), () => {}));
+      }
+      for (const t of hint.toUnmute || []) {
+        // Ein entladener bleibt stumm und vermerkt, bis er wieder lädt (#390)
+        if (t.discarded && ours.has(t.id) && mutedByUs(t)) continue;
+        next.delete(t.id);
+        if (ours.has(t.id) && mutedByUs(t)) ops.push(chrome.tabs.update(t.id, { muted: false }).catch(() => {}));
+      }
+      await Promise.all(ops);
+      if (next.size !== ours.size || [...next].some((id) => !ours.has(id))) await setLocal({ stashMuted: [...next] });
+      return;
+    }
+    const { stash, mains } = await scan();
     const keep = new Set();
     // Alle Tabs gleichzeitig umschalten statt einzeln nacheinander: Bei 100 Tabs je Workspace
     // hielt das jeden Wechsel um 160 ms auf (#344)
@@ -32,7 +51,7 @@ async function syncMute() {
     for (const t of unmute) if (t.discarded) keep.add(t.id);
     await Promise.all(unmute.filter((t) => !t.discarded).map((t) => chrome.tabs.update(t.id, { muted: false }).catch(() => {})));
     // Nur bei Änderung schreiben, nicht nach jedem Umbenennen oder Umsortieren (#344)
-    if (keep.size !== ours.size || [...keep].some((id) => !ours.has(id))) await chrome.storage.local.set({ stashMuted: [...keep] });
+    if (keep.size !== ours.size || [...keep].some((id) => !ours.has(id))) await setLocal({ stashMuted: [...keep] });
   } catch (e) {
     console.warn('[workspaces] Stummschalten der Ablagen', e);
   }
@@ -42,8 +61,8 @@ async function syncMute() {
 // einen Tab hinein, wäre der sonst bis zur nächsten Aktion hörbar. Ebenso ein entladener Tab,
 // der wieder lädt: in einer Ablage noch nicht stumm, in einem Hauptfenster noch stumm (#390).
 async function scheduleMute() {
-  const { muteStash, stashMuted = [] } = await chrome.storage.local.get(['muteStash', 'stashMuted']);
-  if (muteStash || stashMuted.length) debounce('mute', 300, syncMute);
+  const { muteStash, stashMuted } = await muteKept.get();
+  if (muteStash || stashMuted.length) debounce('mute', 300, () => syncMute());
 }
 
 // Tabs eines Workspace, die gerade Ton abspielen (angeheftete gehören zu keinem). Chromium

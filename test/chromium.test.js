@@ -1261,7 +1261,8 @@ test('Echter Chromium: Neuladen mitten im Wechsel aus einer Ablage schließt ihn
     return stashTabsOf(stash.get(ws.B)).map((t) => t.url);
   `);
   assert.deepEqual(before, ['about:blank#switch-b0', 'about:blank#switch-b1']);
-  // Abbruchpunkt nach tabs.move der Ziel-Tabs, vor tabs.update({ active: true }) auf b0
+  // Abbruchpunkt nach tabs.move des aktiven Ziel-Tabs (b0), vor tabs.update({ active: true }):
+  // b1 liegt noch in der Ablage von B, a0 und a1 noch im Hauptfenster.
   await b.sw(`
     const ws = Object.fromEntries((await getConfig()).workspaces.map((w) => [w.name, w.id]));
     const win = (await scan()).mains[0];
@@ -1279,7 +1280,7 @@ test('Echter Chromium: Neuladen mitten im Wechsel aus einer Ablage schließt ihn
     await hit;
   `);
   const mid = await b.sw('const w = (await scan()).mains[0]; return movableTabsOf(w).map((t) => t.url);');
-  assert.deepEqual(mid, ['about:blank#switch-a0', 'about:blank#switch-a1', 'about:blank#switch-b0', 'about:blank#switch-b1'], 'Testfehler: nicht mitten im Wechsel');
+  assert.deepEqual(mid, ['about:blank#switch-a0', 'about:blank#switch-a1', 'about:blank#switch-b0'], 'Testfehler: nicht mitten im Wechsel');
   b.sw('chrome.runtime.reload();').catch(() => {});
   await b.attachWorker();
   const res = await waitFor(async () => {

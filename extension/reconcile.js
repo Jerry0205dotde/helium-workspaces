@@ -90,13 +90,20 @@ async function repairStashes() {
   const cfg = await getConfig();
   const s = await sess();
   const { stash, mains } = await scan();
-  // Hauptfenster begonnener Aktionen bleiben es
-  const busy = [pendingStart?.windowId, pendingSwitch?.windowId, pendingMove?.fromWindowId, !pendingMove?.isStash && pendingMove?.targetWindowId];
+  // Fenster begonnener Aktionen (einschließlich Ziel- und Ersatzfenster eines Fenstertauschs) bleiben unberührt
+  const busy = [
+    pendingStart?.windowId,
+    pendingSwitch?.windowId,
+    pendingSwitch?.swap?.into,
+    pendingSwitch?.swap?.spare,
+    pendingMove?.fromWindowId,
+    !pendingMove?.isStash && pendingMove?.targetWindowId,
+  ];
   const unknown = mains.filter((w) => !s.windowWs[w.id] && !stashWins?.[w.id] && !busy.includes(w.id));
   const known = unknown.length && (reloaded ?? (await reloadedNow())) ? await stashesByTabs(unknown, cfg, stash, stashWins, mains) : new Map();
   let repaired = false;
   for (const w of mains) {
-    if (s.windowWs[w.id]) continue;
+    if (s.windowWs[w.id] || busy.includes(w.id)) continue;
     const fromStash = pendingStash?.windowId === w.id ? { ws: pendingStash.ws, tabs: [] } : null;
     const fromMove = pendingMove?.isStash && pendingMove.targetWindowId === w.id ? { ws: pendingMove.to, tabs: [] } : null;
     const rec = stashWins?.[w.id] || fromStash || fromMove || known.get(w.id);
@@ -376,13 +383,19 @@ async function reconcile() {
   for (const id of Object.keys(s.prevWs)) {
     if (!mains.some((w) => String(w.id) === id)) delete s.prevWs[id];
   }
+  for (const [fromId, toId] of Object.entries(s.swappedTo)) {
+    if (!mains.some((w) => w.id === toId) || s.windowWs[fromId]) delete s.swappedTo[fromId];
+  }
   if (!starting) entries = [];
   const fresh = mains.filter((w) => !s.windowWs[w.id]);
   const guessed = new Set();
   let { closed = [] } = await chrome.storage.session.get('closed');
   if (fresh.length) {
     const pool = [...entries, ...closed];
-    for (const [id, ws] of assignWindows(fresh, s, cfg, pool, guessed)) s.windowWs[id] = ws;
+    for (const [id, ws] of assignWindows(fresh, s, cfg, pool, guessed)) {
+      s.windowWs[id] = ws;
+      delete s.swappedTo[id];
+    }
     // Ein neues Fenster nach der gescheiterten Sicherung zeigt den Workspace des geschlossenen
     // (keepShown), auch wenn lastWs mit dem Speichern nicht mehr nachkam. Sonst sicherte der
     // Snapshot dessen leere Ablage über seine Tabs.
@@ -413,7 +426,7 @@ async function reconcile() {
       changed = true;
     } else await chrome.storage.session.set({ startChecked: true });
   }
-  if (keepShown && mains.length) await chrome.storage.session.remove('keepShown');
+  if (keepShown && mains.length) await removeSession('keepShown');
   // Hat Chromium die Sitzung nachträglich wiederhergestellt, enthält die Sicherung womöglich
   // schon die doppelten Tabs. repairFromBackup würde die geschlossenen Kopien dann als
   // verloren ergänzen; der Snapshot am Ende bringt sie auf den Stand. Steht noch eine
@@ -475,7 +488,8 @@ async function rebuildMain(wsId, stash, foreign, s) {
     const win = await moving(() => chrome.windows.create({ focused: true }));
     Object.assign(plan, startWindow(win, plan));
     s.windowWs[win.id] = wsId;
-    await setStartPlan(plan, { windowWs: s.windowWs });
+    delete s.swappedTo[win.id];
+    await setStartPlan(plan, { windowWs: s.windowWs, swappedTo: s.swappedTo });
     await buildStart(plan);
   } catch (err) {
     scheduleReconcile(); // setzt den Aufbau fort, bis dahin keine Snapshots
@@ -545,8 +559,7 @@ async function setStartPlan(plan, more = {}) {
     await chrome.storage.session.remove('pendingStart');
     return;
   }
-  await chrome.storage.session.set({ pendingStart: plan, ...more });
-  if (more.windowWs) windowWsSaved(more.windowWs);
+  await setSession({ pendingStart: plan, ...more });
   await chrome.storage.local.set({ pendingStart: plan }).catch(async (e) => {
     console.warn('[workspaces] Aufbau nach dem Start nur in storage.session vermerkt', e);
     await chrome.storage.local.remove('pendingStart').catch(() => {});
@@ -646,6 +659,7 @@ async function resumeStart() {
   const s = await sess();
   if (!s.windowWs[win.id]) {
     s.windowWs[win.id] = plan.ws;
+    delete s.swappedTo[win.id];
     await saveSess(s);
   }
   const added = win.tabs.filter((t) => !plan.known.includes(t.id) && !isStashTab(t));
@@ -774,14 +788,28 @@ async function onWindowRemoved(winId) {
   const s = await sess();
   const ws = s.windowWs[winId];
   const pm = await getPendingMove();
-  if ((await getPending())?.windowId === winId || pm?.fromWindowId === winId || pm?.targetWindowId === winId) scheduleReconcile();
+  const pending = await getPending();
+  if (
+    pending?.windowId === winId ||
+    pending?.swap?.into === winId ||
+    pending?.swap?.spare === winId ||
+    pm?.fromWindowId === winId ||
+    pm?.targetWindowId === winId
+  )
+    scheduleReconcile();
   if (ws === undefined) {
+    if (winId in s.swappedTo) {
+      delete s.swappedTo[winId];
+      await saveSess(s);
+    }
     scheduleReconcile();
     return;
   }
   const prev = s.prevWs[winId];
   delete s.windowWs[winId];
   delete s.prevWs[winId];
+  delete s.swappedTo[winId];
+  for (const [k, v] of Object.entries(s.swappedTo)) if (v === winId) delete s.swappedTo[k];
   await saveSess(s);
   const { stash, mains } = await scan();
   // Workspace und URLs merken, damit das Fenster nach Strg+Shift+T wieder seinen Workspace
@@ -815,7 +843,7 @@ async function onWindowRemoved(winId) {
         // Ohne Sicherung gingen die Tabs der Ablagen verloren. Sie bleiben deshalb offen
         // und verlieren den Schlüssel im Titel, damit das KWin-Skript sie wieder in die
         // Taskleiste bringt. Bis ein Fenster aufgeht, lässt reconcile sie so (keepShown).
-        await chrome.storage.session.set({ keepShown: ws }).catch(() => {});
+        await setSession({ keepShown: ws }).catch(() => {});
         for (const [id, w] of stash) {
           const st = w.tabs.find(isStashTab);
           await chrome.tabs.update(st.id, { url: `${STASH_PAGE}?${SHOWN}#${id}` }).catch(() => {});

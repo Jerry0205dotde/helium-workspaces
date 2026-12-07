@@ -154,6 +154,9 @@ class Browser {
     this.nativeHost = null;
     this.nativeSent = [];
     this.takenShortcuts = new Set(); // Befehle ohne Kürzel (commands.getAll)
+    // Nachbildung des KWin-Fenstertauschs (#306): aktiviert mit enableKwin()
+    this.kwinSwap = false;
+    this.kwinCandidate = null;
     this.chrome = this.buildApi(null); // für Bedienschritte im Test, wie von Hand im Browser
   }
 
@@ -386,8 +389,12 @@ class Browser {
   // Wird ein Tab einer eingeklappten Gruppe aktiv, klappt Chromium die Gruppe auf.
   activate(t, w) {
     if (t.active) return;
+    const prev = w.tabs.find((x) => x.active);
+    const isMark = (tab) => !!tab?.url.startsWith(`${this.origin}stash.html#`);
+    const wasMarked = isMark(prev);
     for (const x of w.tabs) x.active = x.highlighted = false;
     t.active = true;
+    const nowMarked = isMark(t);
     this.fire('tabs.onActivated', { tabId: t.id, windowId: w.id });
     this.fire('tabs.onHighlighted', { windowId: w.id, tabIds: [t.id] });
     if (t.discarded && !this.popupOpen) this.reload(t, w);
@@ -395,6 +402,23 @@ class Browser {
     if (g?.collapsed) {
       g.collapsed = false;
       this.fire('tabGroups.onUpdated', this.groupInfo(g));
+    }
+    // Nachbildung des KWin-Kandidaten-/Commit-Protokolls (#306)
+    if (this.kwinSwap) {
+      if (wasMarked && !nowMarked && w.state === 'minimized') {
+        this.kwinCandidate = this.kwinCandidate === null || this.kwinCandidate === w.id ? w.id : -1;
+      } else if (!wasMarked && nowMarked && w.state !== 'minimized' && this.kwinCandidate > 0 && this.kwinCandidate !== w.id) {
+        const cand = this.windows.find((x) => x.id === this.kwinCandidate);
+        this.kwinCandidate = null;
+        if (cand && cand.state === 'minimized') {
+          const prevState = w.state;
+          const wasFocused = w.focused;
+          cand.state = prevState;
+          w.state = 'minimized';
+          w.focused = false;
+          if (wasFocused) this.focus(cand);
+        }
+      }
     }
   }
 
@@ -600,15 +624,22 @@ class Browser {
 
   // Wie nach install.sh: native-host.sh ist angemeldet. Schlüssel nimmt er an, Sicherungen
   // schreibt er je Profil in einen eigenen Ordner unter BACKUPS und nennt die Datei.
-  installHost() {
+  installHost({ session = null } = {}) {
     this.nativeHost = (msg) => {
-      if (msg.key) return { ok: true };
-      if (msg.status) return { ok: true, loaded: true, keyKnown: true, version: MANIFEST.version };
+      if (msg.key) return { ok: true, loaded: true, version: MANIFEST.version, session };
+      if (msg.status) return { ok: true, loaded: true, keyKnown: true, version: MANIFEST.version, session };
       const file = `${BACKUPS}${msg.profile}/helium-workspaces-auto-${msg.backup}.json`;
       if (this.hostMode === 'fail') return { ok: false, error: 'write', file };
       this.files.set(file, zlib.gunzipSync(Buffer.from(msg.gzip, 'base64')).toString('utf8'));
       return { ok: true, file };
     };
+  }
+
+  // Aktiviert Nachbildung von KWin-Skript + Wayland-Host für Fenstertausch-Tests (#306)
+  enableKwin() {
+    this.kwinSwap = true;
+    this.installHost({ session: 'wayland' });
+    this.session.set({ kwinSwap: true });
   }
 
   // Die automatischen Sicherungen auf der Festplatte, nach Namen sortiert
@@ -672,6 +703,7 @@ class Browser {
       },
       windows: {
         WINDOW_ID_NONE: -1,
+        get: api('windows.get', (id, { populate = false } = {}) => b.winInfo(b.findWin(id), populate)),
         getAll: api('windows.getAll', ({ populate = false, windowTypes } = {}) =>
           b.windowsOf(windowTypes).map((w) => b.winInfo(w, populate)),
         ),

@@ -214,3 +214,332 @@ test('Setzt der Browser skipTaskbar & Co. zurück, versteckt das Skript die Abla
   konsole.skipTaskbarChanged.emit();
   assert.ok(!konsole.skipTaskbar);
 });
+
+// ---------------------------------------------------------------- Fenstertausch (#306)
+
+function swapSignal() {
+  const fns = [];
+  return {
+    connect: (f) => fns.push(f),
+    disconnect: (f) => {
+      const i = fns.indexOf(f);
+      if (i >= 0) fns.splice(i, 1);
+    },
+    emit: () => [...fns].forEach((f) => f()),
+    count: () => fns.length,
+  };
+}
+
+function swapWindow(resourceClass, caption, extra = {}) {
+  const w = {
+    resourceClass,
+    caption,
+    internalId: `{${resourceClass}-${Math.random().toString(36).slice(2)}}`,
+    normalWindow: true,
+    skipTaskbar: false,
+    skipSwitcher: false,
+    skipPager: false,
+    minimized: false,
+    opacity: 1,
+    keepBelow: false,
+    deleted: false,
+    pid: 4242,
+    desktops: ['d1'],
+    activities: ['act1'],
+    maximizeMode: 0,
+    frameGeometry: { x: 100, y: 120, width: 1200, height: 800 },
+    setMaximize(v, h) {
+      w.maximizeMode = (v ? 1 : 0) | (h ? 2 : 0);
+    },
+    captionChanged: swapSignal(),
+    minimizedChanged: swapSignal(),
+    skipTaskbarChanged: swapSignal(),
+    skipSwitcherChanged: swapSignal(),
+    skipPagerChanged: swapSignal(),
+    damaged: swapSignal(),
+    frameGeometryChanged: swapSignal(),
+    closed: swapSignal(),
+    ...extra,
+  };
+  return w;
+}
+
+function runSwap(windows, token = TOKEN, config = {}) {
+  let added;
+  let now = 0;
+  const timers = [];
+  class FakeQTimer {
+    constructor() {
+      this.interval = 0;
+      this.singleShot = false;
+      this.timeout = swapSignal();
+      this._active = false;
+    }
+    start() {
+      this._active = true;
+      this._at = now + this.interval;
+      if (!timers.includes(this)) timers.push(this);
+    }
+    stop() {
+      this._active = false;
+    }
+  }
+  const workspace = {
+    activeWindow: windows.find((x) => !x.minimized) || null,
+    windowList: () => windows,
+    windowAdded: { connect: (f) => (added = f) },
+  };
+  const values = { token, ...config };
+  vm.runInNewContext(SCRIPT, {
+    workspace,
+    QTimer: FakeQTimer,
+    readConfig: (key, def) => (key in values ? values[key] : def),
+  });
+  const advance = (ms) => {
+    const end = now + ms;
+    for (;;) {
+      const due = timers.filter((t) => t._active && t._at <= end).sort((a, b) => a._at - b._at)[0];
+      if (!due) break;
+      now = due._at;
+      due._active = false;
+      due.timeout.emit();
+    }
+    now = end;
+  };
+  return { add: (w) => added(w), workspace, advance };
+}
+
+test('Fenstertausch bei gleicher Größe: Kandidat → Bestätigung wartet auf damaged und tauscht atomar (#306)', () => {
+  const M = swapWindow('helium', 'Startseite – Helium', {
+    desktops: ['d2'],
+    activities: ['act2'],
+    frameGeometry: { x: 200, y: 150, width: 1200, height: 800 },
+  });
+  const W = swapWindow('helium', `HWS-Ablage ${TOKEN} · B – Helium`, {
+    frameGeometry: { x: 50, y: 50, width: 1200, height: 800 },
+  });
+  const k = runSwap([M, W]);
+  assert.ok(isHidden(W));
+  assert.equal(k.workspace.activeWindow, M);
+
+  // p1: W verliert die Markierung → wird Kandidat, bleibt aber noch versteckt und minimiert
+  W.caption = 'Zielseite – Helium';
+  W.captionChanged.emit();
+  assert.equal(W.minimized, true);
+  assert.equal(W.skipTaskbar, true);
+
+  // p5: M erhält die Markierung → Bestätigung: W wird unsichtbar entminimiert und positioniert
+  M.caption = `HWS-Ablage ${TOKEN} · A – Helium`;
+  M.captionChanged.emit();
+  assert.equal(W.minimized, false);
+  assert.equal(W.opacity, 0);
+  assert.equal(W.keepBelow, true);
+  assert.deepEqual(W.desktops, ['d2']);
+  assert.deepEqual(W.activities, ['act2']);
+  assert.deepEqual({ ...W.frameGeometry }, { x: 200, y: 150, width: 1200, height: 800 });
+  // M bleibt sichtbar, bis W seinen frischen Frame gezeichnet hat
+  assert.equal(M.minimized, false);
+
+  // W meldet damaged → atomares Einblenden von W und Minimieren von M
+  W.damaged.emit();
+  assert.equal(W.opacity, 1);
+  assert.equal(W.keepBelow, false);
+  assert.equal(W.skipTaskbar, false);
+  assert.equal(k.workspace.activeWindow, W);
+  assert.ok(isHidden(M));
+  assert.equal(M.opacity, 0);
+  // Nach 50 ms wird M.opacity wieder 1 (sicher gegen späteres Entladen des Skripts)
+  k.advance(60);
+  assert.equal(M.opacity, 1);
+});
+
+test('Fenstertausch nach Größenänderung wartet auf passende frameGeometry + damaged (#306)', () => {
+  const M = swapWindow('helium', 'A – Helium', {
+    frameGeometry: { x: 300, y: 200, width: 900, height: 600 },
+  });
+  const W = swapWindow('helium', `HWS-Ablage ${TOKEN} · B – Helium`, {
+    frameGeometry: { x: 100, y: 100, width: 1200, height: 800 },
+  });
+  // Simuliert asynchrone Wayland-Größenänderung: frameGeometry-Zuweisung wirkt verzögert
+  let curGeom = { x: 100, y: 100, width: 1200, height: 800 };
+  let requested = null;
+  Object.defineProperty(W, 'frameGeometry', {
+    get: () => curGeom,
+    set: (v) => (requested = v),
+    configurable: true,
+  });
+  const k = runSwap([M, W]);
+  W.caption = 'B – Helium';
+  W.captionChanged.emit();
+  M.caption = `HWS-Ablage ${TOKEN} · A – Helium`;
+  M.captionChanged.emit();
+
+  assert.deepEqual({ ...requested }, { x: 300, y: 200, width: 900, height: 600 });
+  // Ein alter Frame in alter Größe blendet W noch NICHT ein (kein Wrong-Size-Flash!)
+  W.damaged.emit();
+  assert.equal(W.opacity, 0);
+  assert.equal(M.minimized, false);
+
+  // Jetzt hat Chromium die neue Größe bestätigt und einen Frame gezeichnet
+  curGeom = { x: 300, y: 200, width: 900, height: 600 };
+  W.frameGeometryChanged.emit();
+  W.damaged.emit();
+  assert.equal(W.opacity, 1);
+  assert.equal(W.keepBelow, false);
+  assert.equal(k.workspace.activeWindow, W);
+  assert.ok(isHidden(M));
+});
+
+test('Fenstertausch bricht ab bei >1 Kandidat, Timeout, externem Entminimieren und fremdem Prozess/Schlüssel (#306)', () => {
+  // 1. Zwei Ablagen verlieren zugleich die Markierung (Erweiterung deaktiviert) → beide sofort sichtbar
+  const W1 = swapWindow('helium', `HWS-Ablage ${TOKEN} · B – Helium`);
+  const W2 = swapWindow('helium', `HWS-Ablage ${TOKEN} · C – Helium`);
+  const k1 = runSwap([W1, W2]);
+  W1.caption = 'B – Helium';
+  W1.captionChanged.emit();
+  assert.equal(W1.skipTaskbar, true);
+  W2.caption = 'C – Helium';
+  W2.captionChanged.emit();
+  assert.equal(W1.skipTaskbar, false);
+  assert.equal(W2.skipTaskbar, false);
+
+  // 2. Einzelner Kandidat ohne Bestätigung → nach 250 ms wieder in der Taskleiste
+  const W3 = swapWindow('helium', `HWS-Ablage ${TOKEN} · D – Helium`);
+  const k2 = runSwap([W3]);
+  W3.caption = 'D – Helium';
+  W3.captionChanged.emit();
+  assert.equal(W3.skipTaskbar, true);
+  k2.advance(250);
+  assert.equal(W3.skipTaskbar, false);
+
+  // 3. Externes Entminimieren (Tab-Suche) → sofort abgebrochen
+  const W4 = swapWindow('helium', `HWS-Ablage ${TOKEN} · E – Helium`);
+  runSwap([W4]);
+  W4.caption = 'E – Helium';
+  W4.captionChanged.emit();
+  assert.equal(W4.skipTaskbar, true);
+  W4.minimized = false;
+  W4.minimizedChanged.emit();
+  assert.equal(W4.skipTaskbar, false);
+
+  // 4. Anderer Prozess (pid) oder anderer Schlüssel bestätigt keinen Kandidaten
+  const W5 = swapWindow('helium', `HWS-Ablage ${TOKEN} · F – Helium`, { pid: 100 });
+  const MOtherPid = swapWindow('helium', 'G – Helium', { pid: 200 });
+  const k4 = runSwap([W5, MOtherPid], `${TOKEN},${OTHER}`);
+  W5.caption = 'F – Helium';
+  W5.captionChanged.emit();
+  MOtherPid.caption = `HWS-Ablage ${TOKEN} · G – Helium`;
+  MOtherPid.captionChanged.emit();
+  assert.equal(W5.minimized, true, 'fremde PID darf W5 nicht tauschen');
+  assert.ok(isHidden(MOtherPid));
+  k4.advance(260);
+  assert.equal(W5.skipTaskbar, false);
+});
+
+test('Start-Aufräumen und Schließen mitten im Tausch lassen nie ein unsichtbares Fenster zurück (#306)', () => {
+  // Skript neu geladen, während ein sichtbares Fenster noch Deckkraft 0 hatte
+  const stuck = swapWindow('helium', 'A – Helium', { opacity: 0, keepBelow: true, minimized: false });
+  runSwap([stuck]);
+  assert.equal(stuck.opacity, 1);
+  assert.equal(stuck.keepBelow, false);
+
+  // M wird mitten im Warten auf damaged geschlossen → W wird sofort eingeblendet
+  const M = swapWindow('helium', 'A – Helium');
+  const W = swapWindow('helium', `HWS-Ablage ${TOKEN} · B – Helium`);
+  runSwap([M, W]);
+  W.caption = 'B – Helium';
+  W.captionChanged.emit();
+  M.caption = `HWS-Ablage ${TOKEN} · A – Helium`;
+  M.captionChanged.emit();
+  assert.equal(W.opacity, 0);
+  M.deleted = true;
+  M.closed.emit();
+  assert.equal(W.opacity, 1);
+  assert.equal(W.keepBelow, false);
+});
+
+test('Reentrancy-Schutz verhindert Endlosrekursion bei gegensätzlichen skipTaskbarChanged-Handlern', () => {
+  const w = swapWindow('helium', `HWS-Ablage ${TOKEN} · B – Helium`);
+  let skip = false;
+  let flips = 0;
+  Object.defineProperty(w, 'skipTaskbar', {
+    get: () => skip,
+    set: (v) => {
+      if (skip === v) return;
+      skip = v;
+      flips++;
+      w.skipTaskbarChanged.emit();
+    },
+    configurable: true,
+  });
+  // Ein fremdes Skript setzt skipTaskbar synchron zurück, sobald unser Skript es auf true setzt
+  w.skipTaskbarChanged.connect(() => {
+    if (w.skipTaskbar && flips < 20) w.skipTaskbar = false;
+  });
+  assert.doesNotThrow(() => runSwap([w]));
+  assert.ok(flips < 10, `zu viele skipTaskbar-Wechsel (${flips})`);
+});
+
+test('Mehr-Monitor-Tausch verschiebt maximiertes Zielfenster auf den Bildschirm von M, bevor es maximiert (#306)', () => {
+  const M = swapWindow('helium', 'A – Helium', {
+    output: 'DP-2',
+    maximizeMode: 3,
+    frameGeometry: { x: 1920, y: 0, width: 1920, height: 1080 },
+  });
+  const W = swapWindow('helium', `HWS-Ablage ${TOKEN} · B – Helium`, {
+    output: 'DP-1',
+    maximizeMode: 3,
+    frameGeometry: { x: 0, y: 0, width: 1920, height: 1080 },
+  });
+  const steps = [];
+  let geom = { x: 0, y: 0, width: 1920, height: 1080 };
+  Object.defineProperty(W, 'frameGeometry', {
+    get: () => geom,
+    set: (v) => {
+      geom = { ...v };
+      W.output = v.x >= 1920 ? 'DP-2' : 'DP-1';
+      steps.push(`geom:${v.x}`);
+    },
+    configurable: true,
+  });
+  W.setMaximize = (v, h) => {
+    W.maximizeMode = (v ? 1 : 0) | (h ? 2 : 0);
+    steps.push(`max:${W.maximizeMode}@${W.output}`);
+  };
+  const k = runSwap([M, W]);
+  W.caption = 'B – Helium';
+  W.captionChanged.emit();
+  M.caption = `HWS-Ablage ${TOKEN} · A – Helium`;
+  M.captionChanged.emit();
+  assert.deepEqual(steps, ['max:0@DP-1', 'geom:1920', 'max:3@DP-2']);
+  W.frameGeometryChanged.emit();
+  W.damaged.emit();
+  assert.equal(W.output, 'DP-2');
+  assert.equal(W.maximizeMode, 3);
+  assert.equal(k.workspace.activeWindow, W);
+  assert.ok(isHidden(M));
+});
+
+test('Titeländerungen während eines laufenden Tauschs werden in finishSwap nachgeholt (#306)', () => {
+  const M = swapWindow('helium', 'A – Helium');
+  const W = swapWindow('helium', `HWS-Ablage ${TOKEN} · B – Helium`);
+  const k = runSwap([M, W]);
+  // Erster Tausch M ↔ W startet und wartet auf damaged
+  W.caption = 'B – Helium';
+  W.captionChanged.emit();
+  M.caption = `HWS-Ablage ${TOKEN} · A – Helium`;
+  M.captionChanged.emit();
+  assert.equal(W.opacity, 0);
+  // Noch während Swap 1 wartet, dreht ein schneller Folgewechsel die Titel schon zurück
+  M.caption = 'A – Helium';
+  M.captionChanged.emit();
+  W.caption = `HWS-Ablage ${TOKEN} · B – Helium`;
+  W.captionChanged.emit();
+  // Swap 1 beendet sich → finishSwap prüft M und W nach und startet sofort Swap 2
+  W.damaged.emit();
+  assert.equal(M.minimized, false, 'M muss durch nachgeholten Folgewechsel wieder entminimiert sein');
+  M.damaged.emit();
+  assert.equal(M.opacity, 1);
+  assert.equal(k.workspace.activeWindow, M);
+  assert.ok(isHidden(W));
+});

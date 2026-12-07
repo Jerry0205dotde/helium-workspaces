@@ -37,7 +37,15 @@ async function host(message, { known = '', installExit = 0, env = {}, bins = {} 
     fs.writeFileSync(path.join(bin, 'kreadconfig6'), `#!/bin/bash\n[ "$6" = token ] && echo "${known}"\n`, { mode: 0o755 });
     for (const [name, body] of Object.entries(bins)) fs.writeFileSync(path.join(bin, name), `#!/bin/bash\n${body}\n`, { mode: 0o755 });
     const child = spawn('bash', [path.join(dir, 'native-host.sh')], {
-      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, XDG_RUNTIME_DIR: dir, ...env },
+      env: {
+        ...process.env,
+        PATH: `${bin}:${process.env.PATH}`,
+        XDG_RUNTIME_DIR: dir,
+        XDG_DATA_HOME: path.join(dir, 'empty-data'),
+        XDG_SESSION_TYPE: '',
+        DBUS_SESSION_BUS_ADDRESS: '',
+        ...env,
+      },
     });
     const out = [];
     child.stdout.on('data', (d) => out.push(d));
@@ -61,17 +69,30 @@ async function host(message, { known = '', installExit = 0, env = {}, bins = {} 
 test('Ein neuer Schlüssel geht an install.sh, die Antwort bleibt frei von dessen Ausgaben', async () => {
   for (const known of ['', OTHER, ` ${OTHER} `]) {
     const r = await host(frame(JSON.stringify({ key: KEY })), { known });
-    assert.deepEqual(r.reply, { ok: true, added: true }, known);
+    assert.deepEqual(r.reply, { ok: true, added: true, loaded: null, version: null, session: null }, known);
     assert.deepEqual(r.calls, [`install.sh ${KEY}`], known);
   }
 });
 
-test('Ein schon eingetragener Schlüssel ändert nichts', async () => {
+test('Ein schon eingetragener Schlüssel ändert nichts und meldet den KWin-Zustand', async (t) => {
   for (const known of [KEY, `${OTHER},${KEY}`, `${KEY}, ${OTHER}`]) {
     const r = await host(frame(JSON.stringify({ key: KEY })), { known });
-    assert.deepEqual(r.reply, { ok: true }, known);
+    assert.deepEqual(r.reply, { ok: true, loaded: null, version: null, session: null }, known);
     assert.deepEqual(r.calls, [], known);
   }
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'hws-data-'));
+  t.after(() => fs.rmSync(data, { recursive: true, force: true }));
+  const pkg = path.join(data, 'kwin', 'scripts', 'helium-workspaces');
+  fs.mkdirSync(pkg, { recursive: true });
+  fs.copyFileSync(path.join(__dirname, '..', 'kwin', 'metadata.json'), path.join(pkg, 'metadata.json'));
+  const { Version } = JSON.parse(fs.readFileSync(path.join(pkg, 'metadata.json'), 'utf8')).KPlugin;
+  const r = await host(frame(JSON.stringify({ key: KEY })), {
+    known: KEY,
+    env: { XDG_DATA_HOME: data, XDG_SESSION_TYPE: 'wayland' },
+    bins: { qdbus6: '[ "$4" = helium-workspaces ] || exit 1\necho true' },
+  });
+  assert.deepEqual(r.reply, { ok: true, loaded: true, version: Version, session: 'wayland' });
+  assert.deepEqual(r.calls, []);
 });
 
 // Zustand für den Hinweis im Popup (#353). qdbus6 antwortet wie KWin auf isScriptLoaded, die
@@ -84,25 +105,26 @@ test('Zustand: ob das KWin-Skript läuft, den Schlüssel kennt und welche Versio
   fs.copyFileSync(path.join(__dirname, '..', 'kwin', 'metadata.json'), path.join(pkg, 'metadata.json'));
   const { Version } = JSON.parse(fs.readFileSync(path.join(pkg, 'metadata.json'), 'utf8')).KPlugin;
   const kwin = (answer) => ({ qdbus6: `[ "$4" = helium-workspaces ] || exit 1\n${answer}` });
-  const ask = (opts, msg = { status: true, profile: KEY }) => host(frame(JSON.stringify(msg)), { env: { XDG_DATA_HOME: data }, ...opts });
+  const ask = (opts, msg = { status: true, profile: KEY }) =>
+    host(frame(JSON.stringify(msg)), { ...opts, env: { XDG_DATA_HOME: data, ...(opts?.env || {}) } });
 
-  let r = await ask({ known: `${OTHER},${KEY}`, bins: kwin('echo true') });
+  let r = await ask({ known: `${OTHER},${KEY}`, bins: kwin('echo true'), env: { XDG_SESSION_TYPE: 'wayland' } });
   // dir: der Ordner mit native-host.sh und install.sh, für den Befehl im Popup
   const { dir } = r.reply;
   assert.match(dir, /^\/.*hws-host-/);
-  assert.deepEqual(r.reply, { ok: true, loaded: true, keyKnown: true, version: Version, dir });
+  assert.deepEqual(r.reply, { ok: true, loaded: true, keyKnown: true, version: Version, session: 'wayland', dir });
   assert.deepEqual(r.calls, [], 'install.sh nicht aufgerufen');
   // Ein unbekannter Schlüssel wird hier nicht eingetragen
-  r = await ask({ known: OTHER, bins: kwin('echo false') });
-  assert.deepEqual(r.reply, { ok: true, loaded: false, keyKnown: false, version: Version, dir: r.reply.dir });
+  r = await ask({ known: OTHER, bins: kwin('echo false'), env: { XDG_SESSION_TYPE: 'x11' } });
+  assert.deepEqual(r.reply, { ok: true, loaded: false, keyKnown: false, version: Version, session: 'x11', dir: r.reply.dir });
   assert.deepEqual(r.calls, []);
   // Scheitert kreadconfig6, ist der Schlüssel nicht bekannt, sondern ungeprüft
   r = await ask({ bins: { ...kwin('echo true'), kreadconfig6: 'exit 1' } });
-  assert.deepEqual(r.reply, { ok: true, loaded: true, keyKnown: null, version: Version, dir: r.reply.dir });
+  assert.deepEqual(r.reply, { ok: true, loaded: true, keyKnown: null, version: Version, session: null, dir: r.reply.dir });
   // KWin nicht erreichbar, kein Schlüssel in der Nachricht, Skript nicht installiert: null
   fs.rmSync(pkg, { recursive: true });
   r = await ask({ bins: kwin('echo "Service \'org.kde.KWin\' does not exist." >&2; exit 2') }, { status: true });
-  assert.deepEqual(r.reply, { ok: true, loaded: null, keyKnown: null, version: null, dir: r.reply.dir });
+  assert.deepEqual(r.reply, { ok: true, loaded: null, keyKnown: null, version: null, session: null, dir: r.reply.dir });
   assert.deepEqual(r.calls, []);
 });
 
@@ -273,9 +295,24 @@ test('Wartet die Starteinstellung noch, startet der Host beim Schlüssel den Hel
     assert.equal(fs.existsSync(log), false, 'Helfer ohne wartendes Profil gestartet');
     fs.writeFileSync(path.join(data, 'helium-workspaces', 'prefs-pending'), '');
     const r = await host(frame(JSON.stringify({ key: KEY })), { known: KEY, env, bins });
-    assert.deepEqual(r.reply, { ok: true });
+    assert.equal(r.reply.ok, true);
     assert.match(fs.readFileSync(log, 'utf8'), /^setsid -f bash \/.*\/install\.sh --watch-prefs\n$/);
   } finally {
     fs.rmSync(data, { recursive: true, force: true });
   }
+});
+
+test('Ohne XDG_SESSION_TYPE erkennt der Host Wayland über WAYLAND_DISPLAY (#306)', async (t) => {
+  const data = dataDir(t);
+  const metaDir = path.join(data, 'kwin', 'scripts', 'helium-workspaces');
+  fs.mkdirSync(metaDir, { recursive: true });
+  fs.writeFileSync(path.join(metaDir, 'metadata.json'), JSON.stringify({ KPlugin: { Version: '0.3.83' } }, null, 2) + '\n');
+  const r = await host(frame(JSON.stringify({ status: true, profile: KEY })), {
+    known: KEY,
+    env: { XDG_DATA_HOME: data, XDG_SESSION_TYPE: '', WAYLAND_DISPLAY: 'wayland-0' },
+  });
+  assert.equal(r.reply.ok, true);
+  assert.equal(r.reply.keyKnown, true);
+  assert.equal(r.reply.session, 'wayland');
+  assert.equal(r.reply.version, '0.3.83');
 });

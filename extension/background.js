@@ -45,6 +45,7 @@ chrome.windows.onFocusChanged.addListener((winId) => {
   if (winId === chrome.windows.WINDOW_ID_NONE) return;
   serial(async () => {
     try {
+      await onSwapFocused(winId);
       const { windowWs, lastMain } = await chrome.storage.session.get(['windowWs', 'lastMain']);
       const ws = windowWs?.[winId];
       if (!ws) return;
@@ -71,7 +72,7 @@ chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
     const tab = await chrome.tabs.get(tabId).catch(() => null);
     if (!tab || tab.pinned) return;
     lastTab[ws] = tabId;
-    await chrome.storage.session.set({ lastTab });
+    await setSession({ lastTab });
   });
 });
 
@@ -84,12 +85,12 @@ chrome.tabs.onDetached.addListener((tabId, { oldWindowId }) => {
       await saveSess(s);
     }
   });
-  scheduleSnapshot();
+  scheduleSnapshot(null, oldWindowId);
 });
 
 chrome.tabs.onAttached.addListener(async (tabId, { newWindowId }) => {
   if (switching) return;
-  scheduleSnapshot();
+  scheduleSnapshot(null, newWindowId);
   const s = await sess();
   if (s.windowWs[newWindowId]) await setTabIcon(tabId, s.windowWs[newWindowId]);
   else await scheduleMute();
@@ -102,7 +103,7 @@ chrome.tabs.onCreated.addListener(async (tab) => {
     if (await startCopiesKept.get()) scheduleReconcile();
     return;
   }
-  scheduleSnapshot();
+  scheduleSnapshot(null, tab.windowId);
   const s = await sess();
   if (s.windowWs[tab.windowId]) await setTabIcon(tab.id, s.windowWs[tab.windowId]);
   else await scheduleMute();
@@ -118,7 +119,7 @@ chrome.tabs.onRemoved.addListener((tabId, info) => {
     if (!isClosing(info.windowId)) closing.set(info.windowId, Date.now());
     return;
   }
-  scheduleSnapshot();
+  scheduleSnapshot(null, info.windowId);
   if (!switching) noteClosed(tabId, info.windowId);
   // Nur ein Tab aus einer Ablage kann ihre Ablage-Seite gewesen sein; der Abgleich macht
   // das Fenster dann wieder zur Ablage. Ein Tab im Hauptfenster braucht keinen Abgleich.
@@ -131,7 +132,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
   // Chromium setzt Symbol, Titel und Plakette eines Tabs beim Laden einer Seite zurück,
   // auch in einer Ablage. Verworfen, bevor etwas anderes wartet
   if (info.status || info.url) forgetTabIcon(tabId);
-  if (info.pinned !== undefined || info.groupId !== undefined) scheduleSnapshot();
+  if (info.pinned !== undefined || info.groupId !== undefined) scheduleSnapshot(null, tab?.windowId ?? null);
   else if (info.url) scheduleSnapshot(tab);
   if (info.audible === false) noteSilent(tabId);
   // Ein entladener Tab lädt wieder: syncMute hat ihn übergangen (#390). Während eigener
@@ -147,18 +148,18 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
     if (ws) await setTabIcon(tabId, ws);
   }
 });
-chrome.tabs.onMoved.addListener(() => scheduleSnapshot());
+chrome.tabs.onMoved.addListener((_, info) => scheduleSnapshot(null, info?.windowId ?? null));
 chrome.tabs.onReplaced.addListener((added, removed) => {
   forgetTabIcon(removed);
   if (ownDiscards.has(removed)) return serial(() => replacedWhileDiscarding(removed, added));
   serial(() => replaceTabId(removed, added));
-  scheduleSnapshot(); // stashWins kennt sonst die alte ID
+  scheduleSnapshot(null, null); // stashWins kennt sonst die alte ID
 });
 chrome.alarms.onAlarm.addListener((a) => {
   if (a.name === 'unload') serial(unloadStashes);
   if (a.name === 'autoBackup') userAction(() => autoBackupIfDue());
 });
-chrome.tabGroups.onUpdated.addListener(() => scheduleSnapshot());
+chrome.tabGroups.onUpdated.addListener((g) => scheduleSnapshot(null, g?.windowId ?? null));
 
 // Schnell wiederholte Tastenkürzel (#300): Ist die zuletzt eingereihte Aktion ein noch
 // wartender Wechsel derselben Art im selben Fenster, ändert ein weiterer Druck nur dessen
@@ -328,7 +329,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       case 'unmute':
         return userAction(() => unmuteWs(msg.wsId));
       case 'muteStash':
-        return userAction(() => chrome.storage.local.set({ muteStash: !!msg.on }));
+        return userAction(() => setLocal({ muteStash: !!msg.on }));
       case 'unloadAfter':
         return serial(() => setUnloadAfter(msg.minutes));
       case 'autoBackupState':
@@ -395,11 +396,12 @@ chrome.runtime.onStartup.addListener(() => {
     // Fenster- und Tab-IDs gelten nur innerhalb einer Browsersitzung. Gelöschte
     // Workspaces lassen sich nur bis zum nächsten Browserstart zurückholen.
     await chrome.storage.local.remove(['stashWins', 'stashMuted', 'deleted', 'pendingFeed', 'pendingStash', 'pendingMove', 'discarding', 'pendingSwitch', 'pendingDelete', 'pendingStart']);
+    syncLocalCache(null, ['stashWins', 'stashMuted']);
     noteStashWins(null);
     // Unterscheidet echten Browserstart vom Neuladen der Erweiterung (repairFromBackup)
     await chrome.storage.session.set({ browserStart: true });
     const { backupWindows } = await chrome.storage.local.get('backupWindows');
-    if (backupWindows) await chrome.storage.local.set({ backupWindows: backupWindows.map(({ id, ...e }) => e) });
+    if (backupWindows) await setLocal({ backupWindows: backupWindows.map(({ id, ...e }) => e) });
     await buildMenus();
   });
   // Bei jedem Browserstart: native-host.sh repariert ein KWin-Skript, das nicht läuft, den
