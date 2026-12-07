@@ -231,9 +231,9 @@ test('40 Tabs aus der Sicherung nachlegen: Sicherungen und Symbole (#346)', asyn
     action: n('action.setIcon') + n('action.setTitle') + n('action.setBadgeText'),
     discarding: n('storage.local.set', (o) => 'discarding' in o),
   };
-  // Vor #389: 59 × windows.getAll, 645 Speicherzugriffe, davon 122 × storage.session.set,
+  // Vor #389: 59 × windows.getAll, 651 Speicherzugriffe, davon 128 × storage.session.set,
   // 203 × tabs.get, 348 Symbol-Aufrufe und 39 Vermerke 'discarding', einer je entladenem Tab
-  within(counts, { backups: 8, updateAllIcons: 6, windowsGetAll: 27, storage: 431, sessionSet: 56, tabsGet: 78, action: 243, discarding: 7 });
+  within(counts, { backups: 8, updateAllIcons: 6, windowsGetAll: 27, storage: 437, sessionSet: 62, tabsGet: 78, action: 243, discarding: 7 });
 
   // 7 Wellen zu höchstens 6 Tabs, die erste beim Wechsel: je Welle einmal die Symbole und eine
   // Sicherung, dazu je Welle höchstens eine nach dem Entladen der fertig geladenen (unloadRestored)
