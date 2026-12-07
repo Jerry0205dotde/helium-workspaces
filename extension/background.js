@@ -228,6 +228,10 @@ async function noteMissingShortcuts() {
 // ---------------------------------------------------------------- Nachrichten (Popup, Export und Import)
 
 async function stateFor(windowId) {
+  // Ein neues Fenster ordnet erst der geplante Abgleich zu, bis dahin wäre kein Workspace markiert (#379)
+  if (due.reconcile !== undefined && !(await sess()).windowWs[windowId]) {
+    await serial(async () => takeDue('reconcile') && (await reconcile()));
+  }
   // Alles nur gelesen: gleichzeitig statt nacheinander, das Popup wartet darauf (#305)
   const [cfg, s, { stash, mains }, { backup }, { muteStash, deleted, autoHintOff, shortcutHint, nativeHost }, { backupError }, auto, storage, unloadAfter] = await Promise.all([
     getConfig(),

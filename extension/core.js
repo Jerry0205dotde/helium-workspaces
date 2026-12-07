@@ -310,6 +310,8 @@ function serial(fn) {
 // Erweiterung ist storage.session leer, bis der erste Abgleich gelaufen ist. Bis dahin
 // gälte jedes Fenster als lastWs, deshalb den Abgleich vorziehen. Er läuft nicht schon
 // beim Laden des Skripts, damit onStartup vorher die veralteten Fenster-IDs verwirft.
+// Ebenso einen geplanten Abgleich: Ein neues Fenster (Strg+Shift+T, Tab herausgezogen)
+// ordnet erst er zu, bis dahin kämen dessen Tabs in die Ablage von lastWs (#379).
 // userActions zählt die eingereihten Aktionen, damit keySwitch() erkennt, ob seit seinem
 // Wechsel eine andere Aktion dazugekommen ist (#300).
 let userActions = 0;
@@ -317,7 +319,7 @@ function userAction(fn) {
   userActions++;
   return serial(async () => {
     const { entriesUntil } = await chrome.storage.session.get('entriesUntil');
-    if (entriesUntil === undefined) await reconcile();
+    if (takeDue('reconcile') || entriesUntil === undefined) await reconcile();
     try {
       return await fn();
     } finally {
@@ -347,6 +349,15 @@ function debounce(name, ms, fn, maxMs = Infinity) {
     delete due[name];
     serial(fn);
   }, wait);
+}
+
+// Nimmt einen geplanten Lauf aus dem Zeitplan, damit der Aufrufer ihn gleich selbst ausführt.
+// Gibt zurück, ob einer anstand.
+function takeDue(name) {
+  if (due[name] === undefined) return false;
+  clearTimeout(timers[name]);
+  delete due[name];
+  return true;
 }
 
 const scheduleReconcile = () => debounce('reconcile', 800, reconcile);
