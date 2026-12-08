@@ -266,10 +266,12 @@ async function stateFor(windowId) {
     const stashed = showing.length && sw ? stashTabsOf(sw).length : 0;
     return { ...ws, count, failed, audible, silenced, elsewhere, stashed };
   });
+  // Zuletzt gelöscht oder mit einem von mehreren Fenstern geschlossen, für „Rückgängig“ (#395)
+  const undo = undoable(deleted, cfg, s, stash, mains, backup);
   return {
     workspaces: list,
-    // Zuletzt gelöscht, für „Rückgängig“
-    deleted: deleted?.length ? deleted.map((d) => d.ws.name) : null,
+    deleted: undo.length ? undo.map((d) => d.ws.name) : null,
+    deletedClosed: undo.some((d) => d.closed),
     current: s.windowWs[windowId] || null,
     colors: COLORS,
     backupError: backupError || null,

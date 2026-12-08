@@ -388,7 +388,10 @@ async function reconcile() {
     // Snapshot dessen leere Ablage über seine Tabs.
     if (cfg.workspaces.some((w) => w.id === keepShown)) for (const id of guessed) s.windowWs[id] = keepShown;
     entries = pool.filter((e) => !e.closed);
+    const reopened = closed.filter((e) => !pool.includes(e)).map((e) => e.ws);
     closed = pool.filter((e) => e.closed);
+    // Ein wiederhergestelltes Fenster bringt seinen Workspace zurück: Rückgängig ist überholt (#395)
+    if (reopened.length) await forgetClosedWs(reopened);
     changed = true;
   }
   // Ein neues Fenster (Strg+N) hat den Fokus bekommen, bevor es zugeordnet war
@@ -834,7 +837,11 @@ async function onWindowRemoved(winId) {
     }
     return;
   }
-  // Ein Fenster von mehreren wurde geschlossen: seine Tabs sind bewusst weg.
-  if (!mains.some((w) => s.windowWs[w.id] === ws) && !stash.has(ws)) await clearBackup(ws);
+  // Ein Fenster von mehreren wurde geschlossen: seine Tabs sind bewusst weg, „Rückgängig“ im
+  // Popup holt sie bis zum Browserstart zurück (#395)
+  if (!mains.some((w) => s.windowWs[w.id] === ws)) {
+    await keepClosedWs(ws, img, s.lastTab[ws], stash.get(ws));
+    if (!stash.has(ws)) await clearBackup(ws);
+  }
   await snapshot();
 }

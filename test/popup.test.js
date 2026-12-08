@@ -156,6 +156,29 @@ popupTest('Nach dem Löschen bietet die Liste Rückgängig an, das den Workspace
   assert.match(await page.text(`[data-focus="ws:${A}"]`), /1 Tab$/);
 });
 
+test('Nach dem Schließen eines von zwei Fenstern bietet die Liste Rückgängig an, das seine Tabs zurückholt (#395)', { skip }, async () => {
+  const env = await setup({ workspaces: { A: ['a1'], B: ['b1'], C: ['c1'] } });
+  const { b, w, ids } = env;
+  const win2 = (await b.chrome.windows.create({ focused: true })).id;
+  await w.settle();
+  await w.request({ type: 'switch', windowId: win2, wsId: ids.B });
+  await w.settle();
+  await b.chrome.windows.remove(win2);
+  await w.settle();
+  const page = await browser.open('popup.html', env);
+  try {
+    assert.equal(await undoShown(page), true);
+    assert.equal(await page.text('#undo .undo-text'), 'Fenster von „B“ geschlossen');
+    assert.match(await page.text(`[data-focus="ws:${ids.B}"]`), /0 Tabs$/);
+    await page.click('[data-focus="undo"]');
+    assert.equal(await undoShown(page), false);
+    assert.equal(await page.focused(), `ws:${ids.B}`);
+    assert.match(await page.text(`[data-focus="ws:${ids.B}"]`), /1 Tab$/);
+  } finally {
+    await page.close();
+  }
+});
+
 popupTest('✕ blendet Rückgängig aus, danach bleibt der Workspace gelöscht', async ({ env, page, A, types }) => {
   await page.click(`[data-focus="del:${A}"]`);
   await page.click(`[data-focus="del:${A}"]`);
