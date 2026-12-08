@@ -255,16 +255,16 @@ function renderUndo() {
   if (!names) return undoEl.replaceChildren();
   const text = closed ? tr('closedOne', names[0]) : names.length === 1 ? tr('deletedOne', names[0]) : tr('deletedMany', plural(names.length, 'workspaces'));
   const undo = btn('btn', tr('undo'), 'undo');
-  undo.title = tr(closed ? 'undoClosedTitle' : 'undoTitle');
+  undo.title = closed ? tr('undoClosedTitle') : tr('undoTitle');
   undo.addEventListener('click', () => {
     const focus = ['undo'];
-    run(tr('undoing'), tr(closed ? 'undoClosedFailed' : 'undoFailed'), async () => {
+    run(tr('undoing'), closed ? tr('undoClosedFailed') : tr('undoFailed'), async () => {
       const id = await send({ type: 'undoDelete' });
       if (id) focus.unshift(`ws:${id}`);
     }, { focus });
   });
   const hide = btn('btn', '✕', 'forget');
-  hide.title = hide.ariaLabel = tr(closed ? 'forgetClosed' : 'forgetDeleted');
+  hide.title = hide.ariaLabel = closed ? tr('forgetClosed') : tr('forgetDeleted');
   hide.addEventListener('click', () =>
     run(tr('discarding'), tr('forgetFailed'), () => send({ type: 'forgetDeleted' })));
   const label = el('span', 'undo-text', text);

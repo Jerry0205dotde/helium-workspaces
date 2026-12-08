@@ -424,6 +424,41 @@ test('Schließen eines von zwei Fenstern, dann Strg+Shift+T: kein Rückgängig m
   assert.equal(shows(env, win), 'A');
 });
 
+test('Nach Strg+Shift+T die Tabs einzeln und das Fenster mit neuer Tab-Seite geschlossen: kein überholtes Rückgängig (#395)', async () => {
+  const env = await setup(SPEC);
+  const { b, w, ids } = env;
+  const win2 = await newWindow(env);
+  await ok(w.request({ type: 'switch', windowId: win2, wsId: ids.B }));
+  await w.settle();
+  await b.chrome.windows.remove(win2);
+  await w.settle();
+  b.now += 60000;
+  const win3 = b.reopenClosed();
+  await w.settle();
+  assert.equal(shows(env, win3), 'B');
+  await b.chrome.tabs.create({ windowId: win3, url: NEWTAB });
+  for (const t of b.windows.find((x) => x.id === win3).tabs.filter((t) => t.url !== NEWTAB)) await b.chrome.tabs.remove(t.id);
+  await w.settle();
+  await b.chrome.windows.remove(win3);
+  await w.settle();
+  check(env, { ...ALL, B: [] });
+  assert.equal((await undoState(env)).deleted, null, 'Rückgängig bietet einen überholten Stand an');
+});
+
+test('Schließen eines von zwei Fenstern, während noch zurückgestellte Tabs ausstehen: das Rückgängig fürs Löschen bleibt (#395)', async () => {
+  const env = await setup(SPEC);
+  const { b, w, ids } = env;
+  await ok(w.request({ type: 'delete', wsId: ids.C }));
+  const win2 = await newWindow(env);
+  await ok(w.request({ type: 'switch', windowId: win2, wsId: ids.B }));
+  await w.settle();
+  // B legt noch Tabs nach: Sie kommen in seine Ablage, der Workspace wird nicht leer
+  b.local.data.backup[ids.B].later = [{ url: url('b9') }];
+  await b.chrome.windows.remove(win2);
+  await w.settle();
+  assert.deepEqual(b.local.data.deleted?.map((d) => d.ws.name), ['C'], 'Rückgängig fürs Löschen von C überschrieben');
+});
+
 test('Schließen eines von zwei Fenstern mit nur einer neuen Tab-Seite: kein Rückgängig (#395)', async () => {
   const env = await setup(SPEC);
   const { b, w, win } = env;
