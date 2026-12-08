@@ -30,7 +30,6 @@ const BROWSERS = String(readConfig("browsers", "") || "helium,google-chrome,chro
 const CANDIDATE_MS = 250;
 const REVEAL_SAME_MS = 40;
 const REVEAL_RESIZE_MS = 180;
-const SWAP_WATCHDOG_MS = 400;
 const GEOM_TOLERANCE = 6;
 
 const candidates = {};
@@ -159,9 +158,7 @@ function finishSwap(swap) {
     if (!swap || swap.done) return;
     swap.done = true;
     stopTimer(swap.revealTimer);
-    stopTimer(swap.watchdogTimer);
     disconnectSwap(swap);
-    if (activeSwap === swap) activeSwap = null;
     try {
         if (!swap.W.deleted) {
             swap.W.keepBelow = false;
@@ -187,6 +184,9 @@ function finishSwap(swap) {
             });
         }
     } catch (e) {}
+    // Erst jetzt: Bis hierhin lösen die Änderungen an M und W (skipTaskbar …) synchron check()
+    // aus, das M sonst als noch nicht minimierte Ablage wieder einblendete
+    if (activeSwap === swap) activeSwap = null;
     // Während des Tauschs übersprungene Titeländerungen nachholen (M zuerst für schnelle Folgewechsel)
     try {
         if (!swap.M.deleted) check(swap.M);
@@ -229,7 +229,6 @@ function commitSwap(cand, M, mMark) {
         geomReady: sameSize,
         done: false,
         revealTimer: null,
-        watchdogTimer: null,
         onDamaged: null,
         onGeom: null
     };
@@ -281,9 +280,6 @@ function commitSwap(cand, M, mMark) {
     }
 
     swap.revealTimer = makeTimer(sameSize ? REVEAL_SAME_MS : REVEAL_RESIZE_MS, function () {
-        finishSwap(swap);
-    });
-    swap.watchdogTimer = makeTimer(SWAP_WATCHDOG_MS, function () {
         finishSwap(swap);
     });
 }

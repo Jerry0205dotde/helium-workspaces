@@ -640,6 +640,8 @@ class Browser {
     this.kwinSwap = true;
     this.installHost({ session: 'wayland' });
     this.session.set({ kwinSwap: true });
+    // Den Wert hält der Service Worker im Speicher (kwinSwapKept); nur er schreibt ihn sonst
+    this.worker?.eval('kwinSwapKept.clear()');
   }
 
   // Die automatischen Sicherungen auf der Festplatte, nach Namen sortiert

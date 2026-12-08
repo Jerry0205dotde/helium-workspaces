@@ -45,7 +45,7 @@ test('Ohne die Option durchsucht syncMute keine Fenster, mit ihr und nach dem Au
   await option(env, true);
   assert.ok((await scans()) > 0);
   // Ausgeschaltet, aber noch Tabs von ihr stumm: die bekommen ihren Ton zurück
-  await env.b.local.set({ muteStash: false });
+  await env.w.eval('setLocal({ muteStash: false })');
   assert.ok(env.b.local.data.stashMuted.length > 0);
   assert.ok((await scans()) > 0);
   assert.equal(muted(env, 'b1'), false);

@@ -952,7 +952,7 @@ test('kwinSwap wird nur bei Wayland, laufendem KWin-Skript und passender Version
   assert.equal(b.session.data.kwinSwap, false, 'bei entladenem Skript muss kwinSwap wieder aus sein');
 
   // Nach Ausfall über das Sicherheitsnetz (kwinSwapDisabled) schaltet kwinStatus nicht wieder ein
-  await b.chrome.storage.session.set({ kwinSwap: false, kwinSwapDisabled: true });
+  await w.eval('setSession({ kwinSwap: false, kwinSwapDisabled: true })');
   b.nativeHost = (msg) =>
     msg.status ? { ok: true, loaded: true, keyKnown: true, version, session: 'wayland' } : { ok: true };
   await ok(w.request({ type: 'kwinStatus' }));
@@ -1026,7 +1026,7 @@ test('swappedTo leitet Befehle nicht mehr um, wenn das frühere Fenster wieder H
   const stTab = b.findWin(win0).tabs.find((t) => t.url.startsWith('chrome-extension://'));
   await b.chrome.tabs.remove(stTab.id);
   b.findWin(win0).state = 'normal';
-  await b.chrome.storage.session.set({ windowWs: { ...b.session.data.windowWs, [win0]: ids.A } });
+  await w.eval(`setSession({ windowWs: ${JSON.stringify({ ...b.session.data.windowWs, [win0]: ids.A })} })`);
 
   // Wechsel in win0 (A → C) muss win0 wechseln, nicht win1
   await ok(w.request({ type: 'switch', windowId: win0, wsId: ids.C }));
@@ -1047,7 +1047,7 @@ test('Eigene Schreibzugriffe aktualisieren die Caches sofort, auch ohne vorherig
   const origFire = b.fire.bind(b);
   b.fire = (ev, ...a) => (ev === 'storage.onChanged' ? undefined : origFire(ev, ...a));
   try {
-    b.calls.windowsGetAll = 0;
+    const from = b.calls.length;
     await ok(w.request({ type: 'show', windowId: win0, wsId: ids.B }));
     await w.settle();
     const win1 = b.mains()[0].id;
@@ -1057,7 +1057,7 @@ test('Eigene Schreibzugriffe aktualisieren die Caches sofort, auch ohne vorherig
     await ok(w.request({ type: 'show', windowId: win0, wsId: ids.C }));
     await w.settle();
     assert.equal(shows(env, b.mains()[0].id), 'C');
-    assert.equal(b.calls.windowsGetAll, 0, 'Caches müssen ohne onChanged aktuell bleiben (kein scan-Fallback)');
+    assert.equal(b.calls.slice(from).filter((c) => c.name === 'windows.getAll').length, 0, 'Caches müssen ohne onChanged aktuell bleiben (kein scan-Fallback)');
   } finally {
     b.fire = origFire;
   }

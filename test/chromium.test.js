@@ -476,7 +476,7 @@ test('Echter Chromium: Wechsel, Neuladen, Neustart und Schließen per X', { skip
   });
 
   await step('Ablagen stummschalten: Ein neuer Tab in einer Ablage ist gleich stumm', async () => {
-    await b.sw('await userAction(() => chrome.storage.local.set({ muteStash: true }));');
+    await b.sw('await userAction(() => setLocal({ muteStash: true }));');
     // Wie target=_blank aus einem Tab der Ablage von B, ohne Aktion oder Abgleich danach
     const id = await b.sw(
       `const [page, url] = args;
@@ -489,7 +489,7 @@ test('Echter Chromium: Wechsel, Neuladen, Neustart und Schließen per X', { skip
     );
     const mutedInfo = () => b.sw('return (await chrome.tabs.get(args[0])).mutedInfo;', id);
     await waitFor(async () => assert.deepEqual(await mutedInfo(), { muted: true, reason: 'extension', extensionId: EXT_ID }));
-    await b.sw('await chrome.tabs.remove(args[0]); await userAction(() => chrome.storage.local.set({ muteStash: false }));', id);
+    await b.sw('await chrome.tabs.remove(args[0]); await userAction(() => setLocal({ muteStash: false }));', id);
     assert.deepEqual(await b.sw("return (await chrome.storage.local.get('stashMuted')).stashMuted;"), []);
     await env.settled({ live: true });
   });

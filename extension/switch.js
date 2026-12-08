@@ -243,8 +243,9 @@ async function findSwitchWindows(windowId, targetWs, cur, s) {
   const ids = [windowId, tId, ...(fId !== null && fId !== windowId && fId !== tId ? [fId] : [])];
   const got = await Promise.all(ids.map((id) => chrome.windows.get(id, { populate: true }).catch(() => null)));
   const [main, tStash, fStash = null] = got;
-  if (!main || main.incognito !== INCOGNITO || stashWsOf(main)) return null;
-  if (!tStash || tStash.incognito !== INCOGNITO || stashWsOf(tStash) !== targetWs) return null;
+  // Wie scan() nur normale Fenster: Ein Tastenkürzel kann aus einem Popup-Fenster kommen
+  if (!main || main.type !== 'normal' || main.incognito !== INCOGNITO || stashWsOf(main)) return null;
+  if (!tStash || tStash.type !== 'normal' || tStash.incognito !== INCOGNITO || stashWsOf(tStash) !== targetWs) return null;
   if (fId !== null && (!fStash || fStash.incognito !== INCOGNITO || stashWsOf(fStash) !== cur)) return null;
   const otherMainShowsTarget = Object.entries(s.windowWs).some(([id, ws]) => Number(id) !== windowId && ws === targetWs);
   return { main, tStash, fStash, otherMainShowsTarget };

@@ -570,6 +570,8 @@ async function importExchange(text, mode, confirmed) {
     await buildMenus();
   }
   res.settings = await applySettings(data.settings);
+  // Übernommene Ablagen und Fenster, womöglich geänderte Option: Stummschalten über alle Fenster
+  setMuteHint(null);
   await updateAllIcons();
   await snapshot();
   const fed = await feedLater();
