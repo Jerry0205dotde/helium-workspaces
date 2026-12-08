@@ -98,11 +98,13 @@ async function run(busyText, failText, fn, { close = false, focus } = {}) {
 // Hinweis mit role="alert" oder "status" (#397), gezeigt, solange data gesetzt ist. Ein Screenreader
 // sagt ihn bei jeder Änderung seines Inhalts an, render() läuft aber nach jeder Aktion. Deshalb nur
 // neu füllen, wenn sich data geändert hat, sonst käme dieselbe Warnung nach jedem Klick noch einmal.
+// Ein Status wird nur angesagt, wenn er schon vor dem Befüllen sichtbar war, er bleibt deshalb leer
+// statt versteckt.
 function fillAlert(box, data, make) {
   const key = data ? JSON.stringify(data) : '';
   if (box.dataset.shown === key) return;
   box.dataset.shown = key;
-  box.hidden = !key;
+  if (box.role !== 'status') box.hidden = !key;
   box.replaceChildren(...(key ? make() : []));
 }
 
@@ -221,12 +223,11 @@ function renderStorage() {
   const show = !!st && (st.full || st.tight);
   const percent = show && Math.min(100, Math.floor((st.used / st.quota) * 100));
   const size = show && Math.round(st.quota / (1024 * 1024));
-  fillAlert(storageEl, show && { full: st.full, tight: st.tight, percent, size }, () => {
-    storageEl.className = st.full ? 'error' : 'warning';
-    return st.full
+  storageEl.className = show ? (st.full ? 'error' : 'warning') : '';
+  fillAlert(storageEl, show && { full: st.full, tight: st.tight, percent, size }, () =>
+    st.full
       ? [el('p', 'msg', tr('storageFull', percent)), el('p', null, tr('storageFullHint')), ...(st.tight ? [el('p', 'detail', tr('storageFullUpdate'))] : [])]
-      : [el('p', 'msg', tr('storageTight', size)), el('p', null, tr('storageTightHint')), el('p', 'detail', tr('storageUsed', percent))];
-  });
+      : [el('p', 'msg', tr('storageTight', size)), el('p', null, tr('storageTightHint')), el('p', 'detail', tr('storageUsed', percent))]);
 }
 
 // Wie lange ein Workspace nicht gezeigt sein muss, bis seine Tabs entladen werden

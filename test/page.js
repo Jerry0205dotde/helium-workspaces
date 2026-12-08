@@ -263,7 +263,7 @@ class Page {
   }
 
   // Kontrast der Schrift eines Elements zu seinem Hintergrund nach WCAG 2, auf zwei Stellen
-  // gerundet. Der Hintergrund ist der des nächsten Vorfahren, der einen hat (#397)
+  // abgerundet, damit 4,496 nicht als 4,5 durchgeht. Der Hintergrund ist der des nächsten Vorfahren, der einen hat (#397)
   contrast(selector) {
     return this.eval(`(() => {
       const rgb = (c) => c.match(/[\\d.]+/g).map(Number);
@@ -273,7 +273,7 @@ class Page {
       let bg = e;
       while (getComputedStyle(bg).backgroundColor === 'rgba(0, 0, 0, 0)') bg = bg.parentElement;
       const [a, b] = [lum(getComputedStyle(e).color), lum(getComputedStyle(bg).backgroundColor)].sort((x, y) => y - x);
-      return Math.round(((a + 0.05) / (b + 0.05)) * 100) / 100;
+      return Math.floor(((a + 0.05) / (b + 0.05)) * 100) / 100;
     })()`);
   }
 

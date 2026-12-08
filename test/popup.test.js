@@ -239,7 +239,7 @@ test('Speicher: kein Hinweis bei 10 MB, ein gelber bei 1 MB, eine rote Warnung a
     const page = await browser.open('popup.html', env);
     try {
       await page.idle();
-      return await page.eval(`(() => { const e = document.getElementById('storage-warning'); return e.hidden ? null : [e.className, e.innerText]; })()`);
+      return await page.eval(`(() => { const e = document.getElementById('storage-warning'); return e.childElementCount ? [e.className, e.innerText] : null; })()`);
     } finally {
       await page.close();
     }
@@ -274,6 +274,8 @@ test('Hinweise und Warnungen werden angesagt: role="alert" oder "status" (#397)'
     const role = (id) => page.eval(`document.getElementById('${id}').getAttribute('role')`);
     for (const id of ['error', 'backup-error', 'auto-error', 'kwin-hint']) assert.equal(await role(id), 'alert', id);
     assert.equal(await role('storage-warning'), 'status');
+    // Ein Status, der erst beim Befüllen sichtbar wird, wird nicht zuverlässig angesagt
+    assert.equal(await page.eval(`(() => { const e = document.getElementById('storage-warning'); return !e.hidden && !e.childElementCount && e.offsetHeight; })()`), 0);
   } finally {
     await page.close();
   }
