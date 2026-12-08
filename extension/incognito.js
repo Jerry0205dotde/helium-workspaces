@@ -59,6 +59,14 @@ function useIncognitoStorage(init) {
     if (init) await start(db);
     return db;
   });
+  // Ersetzt storage.onChanged für die Listener im selben Kontext (die Caches in core.js). Die
+  // echte Schnittstelle meldete dort die Änderungen des normalen Profils. Andere Kontexte, etwa
+  // die Ablage-Seiten, bekommen nichts davon (#388).
+  const listeners = [];
+  const emit = (changes, name) => {
+    if (!Object.keys(changes).length) return;
+    for (const fn of [...listeners]) fn(changes, name);
+  };
 
   // Die Teile der chrome.storage-Schnittstelle, die die Erweiterung benutzt. Werte gehen wie
   // dort als JSON hinein, getBytesInUse fehlt (sessionUsage schätzt dann).
@@ -78,21 +86,32 @@ function useIncognitoStorage(init) {
     },
     async set(items) {
       const tx = (await ready).transaction(name, 'readwrite');
+      const changes = {};
       for (const [k, v] of Object.entries(items)) {
-        if (v !== undefined) tx.objectStore(name).put(JSON.parse(JSON.stringify(v)), k);
+        if (v === undefined) continue;
+        const value = JSON.parse(JSON.stringify(v));
+        tx.objectStore(name).put(value, k);
+        changes[k] = { newValue: value };
       }
       await done(tx);
+      emit(changes, name);
     },
     async remove(keys) {
       const tx = (await ready).transaction(name, 'readwrite');
-      for (const k of [].concat(keys)) tx.objectStore(name).delete(k);
+      const changes = {};
+      for (const k of [].concat(keys)) {
+        tx.objectStore(name).delete(k);
+        changes[k] = {};
+      }
       await done(tx);
+      emit(changes, name);
     },
   });
 
   const replace = (key, value) => Object.defineProperty(chrome.storage, key, { value, configurable: true });
   replace('local', area('local'));
   replace('session', area('session'));
+  replace('onChanged', { addListener: (fn) => listeners.push(fn) });
 }
 
 // Vor allen anderen Skripten, die den Speicher benutzen: im Service Worker als erstes von

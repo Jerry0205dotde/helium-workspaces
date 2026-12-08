@@ -215,9 +215,9 @@ async function saveWorkspaces(workspaces) {
 
 // Ein Wert aus dem Speicher, den häufige Ereignisse brauchen, im Service Worker gehalten statt
 // je Ereignis gelesen (#349): beim ersten Bedarf nach dem Start gelesen, danach von jedem
-// nachgeführt, der ihn schreibt (set, nachdem das Speichern gelang). Nur dieser Service Worker
-// schreibt ihn. Was get liest, während jemand speichert oder löscht, gilt danach nicht mehr.
-// Ein Schub von Ereignissen gleich nach dem Start liest ihn einmal.
+// nachgeführt, der ihn schreibt (set, nachdem das Speichern gelang), oder über storage.onChanged.
+// Was get liest, während jemand speichert oder löscht, gilt danach nicht mehr. Ein Schub von
+// Ereignissen gleich nach dem Start liest ihn einmal.
 function kept(load) {
   let value;
   let known = false;
@@ -258,7 +258,7 @@ function kept(load) {
 }
 
 // Laufzeitzustand (überlebt Neustarts des Service Workers, nicht des Browsers), im Speicher
-// gehalten, damit Wechsel und Tab-Ereignisse ihn nicht je Aufruf neu lesen. Geschrieben nur über
+// gehalten, damit Wechsel und Tab-Ereignisse ihn nicht je Aufruf neu lesen. Geschrieben über
 // saveSess, setSession und removeSession. prevWs: je Hauptfenster der Workspace, den es vor dem
 // jetzigen zeigte. swappedTo: altes Hauptfenster → Fenster, das es nach einem Fenstertausch ersetzt
 const SESS_KEYS = ['windowWs', 'prevWs', 'lastTab', 'tabOrigin', 'swappedTo'];
@@ -290,7 +290,8 @@ async function saveSess(s) {
 }
 
 // Metadaten der Ablagen und Hauptfenster, Ton-Optionen und KWin-Tauschfähigkeit im Speicher
-// gehalten. setLocal, setSession und removeSession führen sie nach dem Speichern nach.
+// gehalten. setLocal, setSession und removeSession führen sie gleich nach dem Speichern nach
+// (storage.onChanged kann in Chromium nach dem Ergebnis von set() eintreffen).
 const stashMetaKept = kept(async () => {
   const { stashWins, backupWindows } = await chrome.storage.local.get(['stashWins', 'backupWindows']);
   return { stashWins: stashWins || {}, backupWindows: backupWindows || [] };
@@ -364,6 +365,20 @@ async function removeSession(keys) {
   await chrome.storage.session.remove(keys);
   syncSessionCache(null, Array.isArray(keys) ? keys : [keys]);
 }
+
+// Schreibt jemand anders als diese Helfer (etwa ein direkter Aufruf von chrome.storage), führt
+// storage.onChanged die Caches nach. Unter Inkognito meldet incognito.js nur die Änderungen
+// dieses Kontexts, nicht die des normalen Profils.
+chrome.storage.onChanged.addListener((changes, area) => {
+  const items = {};
+  const removed = [];
+  for (const [k, v] of Object.entries(changes)) {
+    if ('newValue' in v && v.newValue !== undefined) items[k] = v.newValue;
+    else removed.push(k);
+  }
+  if (area === 'session') syncSessionCache(items, removed);
+  if (area === 'local') syncLocalCache(items, removed);
+});
 
 // Fenster, die die Erweiterung selbst anlegt (Ablagen in ensureStash), brauchen nicht den
 // Abgleich wie ein neues Fenster (#349). windows.onCreated kommt vor oder nach der Antwort von

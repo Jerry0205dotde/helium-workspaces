@@ -592,8 +592,9 @@ test('Tab in einer Ablage aktivieren (z. B. über die Tab-Suche) wechselt das Ha
 const ownIcon = (env, id) => env.b.findTab(id).t.action ?? {};
 const iconCalls = (env, from) => env.b.calls.slice(from).filter((c) => c.name.startsWith('action.'));
 
+// Entladene Tabs (etwa die Kopien geteilter Pins in Helium) bekommen ihr Symbol erst beim Laden (#389)
 function assertIcons(env, windowId, name) {
-  for (const t of env.b.windows.find((x) => x.id === windowId).tabs) {
+  for (const t of env.b.windows.find((x) => x.id === windowId).tabs.filter((x) => !x.discarded)) {
     const a = ownIcon(env, t.id);
     assert.equal(a.title, `Workspace: ${name}`, `${t.url} trägt den falschen Titel`);
     assert.equal(a.icon?.label, name, `${t.url} trägt das falsche Symbol`);

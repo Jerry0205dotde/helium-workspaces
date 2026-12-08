@@ -342,7 +342,8 @@ test('Wechsel: Speicherzugriffe, die Sicherung liest jeden Speicher einmal (#390
   const env = await setup({ workspaces: { A: many('a', N), B: many('b', N) } });
   const { b, w, win, ids } = env;
   await w.settle();
-  const snap = spy(w, 'snapshot');
+  // Der Wechsel sichert gezielt nur die beiden Workspaces (scopedSnapshot, #306)
+  const snap = spy(w, 'scopedSnapshot');
   for (const name of ['B', 'A']) {
     const n = counter(b);
     await ok(w.request({ type: 'switch', windowId: win, wsId: ids[name] }));
