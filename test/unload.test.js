@@ -428,7 +428,16 @@ test('Wechsel, der während des Entladens wartet, kennt schon die neuen IDs: Ton
   assert.equal(reply?.ok, true);
   assert.equal(shows(env, win), 'A');
   const muted = (n) => !!b.findTab(where(env, n).tab.id).t.mutedInfo?.muted;
-  assert.deepEqual(['a1', 'a2', 'a3', 'a4'].map(muted), [false, false, false, false], 'Tabs bleiben nach dem Zurückholen stumm');
   assert.equal(where(env, 'a3').tab.active, true, 'zuletzt aktiver Tab ist nicht aktiv');
+  // Entladene Tabs bekommen ihren Ton erst, wenn sie wieder laden (#390): stashMuted kennt
+  // dafür ihre neuen IDs
+  const rest = ['a1', 'a2', 'a4'];
+  assert.deepEqual(discarded(env, rest), [true, true, true], 'Testfehler: Tabs nicht mehr entladen');
+  assert.equal(muted('a3'), false, 'der gezeigte Tab bleibt stumm');
+  for (const n of rest) await b.chrome.tabs.reload(where(env, n).tab.id);
+  await w.advance(MIN);
+  assert.deepEqual(['a1', 'a2', 'a3', 'a4'].map(muted), [false, false, false, false], 'Tabs bleiben nach dem Zurückholen stumm');
+  // Übrig bleiben die Tabs von B in ihrer Ablage
+  assert.deepEqual(new Set(b.local.data.stashMuted), new Set(['b1', 'b2'].map((n) => where(env, n).tab.id)));
   check(env, ALL);
 });

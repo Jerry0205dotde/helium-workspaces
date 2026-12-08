@@ -30,8 +30,9 @@ function newId() {
   return Math.random().toString(36).slice(2, 10);
 }
 
-async function getConfig() {
-  let { workspaces, lastWs } = await chrome.storage.local.get(['workspaces', 'lastWs']);
+// read: workspaces und lastWs, schon mit anderem aus storage.local gelesen (snapshot)
+async function getConfig(read) {
+  let { workspaces, lastWs } = read ?? (await chrome.storage.local.get(['workspaces', 'lastWs']));
   if (!Array.isArray(workspaces) || workspaces.length === 0) {
     workspaces = [{ id: newId(), name: tr('defaultWorkspace'), color: COLORS[0], emoji: '' }];
     await chrome.storage.local.set({ workspaces });
@@ -158,10 +159,13 @@ async function saveWorkspaces(workspaces) {
   await buildMenus();
 }
 
-// Laufzeitzustand (überlebt Neustarts des Service Workers, nicht des Browsers)
-async function sess() {
-  // prevWs: je Hauptfenster der Workspace, den es vor dem jetzigen zeigte
-  const s = await chrome.storage.session.get(['windowWs', 'prevWs', 'lastTab', 'tabOrigin']);
+// Laufzeitzustand (überlebt Neustarts des Service Workers, nicht des Browsers).
+// prevWs: je Hauptfenster der Workspace, den es vor dem jetzigen zeigte
+const SESS_KEYS = ['windowWs', 'prevWs', 'lastTab', 'tabOrigin'];
+
+// read: SESS_KEYS, schon mit anderem aus storage.session gelesen (snapshot)
+async function sess(read) {
+  const s = read ?? (await chrome.storage.session.get(SESS_KEYS));
   return { windowWs: s.windowWs || {}, prevWs: s.prevWs || {}, lastTab: s.lastTab || {}, tabOrigin: s.tabOrigin || {} };
 }
 
@@ -265,11 +269,11 @@ const savedOf = (b) => [...(b?.shown || []), ...(b?.stash || []), ...(b?.later |
 // Vermerke begonnener Aktionen (pendingSwitch und die anderen, siehe dort). snapshot() und
 // resumeSwitch() lesen sie vor jeder Aktion und Sicherung, gebündelt in einem Zugriff je
 // Speicher statt einzeln nacheinander (#305).
+const LOCAL_MARKS = ['pendingSwitch', 'pendingStash', 'pendingMove', 'pendingDelete', 'pendingFeed', 'discarding', 'pendingStart'];
+const SESSION_MARKS = ['pendingSwitch', 'pendingRetry', 'pendingStart'];
+
 async function getMarks() {
-  const [local, session] = await Promise.all([
-    chrome.storage.local.get(['pendingSwitch', 'pendingStash', 'pendingMove', 'pendingDelete', 'pendingFeed', 'discarding', 'pendingStart']),
-    chrome.storage.session.get(['pendingSwitch', 'pendingRetry', 'pendingStart']),
-  ]);
+  const [local, session] = await Promise.all([chrome.storage.local.get(LOCAL_MARKS), chrome.storage.session.get(SESSION_MARKS)]);
   return { local, session };
 }
 

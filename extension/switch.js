@@ -106,10 +106,11 @@ async function getPending() {
 }
 
 // Der Vermerk in storage.local geht zuerst und kommt zuletzt: Was ein Abbruch dazwischen
-// übrig lässt, ist nie älter als der in storage.session.
-async function setPending(p) {
+// übrig lässt, ist nie älter als der in storage.session. also: weitere Werte für
+// storage.session, im selben Schreibzugriff wie der Vermerk (#390)
+async function setPending(p, also = {}) {
   if (!p) await chrome.storage.local.remove('pendingSwitch');
-  if (p) await chrome.storage.session.set({ pendingSwitch: p });
+  if (p) await chrome.storage.session.set({ ...also, pendingSwitch: p });
   else await chrome.storage.session.remove('pendingSwitch');
   if (p) await chrome.storage.local.set({ pendingSwitch: p });
 }
@@ -166,8 +167,8 @@ async function switchTo(windowId, targetWs, shown = () => {}, read = null) {
   // Die Ablage eines Workspace landet immer im Fenster, das zu ihm wechselt.
   const oldTabs = movableTabsOf(main);
   const active = main.tabs.find((t) => t.active);
+  // lastTab speichert setPending() unten mit dem Vermerk
   if (active && !active.pinned) s.lastTab[cur] = active.id;
-  await saveSess(s);
   const p = { windowId, from: cur, to: targetWs, oldTabs: oldTabs.map((t) => t.id) };
 
   let failed = null;
@@ -182,7 +183,7 @@ async function switchTo(windowId, targetWs, shown = () => {}, read = null) {
         try {
           // Im try: Scheitert nur das Schreiben in storage.local, räumt finishSwitch() den Vermerk
           // in storage.session wieder ab
-          await setPending(p);
+          await setPending(p, s);
           let brought = [];
           // Nach einem Browserstart fehlt lastTab: dann der in der Sicherung markierte Tab (#351)
           let marked = null;
@@ -304,20 +305,22 @@ async function finishSwitch() {
     if (blanks.length) await chrome.tabs.remove(blanks.map((t) => t.id)).catch(() => {}); // schon geschlossen
     // Ablage des alten Workspace: Fenster-ID für den Eintrag in stashWins unten
     let fromStash = stash.get(p.from)?.id;
+    // Seit wann die Ablage ruht (unload.js), gespeichert mit windowWs und prevWs unten (#390)
+    let stashedAt;
     if (oldLeft.length) {
       // Verschoben wurden bisher nur Tabs der Ablage des Ziels
       const st = await ensureStash(p.from, false, stash);
       fromStash = st.windowId;
       await moveOrdered(oldLeft, st.windowId);
       await chrome.tabs.update(st.tabId, { active: true });
-      const { stashedAt = {} } = await chrome.storage.session.get('stashedAt');
-      await chrome.storage.session.set({ stashedAt: { ...stashedAt, [p.from]: Date.now() } });
+      ({ stashedAt = {} } = await chrome.storage.session.get('stashedAt'));
+      stashedAt = { ...stashedAt, [p.from]: Date.now() };
       if (st.created) await chrome.windows.update(p.windowId, { focused: true }).catch(() => {});
     }
 
     s.windowWs[p.windowId] = p.to;
     s.prevWs[p.windowId] = p.from;
-    await saveSess(s);
+    await saveSess(stashedAt ? { ...s, stashedAt } : s);
     // Die neue Zuordnung steht sonst nur in storage.session, bis der nächste Snapshot läuft.
     // Lädt die Erweiterung vorher neu, ordnete der Abgleich das Fenster nach backupWindows
     // dem alten Workspace zu und erkennte die Ablagen an stashWins nicht wieder (#270).

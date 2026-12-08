@@ -233,7 +233,7 @@ test('40 Tabs aus der Sicherung nachlegen: Sicherungen und Symbole (#346)', asyn
   };
   // Vor #389: 59 × windows.getAll, 651 Speicherzugriffe, davon 128 × storage.session.set,
   // 203 × tabs.get, 348 Symbol-Aufrufe und 39 Vermerke 'discarding', einer je entladenem Tab
-  within(counts, { backups: 8, updateAllIcons: 6, windowsGetAll: 27, storage: 437, sessionSet: 62, tabsGet: 78, action: 243, discarding: 7 });
+  within(counts, { backups: 8, updateAllIcons: 6, windowsGetAll: 27, storage: 411, sessionSet: 60, tabsGet: 78, action: 243, discarding: 7 });
 
   // 7 Wellen zu höchstens 6 Tabs, die erste beim Wechsel: je Welle einmal die Symbole und eine
   // Sicherung, dazu je Welle höchstens eine nach dem Entladen der fertig geladenen (unloadRestored)
@@ -335,6 +335,40 @@ test('Wechsel mit „Ablagen stummschalten“: Stummschalten und stashMuted (#34
   within(renamed, { muteCalls: 0, stashMuted: 0 });
   // Alle Tabs einer Ablage gleichzeitig umgeschaltet statt einzeln nacheinander
   assert.ok(peak >= N, `höchstens ${peak} gleichzeitig umgeschaltet statt ${N}`);
+});
+
+test('Wechsel: Speicherzugriffe, die Sicherung liest jeden Speicher einmal (#390)', async () => {
+  const N = 20;
+  const env = await setup({ workspaces: { A: many('a', N), B: many('b', N) } });
+  const { b, w, win, ids } = env;
+  await w.settle();
+  const snap = spy(w, 'snapshot');
+  for (const name of ['B', 'A']) {
+    const n = counter(b);
+    await ok(w.request({ type: 'switch', windowId: win, wsId: ids[name] }));
+    await w.settle();
+    assert.equal(snap.calls, name === 'B' ? 1 : 2, 'Testfehler: nicht genau eine Sicherung je Wechsel');
+    const counts = { localGet: n('storage.local.get'), sessionGet: n('storage.session.get'), sessionSet: n('storage.session.set') };
+    // Vor #390: 9 × storage.local.get, 9 × storage.session.get und 5 × storage.session.set
+    within(counts, { localGet: 7, sessionGet: 8, sessionSet: 3 });
+  }
+});
+
+test('Wechsel mit „Ablagen stummschalten“: entladene Tabs nicht umgeschaltet (#390)', async () => {
+  const N = 20;
+  const env = await setup({ workspaces: { A: many('a', N), B: many('b', N) } });
+  const { b, w, win, ids } = env;
+  await ok(w.request({ type: 'muteStash', on: true }));
+  await ok(w.request({ type: 'unloadAfter', minutes: 5 }));
+  await ok(w.request({ type: 'switch', windowId: win, wsId: ids.B }));
+  await w.advance(6 * MIN);
+  assert.ok(many('a', N).every((x) => where(env, x).tab.discarded), 'Testfehler: nicht alle entladen');
+  const n = counter(b);
+  await ok(w.request({ type: 'switch', windowId: win, wsId: ids.A }));
+  await w.settle();
+  // Die Tabs von B stumm, von A nur der gezeigte, der dafür lädt. Vor #390: 2 × N
+  within({ muteCalls: n('tabs.update', (id, p) => !!p && 'muted' in p), windowsGetAll: n('windows.getAll') }, { muteCalls: N + 1, windowsGetAll: 4 });
+  assert.ok(many('b', N).every((x) => where(env, x).tab.mutedInfo?.muted));
 });
 
 test('Entlade-Wecker ohne Fälliges: kein Lauf, bis die erste Ablage fällig ist (#348)', async () => {
