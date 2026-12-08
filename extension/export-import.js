@@ -480,6 +480,9 @@ async function importExchange(text, mode, confirmed) {
   const limitErr = exchangeLimitError(projectImport(data, all, plan, mode, await getSettings(), extOrigin, adopt));
   if (limitErr) throw new Error(limitErr);
   const stamp = `i${Date.now().toString(36)}`;
+  // Übernommene Fenster und Ablagen, Wechsel, womöglich geänderte Option: Stummschalten über
+  // alle Fenster, auch wenn der Import mittendrin scheitert
+  setMuteHint(null);
   const cfg = await getConfig();
   const { backup, pinnedLater } = await getBackup();
   const nextPinned = [...pinnedLater, ...plan.pinnedAdd];
@@ -570,8 +573,6 @@ async function importExchange(text, mode, confirmed) {
     await buildMenus();
   }
   res.settings = await applySettings(data.settings);
-  // Übernommene Ablagen und Fenster, womöglich geänderte Option: Stummschalten über alle Fenster
-  setMuteHint(null);
   await updateAllIcons();
   await snapshot();
   const fed = await feedLater();

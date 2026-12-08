@@ -81,12 +81,12 @@ async function deleteWorkspaces(ids, saved = new Map()) {
   };
 
   // Fenster, die einen davon zeigen, vorher wegwechseln
+  // Mehrere Wechsel, danach schließen Ablagen: Stummschalten über alle Fenster, auch bei Abbruch
+  setMuteHint(null);
   const s = await sess();
   for (const [winId, ws] of Object.entries(s.windowWs)) {
     if (gone.has(ws)) await switchTo(Number(winId), fallbackOf(ws));
   }
-  // Die Ablagen der gelöschten Workspaces schließen unten: Stummschalten über alle Fenster
-  setMuteHint(null);
   const { stash } = await scan();
   const { backup } = await getBackup();
   // Die Sicherung kann den Ablagen bis zu zwei Sekunden hinterherhinken: ihren Stand vor dem

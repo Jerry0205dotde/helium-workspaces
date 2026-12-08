@@ -132,6 +132,8 @@ async function resumeSwitch() {
   const { local, session } = await getMarks();
   const due = [local.pendingDelete, session.pendingStart, local.pendingStart, local.pendingStash, local.pendingMove, session.pendingSwitch, local.pendingSwitch, local.pendingFeed, session.pendingRetry];
   if (!due.some(Boolean)) return false;
+  // Was hier fortgesetzt wird, kennt der Hinweis eines folgenden Wechsels nicht
+  setMuteHint(null);
   const undeleted = await resumeDelete();
   const started = await resumeStart();
   const stashed = await resumeStash();
