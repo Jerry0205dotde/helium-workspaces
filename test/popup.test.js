@@ -239,7 +239,7 @@ test('Speicher: kein Hinweis bei 10 MB, ein gelber bei 1 MB, eine rote Warnung a
     const page = await browser.open('popup.html', env);
     try {
       await page.idle();
-      return await page.eval(`(() => { const e = document.getElementById('storage-warning'); return e.hidden ? null : [e.className, e.innerText]; })()`);
+      return await page.eval(`(() => { const e = document.getElementById('storage-warning'); return e.childElementCount ? [e.className, e.innerText] : null; })()`);
     } finally {
       await page.close();
     }
@@ -265,6 +265,38 @@ test('Speicher: kein Hinweis bei 10 MB, ein gelber bei 1 MB, eine rote Warnung a
   const [cls3, text3] = await shown();
   assert.equal(cls3, 'error');
   assert.doesNotMatch(text3, /Chrome 112/);
+});
+
+test('Hinweise und Warnungen werden angesagt: role="alert" oder "status" (#397)', { skip }, async () => {
+  const env = await setup({ workspaces: { A: ['a1'] } });
+  const page = await browser.open('popup.html', env);
+  try {
+    const role = (id) => page.eval(`document.getElementById('${id}').getAttribute('role')`);
+    for (const id of ['error', 'backup-error', 'auto-error', 'kwin-hint']) assert.equal(await role(id), 'alert', id);
+    assert.equal(await role('storage-warning'), 'status');
+    // Ein Status, der erst beim Befüllen sichtbar wird, wird nicht zuverlässig angesagt
+    assert.equal(await page.eval(`(() => { const e = document.getElementById('storage-warning'); return !e.hidden && !e.childElementCount && e.offsetHeight; })()`), 0);
+  } finally {
+    await page.close();
+  }
+});
+
+test('Kontrast hell und dunkel mindestens 4,5:1: Tabzahl in der aktuellen Zeile, rotes Löschen (#397)', { skip }, async () => {
+  const env = await setup({ workspaces: { A: ['a1'], B: ['b1'] } });
+  const page = await browser.open('popup.html', env);
+  try {
+    // Die Nachfrage beim Löschen, ohne einen Workspace dafür zu öffnen
+    await page.eval(`(() => { const b = document.createElement('button'); b.className = 'btn danger confirm'; b.id = 'probe'; b.textContent = 'Löschen?'; document.getElementById('list').append(b); })()`);
+    for (const scheme of ['light', 'dark']) {
+      await page.scheme(scheme);
+      for (const sel of ['li.current .meta', 'li:not(.current) .meta', '#probe']) {
+        const ratio = await page.contrast(sel);
+        assert.ok(ratio >= 4.5, `${scheme} ${sel}: ${ratio}:1`);
+      }
+    }
+  } finally {
+    await page.close();
+  }
 });
 
 test('↪ verschiebt alle markierten Tabs und sagt das auch', { skip }, async () => {
@@ -520,10 +552,13 @@ test('Hinweis, wenn das KWin-Skript die Ablagen nicht versteckt, mit dem passend
         assert.equal(await page.eval('window.__copied'), cmd);
         assert.equal(await page.text('[data-focus="kwin-copy"]'), 'Kopiert');
       }
-      // Neuzeichnen nach einer Aktion behält den Hinweis und fragt nicht noch einmal
+      // Neuzeichnen nach einer Aktion behält den Hinweis und fragt nicht noch einmal. Er bleibt
+      // derselbe Knoten, sonst sagte ein Screenreader die Warnung (role="alert") nach jedem Klick neu an (#397)
+      await page.eval(`document.getElementById('kwin-hint').firstChild && (document.getElementById('kwin-hint').firstChild.__old = true)`);
       await page.click('[data-focus="mute-stash"]');
       assert.equal(await shownBox(page, 'kwin-hint'), !!text);
       assert.equal(page.sent.filter((m) => m.type === 'kwinStatus').length, 1);
+      if (text) assert.equal(await page.eval(`document.getElementById('kwin-hint').firstChild.__old`), true);
     } finally {
       await page.close();
     }

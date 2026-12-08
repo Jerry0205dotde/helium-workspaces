@@ -6,6 +6,7 @@
   --border: #dddddd;
   --accent: #2563eb;
   --danger: #d33;
+  --on-fill: #fff;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -16,6 +17,8 @@
     --border: #444444;
     --accent: #60a5fa;
     --danger: #ff6b6b;
+    /* Schrift auf gefüllten Knöpfen: Weiß hätte auf --accent und --danger nur 2,5:1 und 2,8:1 (#397) */
+    --on-fill: #1a1a1a;
   }
 }
 * { box-sizing: border-box; }
@@ -41,8 +44,8 @@ p { margin: 0 0 8px; }
   font: inherit;
 }
 .btn:hover { background: var(--hover); }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-.btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-fill); }
+.btn.danger { background: var(--danger); border-color: var(--danger); color: var(--on-fill); }
 .btn:disabled { opacity: .5; cursor: progress; }
 .result { margin-top: 8px; }
 .result:empty, #status:empty { display: none; }
