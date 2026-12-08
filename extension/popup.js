@@ -564,15 +564,18 @@ async function switchTo(id) {
     send({ type: 'show', windowId, wsId: id }), { close: true });
 }
 
-addBtn.addEventListener('click', (e) => {
+addBtn.addEventListener('click', async (e) => {
   // Ein Doppelklick legt nur einen Workspace an.
   if (e.detail > 1) return;
   const focus = ['add']; // vorne das Namensfeld des neuen Workspace, sobald bekannt
-  run(tr('creating'), tr('createFailed'), async () => {
+  const ok = await run(tr('creating'), tr('createFailed'), async () => {
     const ws = await send({ type: 'create' });
     editing = ws.id;
     focus.unshift(`name:${ws.id}`);
   }, { focus });
+  // Den vorgeschlagenen Namen markieren, damit Tippen ihn ersetzt (#392)
+  const input = document.activeElement;
+  if (ok && input?.dataset.focus === focus[0]) input.select();
 });
 
 // Export und Import laufen in einem eigenen Popup-Fenster, das zu keinem Workspace gehört
