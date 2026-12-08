@@ -550,6 +550,9 @@ test('Unten stehen die Tasten, die gerade vergeben sind; Tastenkürzel anpassen 
     assert.deepEqual(await kbd(page), ['1', '9', '↑', '↓', 'Enter', 'Alt+Shift+↑/↓', 'Alt+Q']);
     assert.deepEqual(await page.eval(`[...document.querySelectorAll('footer .hint-line')].map((l) => l.textContent)`),
       ['1–9 oder ↑ ↓ Enter wechseln', 'Alt+Shift+↑/↓ blättern', 'Alt+Q zurück zum letzten', 'Rechtsklick auf Seite: Tab verschieben']);
+    // Zusammengefasst nur bei gleichen Zusatztasten
+    await page.eval(`renderHint({ 'prev-workspace': 'Alt+↑', 'next-workspace': 'Alt+Shift+↓' })`);
+    assert.deepEqual(await kbd(page), ['1', '9', '↑', '↓', 'Enter', 'Alt+↑ / Alt+Shift+↓']);
   } finally {
     await page.close();
   }

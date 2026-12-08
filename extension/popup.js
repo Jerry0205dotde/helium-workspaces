@@ -633,7 +633,7 @@ function renderHint(keys = {}) {
   const next = keys['next-workspace'];
   if (prev && next) {
     const cut = prev.lastIndexOf('+') + 1;
-    const same = cut > 0 && prev.slice(0, cut) === next.slice(0, cut);
+    const same = cut > 0 && cut === next.lastIndexOf('+') + 1 && prev.slice(0, cut) === next.slice(0, cut);
     parts.push(tr('hintCycle', same ? `${prev}/${next.slice(cut)}` : `${prev} / ${next}`));
   }
   if (keys['last-workspace']) parts.push(tr('hintLast', keys['last-workspace']));

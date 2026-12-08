@@ -236,7 +236,7 @@ li.drop-after { box-shadow: inset 0 -2px 0 var(--fg); }
   transition: transform .15s;
 }
 .switch:checked { background: var(--focus); }
-.switch:checked::after { transform: translateX(12px); }
+.switch:checked::after { transform: translateX(12px); background: var(--on-fill); }
 @media (prefers-reduced-motion: reduce) { .switch, .switch::after { transition: none; } }
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 body.busy .row, body.busy .main, body.busy .add, body.busy .option, body.busy .link, body.busy .switch { cursor: progress; }
