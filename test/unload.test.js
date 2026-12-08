@@ -151,6 +151,16 @@ test('Ein Tab, der Ton abspielt, bleibt in der Ablage geladen', async () => {
   assert.deepEqual(discarded(env, ['a1', 'a4']), [true, false]);
 });
 
+test('Ein Tab, den der Browser nicht automatisch entladen darf, bleibt in der Ablage geladen (#386)', async () => {
+  const env = await setup(SPEC);
+  const { b, w, win, ids } = env;
+  await ok(w.request({ type: 'unloadAfter', minutes: 5 }));
+  b.findTab(where(env, 'a4').tab.id).t.autoDiscardable = false;
+  await ok(w.request({ type: 'switch', windowId: win, wsId: ids.B }));
+  await w.advance(10 * MIN);
+  assert.deepEqual(discarded(env, ['a1', 'a4']), [true, false]);
+});
+
 test('Ein Tab, der kurz still ist, bleibt geladen, bis er so lange still ist wie eingestellt (#154)', async () => {
   const env = await setup(SPEC);
   const { b, w, win, ids } = env;

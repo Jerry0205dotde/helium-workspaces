@@ -106,8 +106,10 @@ async function restoredLoading() {
 // alte ID in 'discarding'. Lädt die Erweiterung in dieser Lücke neu, erkennt repairStashes
 // daran die Ablage, deren letzter gemerkter Tab gerade entladen wurde (#272). Den Vermerk
 // setzt der Aufrufer mit markDiscarding(), für mehrere Tabs einmal (#349).
-// Gibt den entladenen Tab zurück, sonst null
-const discardable = (t) => !t.active && !t.discarded && !!t.url;
+// Gibt den entladenen Tab zurück, sonst null. Tabs mit autoDiscardable: false (vom Nutzer
+// oder einer anderen Erweiterung vom Entladen ausgenommen) entlädt tabs.discard trotzdem,
+// deshalb bleiben sie hier außen vor (#386).
+const discardable = (t) => !t.active && !t.discarded && !!t.url && t.autoDiscardable !== false;
 
 async function discard(t) {
   if (!discardable(t)) return null;
