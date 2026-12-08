@@ -81,6 +81,8 @@ async function deleteWorkspaces(ids, saved = new Map()) {
   };
 
   // Fenster, die einen davon zeigen, vorher wegwechseln
+  // Mehrere Wechsel, danach schließen Ablagen: Stummschalten über alle Fenster, auch bei Abbruch
+  setMuteHint(null);
   const s = await sess();
   for (const [winId, ws] of Object.entries(s.windowWs)) {
     if (gone.has(ws)) await switchTo(Number(winId), fallbackOf(ws));

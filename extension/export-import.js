@@ -88,7 +88,7 @@ async function applySettings(settings) {
   const now = await getSettings();
   const changed = Object.entries(settings).filter(([k, v]) => now[k] !== v);
   if (!changed.length) return 0;
-  await chrome.storage.local.set(Object.fromEntries(changed));
+  await setLocal(Object.fromEntries(changed));
   await scheduleUnload(changed.some(([k]) => k === 'unloadAfter'));
   await scheduleAutoBackup();
   return changed.length;
@@ -480,6 +480,9 @@ async function importExchange(text, mode, confirmed) {
   const limitErr = exchangeLimitError(projectImport(data, all, plan, mode, await getSettings(), extOrigin, adopt));
   if (limitErr) throw new Error(limitErr);
   const stamp = `i${Date.now().toString(36)}`;
+  // Übernommene Fenster und Ablagen, Wechsel, womöglich geänderte Option: Stummschalten über
+  // alle Fenster, auch wenn der Import mittendrin scheitert
+  setMuteHint(null);
   const cfg = await getConfig();
   const { backup, pinnedLater } = await getBackup();
   const nextPinned = [...pinnedLater, ...plan.pinnedAdd];

@@ -476,7 +476,7 @@ test('Echter Chromium: Wechsel, Neuladen, Neustart und Schließen per X', { skip
   });
 
   await step('Ablagen stummschalten: Ein neuer Tab in einer Ablage ist gleich stumm', async () => {
-    await b.sw('await userAction(() => chrome.storage.local.set({ muteStash: true }));');
+    await b.sw('await userAction(() => setLocal({ muteStash: true }));');
     // Wie target=_blank aus einem Tab der Ablage von B, ohne Aktion oder Abgleich danach
     const id = await b.sw(
       `const [page, url] = args;
@@ -489,7 +489,7 @@ test('Echter Chromium: Wechsel, Neuladen, Neustart und Schließen per X', { skip
     );
     const mutedInfo = () => b.sw('return (await chrome.tabs.get(args[0])).mutedInfo;', id);
     await waitFor(async () => assert.deepEqual(await mutedInfo(), { muted: true, reason: 'extension', extensionId: EXT_ID }));
-    await b.sw('await chrome.tabs.remove(args[0]); await userAction(() => chrome.storage.local.set({ muteStash: false }));', id);
+    await b.sw('await chrome.tabs.remove(args[0]); await userAction(() => setLocal({ muteStash: false }));', id);
     assert.deepEqual(await b.sw("return (await chrome.storage.local.get('stashMuted')).stashMuted;"), []);
     await env.settled({ live: true });
   });
@@ -1261,7 +1261,8 @@ test('Echter Chromium: Neuladen mitten im Wechsel aus einer Ablage schließt ihn
     return stashTabsOf(stash.get(ws.B)).map((t) => t.url);
   `);
   assert.deepEqual(before, ['about:blank#switch-b0', 'about:blank#switch-b1']);
-  // Abbruchpunkt nach tabs.move der Ziel-Tabs, vor tabs.update({ active: true }) auf b0
+  // Abbruchpunkt nach tabs.move des aktiven Ziel-Tabs (b0), vor tabs.update({ active: true }):
+  // b1 liegt noch in der Ablage von B, a0 und a1 noch im Hauptfenster.
   await b.sw(`
     const ws = Object.fromEntries((await getConfig()).workspaces.map((w) => [w.name, w.id]));
     const win = (await scan()).mains[0];
@@ -1279,7 +1280,7 @@ test('Echter Chromium: Neuladen mitten im Wechsel aus einer Ablage schließt ihn
     await hit;
   `);
   const mid = await b.sw('const w = (await scan()).mains[0]; return movableTabsOf(w).map((t) => t.url);');
-  assert.deepEqual(mid, ['about:blank#switch-a0', 'about:blank#switch-a1', 'about:blank#switch-b0', 'about:blank#switch-b1'], 'Testfehler: nicht mitten im Wechsel');
+  assert.deepEqual(mid, ['about:blank#switch-a0', 'about:blank#switch-a1', 'about:blank#switch-b0'], 'Testfehler: nicht mitten im Wechsel');
   b.sw('chrome.runtime.reload();').catch(() => {});
   await b.attachWorker();
   const res = await waitFor(async () => {

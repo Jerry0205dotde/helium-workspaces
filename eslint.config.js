@@ -20,7 +20,7 @@ const common = ['chrome', 'console', 'setTimeout', 'clearTimeout', 'URL', 'URLSe
 const ENV = {
   worker: [...common, 'importScripts', 'Response', 'CompressionStream'],
   page: [...common, 'document', 'window', 'location', 'CSS'],
-  kwin: ['workspace', 'readConfig'],
+  kwin: ['workspace', 'readConfig', 'QTimer'],
 };
 // Namen, die eine geteilte Datei benutzt, die es aber nicht in jeder Umgebung gibt, in der
 // sie geladen wird: Umgebung → Datei → Namen
