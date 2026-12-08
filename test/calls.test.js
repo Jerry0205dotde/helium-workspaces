@@ -233,7 +233,7 @@ test('40 Tabs aus der Sicherung nachlegen: Sicherungen und Symbole (#346)', asyn
   };
   // Vor #389: 59 × windows.getAll, 651 Speicherzugriffe, davon 128 × storage.session.set,
   // 203 × tabs.get, 348 Symbol-Aufrufe und 39 Vermerke 'discarding', einer je entladenem Tab
-  within(counts, { backups: 8, updateAllIcons: 6, windowsGetAll: 27, storage: 437, sessionSet: 62, tabsGet: 78, action: 243, discarding: 7 });
+  within(counts, { backups: 8, updateAllIcons: 6, windowsGetAll: 27, storage: 411, sessionSet: 60, tabsGet: 78, action: 243, discarding: 7 });
 
   // 7 Wellen zu höchstens 6 Tabs, die erste beim Wechsel: je Welle einmal die Symbole und eine
   // Sicherung, dazu je Welle höchstens eine nach dem Entladen der fertig geladenen (unloadRestored)
@@ -336,7 +336,7 @@ test('Wechsel mit „Ablagen stummschalten“: entladene Tabs nicht umgeschaltet
   await ok(w.request({ type: 'switch', windowId: win, wsId: ids.A }));
   await w.settle();
   // Die Tabs von B stumm, von A nur der gezeigte, der dafür lädt. Vor #390: 2 × N
-  within({ muteCalls: n('tabs.update', (id, p) => !!p && 'muted' in p) }, { muteCalls: N + 1 });
+  within({ muteCalls: n('tabs.update', (id, p) => !!p && 'muted' in p), windowsGetAll: n('windows.getAll') }, { muteCalls: N + 1, windowsGetAll: 4 });
   assert.ok(many('b', N).every((x) => where(env, x).tab.mutedInfo?.muted));
 });
 
