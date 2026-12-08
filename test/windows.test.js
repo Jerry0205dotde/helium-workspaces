@@ -366,6 +366,78 @@ test('Schließen eines von zwei Fenstern verwirft nur dessen Tabs', async () => 
   check(env, { ...ALL, B: [] });
 });
 
+const undoState = async (env) => {
+  const s = await ok(env.w.request({ type: 'state', windowId: env.win }));
+  return { deleted: s.deleted && [...s.deleted], closed: s.deletedClosed, count: (name) => s.workspaces.find((x) => x.id === env.ids[name]).count };
+};
+
+test('Schließen eines von zwei Fenstern: Rückgängig holt die Tabs in den Workspace zurück (#395)', async () => {
+  const env = await setup(SPEC);
+  const { b, w, win, ids } = env;
+  const win2 = await newWindow(env);
+  await ok(w.request({ type: 'switch', windowId: win2, wsId: ids.B }));
+  await w.settle();
+  // Kurz vor dem Schließen geöffnet: Die Sicherung kennt ihn noch nicht, nur das Abbild des Fensters
+  await openTabs(b, win2, ['b3']);
+  await b.chrome.windows.remove(win2);
+  await w.settle();
+  check(env, { ...ALL, B: [] });
+  let st = await undoState(env);
+  assert.deepEqual(st.deleted, ['B']);
+  assert.equal(st.closed, true);
+  assert.equal(st.count('B'), 0);
+
+  assert.equal(await ok(w.request({ type: 'undoDelete' })), ids.B);
+  st = await undoState(env);
+  assert.equal(st.deleted, null, 'Rückgängig wird weiter angeboten');
+  assert.equal(st.count('B'), 3);
+  assert.deepEqual(b.local.data.workspaces.map((x) => x.name), ['A', 'B', 'C']);
+  const B = [...SPEC.workspaces.B, 'b3'];
+  check(env, { ...ALL, B });
+  assert.equal(shows(env, win), 'A');
+
+  // Beim Wechsel öffnen sich die Tabs aus der Sicherung, mit ihrer Gruppe
+  await ok(w.request({ type: 'switch', windowId: win, wsId: ids.B }));
+  assert.equal(shows(env, win), 'B');
+  check(env, { ...ALL, B });
+});
+
+test('Schließen eines von zwei Fenstern, dann Strg+Shift+T: kein Rückgängig mehr, keine doppelten Tabs (#395)', async () => {
+  const env = await setup(SPEC);
+  const { b, w, win, ids } = env;
+  const win2 = await newWindow(env);
+  await ok(w.request({ type: 'switch', windowId: win2, wsId: ids.B }));
+  await w.settle();
+  await b.chrome.windows.remove(win2);
+  await w.settle();
+  assert.deepEqual((await undoState(env)).deleted, ['B']);
+
+  b.now += 60000;
+  const win3 = b.reopenClosed();
+  await w.settle();
+  assert.equal(shows(env, win3), 'B');
+  assert.equal((await undoState(env)).deleted, null, 'Rückgängig wird angeboten, obwohl B wieder offen ist');
+  // Auch ein Rückgängig aus einem noch offenen Popup legt nichts doppelt an
+  assert.equal(await ok(w.request({ type: 'undoDelete' })), null);
+  await w.settle();
+  check(env, ALL);
+  assert.equal(shows(env, win), 'A');
+});
+
+test('Schließen eines von zwei Fenstern mit nur einer neuen Tab-Seite: kein Rückgängig (#395)', async () => {
+  const env = await setup(SPEC);
+  const { b, w, win } = env;
+  const win2 = await newWindow(env);
+  await ok(w.request({ type: 'create', name: 'D' }));
+  const D = b.local.data.workspaces.find((x) => x.name === 'D').id;
+  await ok(w.request({ type: 'switch', windowId: win2, wsId: D }));
+  await w.settle();
+  await b.chrome.windows.remove(win2);
+  await w.settle();
+  assert.equal((await undoState(env)).deleted, null);
+  assert.equal(shows(env, win), 'A');
+});
+
 test('Geschlossenes Zweitfenster mit Strg+Shift+T zurückgeholt: es zeigt wieder seinen Workspace', async () => {
   const env = await setup(SPEC);
   const { b, w, win, ids } = env;

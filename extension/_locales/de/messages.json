@@ -332,6 +332,18 @@
   "forgetDeleted": {
     "message": "Ausblenden, danach lässt sich das Löschen nicht mehr rückgängig machen"
   },
+  "closedOne": {
+    "message": "Fenster von „$1“ geschlossen"
+  },
+  "undoClosedTitle": {
+    "message": "Holt die Tabs des geschlossenen Fensters in seinen Workspace zurück, möglich bis zum nächsten Browserstart"
+  },
+  "undoClosedFailed": {
+    "message": "Die Tabs des geschlossenen Fensters konnten nicht wiederhergestellt werden."
+  },
+  "forgetClosed": {
+    "message": "Ausblenden, danach lassen sich die Tabs des Fensters nicht mehr zurückholen"
+  },
   "forgetFailed": {
     "message": "Hinweis konnte nicht ausgeblendet werden."
   },

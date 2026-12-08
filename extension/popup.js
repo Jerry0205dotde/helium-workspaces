@@ -247,23 +247,24 @@ unloadEl.addEventListener('change', () => {
   run(tr('saving'), tr('settingFailed'), () => send({ type: 'unloadAfter', minutes }), { focus: ['unload'] });
 });
 
-// „Rückgängig“ für die zuletzt gelöschten Workspaces
+// „Rückgängig“ für die zuletzt gelöschten Workspaces oder die Tabs eines geschlossenen Fensters (#395)
 function renderUndo() {
   const names = state.deleted;
+  const closed = state.deletedClosed;
   undoEl.hidden = !names;
   if (!names) return undoEl.replaceChildren();
-  const text = names.length === 1 ? tr('deletedOne', names[0]) : tr('deletedMany', plural(names.length, 'workspaces'));
+  const text = closed ? tr('closedOne', names[0]) : names.length === 1 ? tr('deletedOne', names[0]) : tr('deletedMany', plural(names.length, 'workspaces'));
   const undo = btn('btn', tr('undo'), 'undo');
-  undo.title = tr('undoTitle');
+  undo.title = tr(closed ? 'undoClosedTitle' : 'undoTitle');
   undo.addEventListener('click', () => {
     const focus = ['undo'];
-    run(tr('undoing'), tr('undoFailed'), async () => {
+    run(tr('undoing'), tr(closed ? 'undoClosedFailed' : 'undoFailed'), async () => {
       const id = await send({ type: 'undoDelete' });
       if (id) focus.unshift(`ws:${id}`);
     }, { focus });
   });
   const hide = btn('btn', '✕', 'forget');
-  hide.title = hide.ariaLabel = tr('forgetDeleted');
+  hide.title = hide.ariaLabel = tr(closed ? 'forgetClosed' : 'forgetDeleted');
   hide.addEventListener('click', () =>
     run(tr('discarding'), tr('forgetFailed'), () => send({ type: 'forgetDeleted' })));
   const label = el('span', 'undo-text', text);

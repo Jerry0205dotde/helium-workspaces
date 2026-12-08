@@ -332,6 +332,18 @@
   "forgetDeleted": {
     "message": "Hide; afterwards the deletion can no longer be undone"
   },
+  "closedOne": {
+    "message": "Closed the window of “$1”"
+  },
+  "undoClosedTitle": {
+    "message": "Brings the tabs of the closed window back to its workspace, until the browser restarts"
+  },
+  "undoClosedFailed": {
+    "message": "Could not restore the tabs of the closed window."
+  },
+  "forgetClosed": {
+    "message": "Hide; the tabs of the window can no longer be brought back afterwards"
+  },
   "forgetFailed": {
     "message": "Could not hide the notice."
   },
