@@ -43,6 +43,7 @@ async function host(message, { known = '', installExit = 0, env = {}, bins = {} 
         XDG_RUNTIME_DIR: dir,
         XDG_DATA_HOME: path.join(dir, 'empty-data'),
         XDG_SESSION_TYPE: '',
+        WAYLAND_DISPLAY: '',
         DBUS_SESSION_BUS_ADDRESS: '',
         ...env,
       },
