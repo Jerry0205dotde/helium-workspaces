@@ -22,10 +22,15 @@ Webseiten können diesen Speicher nicht lesen. Er wird gelöscht, wenn du die Er
 ## Dateien auf deinem Rechner
 
 - **Exportieren** speichert eine Datei mit deinen Workspaces, ihren Tabs und Einstellungen dort, wo du es wählst, über die Download-Funktion des Browsers.
-- **Automatisch sichern** gibt denselben Export per Native Messaging an `native-host.sh` auf deinem Rechner. Das schreibt ihn nach `~/.local/share/helium-workspaces/backups/`, höchstens zehn Dateien je Browserprofil. Das geht nur, wenn du es mit `install.sh` eingerichtet hast.
-- Die Erweiterung schickt ihren Schlüssel an `native-host.sh`, das ihn in `~/.config/kwinrc` einträgt. Das KWin-Skript erkennt daran die Ablage-Fenster dieses Profils und versteckt sie. Beim Öffnen des Popups fragt die Erweiterung `native-host.sh` außerdem, ob das KWin-Skript läuft, den Schlüssel kennt und welche Version es hat, um im Popup auf ein Problem hinzuweisen. Die Antwort bleibt im Popup.
+- **Automatisch sichern** gibt denselben Export per Native Messaging an `native-host.sh` auf deinem Rechner. Das schreibt ihn nach `~/.local/share/helium-workspaces/backups/`, höchstens zehn Dateien je Browserprofil. Das geht nur, wenn `install.sh` eingerichtet ist. Dann ist sie von selbst täglich eingeschaltet, abschalten geht unter **Exportieren / Importieren**.
+- Die Erweiterung schickt ihren Schlüssel an `native-host.sh`, das ihn in `~/.config/kwinrc` einträgt. Das KWin-Skript erkennt daran die Ablage-Fenster dieses Profils und versteckt sie. Beim Start und beim Öffnen des Popups fragt die Erweiterung `native-host.sh` außerdem, ob das KWin-Skript läuft, den Schlüssel kennt und welche Version es hat. Stimmt etwas nicht, richtet `native-host.sh` KWin-Skript und sich selbst neu ein (siehe unten), sonst weist das Popup darauf hin. Die Antwort bleibt auf deinem Rechner.
+- `install.sh` stellt in Browserprofilen mit der Erweiterung einmalig „Dort weitermachen, wo ich aufgehört habe“ ein und heftet ihren Button an. Dafür ändert es die Datei `Preferences` des Profils, nur bei beendetem Browser. In Helium legt es außerdem die Datei `External Extensions/lgbjnmadobikjaclledhpooneefdojao.json` an, mit der Helium die Erweiterung aus dem Chrome Web Store installiert.
 
-Nichts davon verlässt deinen Rechner. Lesen können diese Dateien nur Programme, die unter deinem Benutzerkonto laufen, wie bei jeder anderen Datei von dir.
+Nichts davon verlässt deinen Rechner.
+
+## Downloads von GitHub
+
+`install.sh` lädt beim Einrichten und Aktualisieren das Release-Paket von `github.com/Jerry0205dotde/helium-workspaces` herunter. Dasselbe tut `native-host.sh`, wenn die Erweiterung eine neuere Version hat als das KWin-Skript. Dabei geht nur die Anfrage nach dem Paket an GitHub, keine Daten der Erweiterung. GitHub sieht wie bei jedem Download deine IP-Adresse. Lesen können diese Dateien nur Programme, die unter deinem Benutzerkonto laufen, wie bei jeder anderen Datei von dir.
 
 ## Wofür die Daten genutzt werden
 

@@ -4,7 +4,7 @@
 
 ## Stash windows are visible in the taskbar or Alt+Tab
 
-A visible stash window has a title like `HWS-Ablage 3f9c… · Uni`, and its first tab is the page "Workspace stash". Do not close it, or the tabs of that workspace are closed. If `install.sh` has been run, the popup points out a KWin script that is not running, does not know the key or is older than the extension, and names the command that fixes it. Otherwise check in this order:
+A visible stash window has a title like `HWS-Ablage 3f9c… · Uni`, and its first tab is the page "Workspace stash". Do not close it, or the tabs of that workspace are closed. If the KWin script is not running, does not know the key or is older than the extension, the extension repairs it by itself on start through `native-host.sh`. If that fails, the popup shows a command to copy that sets everything up again. If `native-host.sh` is not set up at all, the popup shows the same command. Otherwise check in this order:
 
 1. Is the KWin script running?
 
@@ -12,22 +12,23 @@ A visible stash window has a title like `HWS-Ablage 3f9c… · Uni`, and its fir
    qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.isScriptLoaded helium-workspaces
    ```
 
-   If the output is not `true`, run `./install.sh` again. It installs, enables and loads the script.
+   If the output is not `true`, run the command from [Installation](../README.md#installation) again. It installs, enables and loads the script.
 2. Do the keys match?
 
    ```bash
    kreadconfig6 --file kwinrc --group Script-helium-workspaces --key token
    ```
 
-   The output must contain the key that **Export / import** shows under **Key for install.sh** (comma-separated with several browsers or profiles), and the window title must show it after `HWS-Ablage`. If the title contains no key (`HWS-Ablage · Uni`), reload the extension in `chrome://extensions`.
-3. To repair, run `./install.sh` in the repository folder, answer the question with <kbd>Enter</kbd> (registers `native-host.sh` again, the keys are kept) and open the popup. If the stashes stay visible, open **Export / import**, click **Copy** under **Key for install.sh** and run the command in the repository folder. The script reloads the KWin script, and after one or two seconds the stashes disappear from the taskbar.
+   The output must contain the key that **Export / import** shows under **Key for install.sh** at the end of the command (comma-separated with several browsers or profiles), and the window title must show it after `HWS-Ablage`. If the title contains no key (`HWS-Ablage · Uni`), reload the extension in `chrome://extensions`.
+3. To repair, run the command from [Installation](../README.md#installation) in a terminal (registers `native-host.sh` again, the keys are kept) and restart the browser. If the stashes stay visible, open **Export / import**, click **Copy** under **Key for install.sh** and run the copied command in a terminal. It sets up the key and reloads the KWin script, and after one or two seconds the stashes disappear from the taskbar.
 
 ## `install.sh` aborts
 
 - **`Programs that install.sh needs are missing`**: install the programs listed below it from the [requirements](../README.md#requirements). `install.sh` has not changed anything yet.
-- **`Invalid key`**: an incomplete key was entered. <kbd>Enter</kbd> without input leaves writing the key to the extension. Under **Export / import**, click **Copy** under **Key for install.sh** and run the copied command. The key consists of 24 characters `0`–`9` and `a`–`f`.
+- **`Download failed`**: `install.sh` could not reach the release on GitHub, for example without internet. It has not changed anything yet. Run it again later.
+- **`Invalid key`**: an incomplete key followed `install.sh`. Without a key, the extension sets it up by itself. Under **Export / import**, click **Copy** under **Key for install.sh** and run the copied command. The key consists of 24 characters `0`–`9` and `a`–`f`.
 - **`Could not connect to D-Bus server`**, **`Service 'org.kde.KWin' does not exist.`** or **`Cannot find 'org.kde.kwin.Scripting.isScriptLoaded' in object /Scripting at org.kde.KWin`**: `install.sh` cannot reach KWin, for example over SSH, in a text console or outside Plasma. `install.sh` has not changed anything yet. Run it again in a terminal inside the Plasma session.
-- **`KWin script was not loaded`**: KWin was reachable, and the package and `kwinrc` are already updated, but KWin did not load the script afterwards. Run `./install.sh` again in a terminal inside the Plasma session (<kbd>Enter</kbd> keeps the key) and check whether the script can be loaded under *Window Management → KWin Scripts* in System Settings. After `--update`, the repository is already on the new version; once `./install.sh` succeeds, reload the extension in `chrome://extensions`.
+- **`KWin script was not loaded`**: KWin was reachable, and the package and `kwinrc` are already updated, but KWin did not load the script afterwards. Run the command from [Installation](../README.md#installation) again in a terminal inside the Plasma session (the keys are kept) and check whether the script can be loaded under *Window Management → KWin Scripts* in System Settings. With the unpacked extension, the repository is already on the new version after `--update`; once `./install.sh` succeeds, reload the extension in `chrome://extensions`.
 
 ## Tabs are missing after a restart
 
@@ -39,7 +40,7 @@ If a window shows "jchklfejnmfphkbcpnhdejmeoncejjbe is blocked – This page has
 
 1. **Do not close** the stash windows with the error page, their tabs belong to the workspaces.
 2. Quit Helium.
-3. Run `./install.sh` in the repository folder and answer the question with <kbd>Enter</kbd>. It reports "Removed old entries of the extension". This needs `python3`. If Helium is still running, it changes nothing and says so.
+3. Run `./install.sh` in the repository folder. It reports "Removed old entries of the extension". This needs `python3`. If Helium is still running, it changes nothing and says so.
 4. Start Helium. The extension loads again with its workspaces, backup and key, and the stashes are hidden again. It has taken over the old entry's shortcuts such as <kbd>Alt</kbd>+<kbd>W</kbd>.
 
 ## <kbd>Alt</kbd>+<kbd>W</kbd> does not open the workspace list

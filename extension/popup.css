@@ -257,6 +257,8 @@ fieldset:disabled .add:hover { color: var(--muted); }
 :is(.error, .warning) .detail { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 :is(.error, .warning) p:last-child { margin-bottom: 0; }
 .cmd-line { display: flex; align-items: center; gap: 6px; }
+.setup-head { display: flex; align-items: flex-start; gap: 6px; }
+.setup-head .msg { flex: 1; }
 .cmd-line code { flex: 1; min-width: 0; overflow-wrap: anywhere; user-select: all; color: var(--muted); font-size: 12px; }
 body.busy footer .hint { display: none; }
 .setting select {

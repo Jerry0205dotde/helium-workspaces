@@ -48,7 +48,7 @@ To keep in mind:
 | `unlimitedStorage` | The backup of all workspaces can grow beyond 10 MB with many tabs. Without this permission saving would fail and tabs could be lost after a restart. |
 | `contextMenus` | Context menu entries "Move tab to workspace", "Move group to workspace" and "Open link in workspace". |
 | `alarms` | Checks every hour whether a daily or weekly automatic backup is due, and unloads the tabs of stashes after the time the user chose, also after the service worker has been ended. |
-| `nativeMessaging` | Talks to `native-host.sh` on the user's computer, which the user sets up with `install.sh` from the GitHub repository. It hands over the key for the KWin script, which hides the stash windows, and writes the automatic backups to a folder. Nothing leaves the computer. Without the script the extension works too. |
+| `nativeMessaging` | Talks to `native-host.sh` on the user's computer, which the user sets up with `install.sh` from the GitHub repository. It hands over the key for the KWin script, which hides the stash windows, writes the automatic backups to a folder and keeps the KWin script at the extension's version. No user data leaves the computer. Without the script the extension works too. |
 | `downloads` | **Export** saves the workspaces as a file and waits until the file is written before reporting success. |
 
 The manifest asks for no host permissions.

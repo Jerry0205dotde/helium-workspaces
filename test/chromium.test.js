@@ -21,6 +21,9 @@ const { Chromium, EXT, EXT_ID, extIdOf, waitFor } = require('./chromium');
 const { spawnSync } = require('node:child_process');
 const { messages } = require('./i18n');
 
+// Der Einrichtungsbefehl aus ui.js
+const SETUP_CMD = 'curl -fsSL https://github.com/Jerry0205dotde/helium-workspaces/releases/latest/download/install.sh | bash';
+
 const NEWTAB = /^chrome:\/\/(newtab|new-tab-page)\//;
 
 const SPEC = {
@@ -824,7 +827,10 @@ function hostEnv(t, ext = EXT, extra = {}) {
   fake('kwriteconfig6', `if [ "$7" = --delete ]; then rm -f "${kwinrc}/$6"; else printf '%s\\n' "$7" > "${kwinrc}/$6"; fi`);
   fake('kpackagetool6', 'exit 0');
   fake('qdbus6', 'echo true');
-  const env = { ...process.env, PATH: `${kde}:${process.env.PATH}`, XDG_CONFIG_HOME: path.join(dir, 'config'), LANG: 'de_DE.UTF-8', ...extra };
+  // Kein Helfer, der nach dem Test auf das Ende des Browsers wartet und dann Preferences ändert
+  fake('setsid', 'exit 0');
+  // install.sh installiert sich nach $XDG_DATA_HOME/helium-workspaces/app, nie ins echte Home
+  const env = { ...process.env, PATH: `${kde}:${process.env.PATH}`, XDG_CONFIG_HOME: path.join(dir, 'config'), XDG_DATA_HOME: path.join(dir, 'data'), HWS_RELEASES: `file://${path.join(dir, 'releases')}`, LANG: 'de_DE.UTF-8', ...extra };
   for (const k of ['LANGUAGE', 'LC_ALL', 'LC_MESSAGES']) delete env[k];
   const b = new Chromium(bin, path.join(dir, 'config', 'chromium'), ext);
   b.env = env;
@@ -835,9 +841,9 @@ function hostEnv(t, ext = EXT, extra = {}) {
   const tokenFile = path.join(kwinrc, 'token');
   return {
     b,
-    // Erstinstallation ohne Schlüssel: Enter an der Frage. Gibt die Ausgabe zurück.
+    // Erstinstallation ohne Schlüssel, install.sh fragt nicht. Gibt die Ausgabe zurück.
     install() {
-      const r = spawnSync('bash', [path.join(repo, 'install.sh')], { input: '\n', env, encoding: 'utf8' });
+      const r = spawnSync('bash', [path.join(repo, 'install.sh')], { env, encoding: 'utf8' });
       assert.equal(r.status, 0, r.stderr);
       assert.match(r.stdout, /Noch kein Schlüssel eingetragen\. Die Erweiterung trägt ihn selbst ein/);
       return r.stdout;
@@ -881,9 +887,9 @@ test('Echter Chromium: install.sh meldet native-host.sh an, das Popup trägt den
   assert.deepEqual(b.errors, [], 'unbehandelte Fehler im Service Worker');
 });
 
-// Wie die Erweiterung aus dem Chrome Web Store ohne install.sh: Das Popup zeigt nichts zu
-// install.sh, erst nach install.sh den Schlüssel und den Hinweis auf die Sicherung (#357)
-test('Echter Chromium: Schlüssel und Hinweis auf die Sicherung im Popup erst mit native-host.sh (#357)', { skip: !bin && 'CHROME ist nicht gesetzt', timeout: 120000 }, async (t) => {
+// Wie die Erweiterung aus dem Chrome Web Store ohne install.sh: Das Popup zeigt nur den einen
+// Befehl, der alles einrichtet, erst nach install.sh den Schlüssel und keinen Hinweis mehr (#357)
+test('Echter Chromium: Ohne native-host.sh nur der Befehl zum Einrichten, danach der Schlüssel (#357)', { skip: !bin && 'CHROME ist nicht gesetzt', timeout: 120000 }, async (t) => {
   const h = hostEnv(t);
   const { b } = h;
   await b.launch();
@@ -903,16 +909,17 @@ test('Echter Chromium: Schlüssel und Hinweis auf die Sicherung im Popup erst mi
 
   let popup = await open('popup.html', 1);
   assert.equal(await shown(popup, 'key'), false);
-  assert.equal(await shown(popup, 'auto-hint'), false);
+  await waitFor(async () => assert.equal(await shown(popup, 'setup-hint'), true));
+  assert.match(await popup("document.querySelector('#setup-hint code').textContent"), /^curl -fsSL https:\/\/github\.com\/.*\/install\.sh \| bash$/);
   // Der Schlüssel steht trotzdem unter Exportieren / Importieren
   const transfer = await open('transfer.html', 1);
-  assert.equal(await transfer("document.getElementById('key-value').textContent"), `./install.sh ${token}`);
+  assert.equal(await transfer("document.getElementById('key-value').textContent"), `${SETUP_CMD} -s -- ${token}`);
 
   h.install();
   popup = await open('popup.html', 2);
   await waitFor(async () => assert.equal(await shown(popup, 'key'), true));
-  await waitFor(async () => assert.equal(await shown(popup, 'auto-hint'), true));
-  assert.equal(await popup("document.getElementById('key-value').textContent"), `./install.sh ${token}`);
+  assert.equal(await shown(popup, 'setup-hint'), false);
+  assert.equal(await popup("document.getElementById('key-value').textContent"), `${SETUP_CMD} -s -- ${token}`);
   assert.deepEqual(b.errors, [], 'unbehandelte Fehler im Service Worker');
 });
 

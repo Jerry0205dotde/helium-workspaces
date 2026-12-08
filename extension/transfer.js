@@ -361,5 +361,8 @@ $('import').addEventListener('click', (e) => {
 
 // ---------------------------------------------------------------- Schlüssel
 
-// Immer hier, auch ohne native-host.sh, etwa für Brave, das install.sh nicht kennt (#357)
-showKey($('key-value'), $('key-copy'));
+// Immer hier, auch ohne native-host.sh, etwa für einen Browser, den install.sh nicht kennt (#357).
+// Antwortet native-host.sh dabei, gilt womöglich erst jetzt die tägliche Sicherung als Standard.
+showKey($('key-value'), $('key-copy')).then((r) => {
+  if (r?.nativeHost === true) send({ type: 'autoBackupState' }).then(renderAuto, () => {});
+});

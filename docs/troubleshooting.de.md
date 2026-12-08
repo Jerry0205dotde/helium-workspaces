@@ -4,7 +4,7 @@
 
 ## Ablage-Fenster sind in Taskleiste oder Alt+Tab zu sehen
 
-Ein sichtbares Ablage-Fenster hat einen Titel wie `HWS-Ablage 3f9c… · Uni` und als ersten Tab die Seite „Workspace-Ablage“. Nicht schließen, sonst sind die Tabs dieses Workspace zu. Ist `install.sh` ausgeführt, weist das Popup auf ein KWin-Skript hin, das nicht läuft, den Schlüssel nicht kennt oder älter als die Erweiterung ist, und nennt den Befehl, der das behebt. Sonst der Reihe nach prüfen:
+Ein sichtbares Ablage-Fenster hat einen Titel wie `HWS-Ablage 3f9c… · Uni` und als ersten Tab die Seite „Workspace-Ablage“. Nicht schließen, sonst sind die Tabs dieses Workspace zu. Läuft das KWin-Skript nicht, kennt es den Schlüssel nicht oder ist es älter als die Erweiterung, repariert die Erweiterung das beim Start selbst über `native-host.sh`. Klappt das nicht, zeigt das Popup einen Befehl zum Kopieren, der alles neu einrichtet. Ist `native-host.sh` gar nicht eingerichtet, zeigt das Popup denselben Befehl. Sonst der Reihe nach prüfen:
 
 1. Läuft das KWin-Skript?
 
@@ -12,22 +12,23 @@ Ein sichtbares Ablage-Fenster hat einen Titel wie `HWS-Ablage 3f9c… · Uni` un
    qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.isScriptLoaded helium-workspaces
    ```
 
-   Steht dort nicht `true`, `./install.sh` erneut ausführen. Es installiert, aktiviert und lädt das Skript.
+   Steht dort nicht `true`, den Befehl aus der [Installation](../README.de.md#installation) erneut ausführen. Er installiert, aktiviert und lädt das Skript.
 2. Stimmen die Schlüssel überein?
 
    ```bash
    kreadconfig6 --file kwinrc --group Script-helium-workspaces --key token
    ```
 
-   In der Ausgabe muss der Schlüssel stehen, den **Exportieren / Importieren** unter **Schlüssel für install.sh** zeigt (bei mehreren Browsern oder Profilen kommagetrennt), und der Fenstertitel muss ihn nach `HWS-Ablage` zeigen. Steht im Titel kein Schlüssel (`HWS-Ablage · Uni`), die Erweiterung in `chrome://extensions` neu laden.
-3. Zum Reparieren `./install.sh` im Repository-Ordner ausführen, die Frage mit <kbd>Enter</kbd> beantworten (meldet `native-host.sh` neu an, die Schlüssel bleiben) und das Popup öffnen. Bleiben die Ablagen sichtbar, **Exportieren / Importieren** öffnen, unter **Schlüssel für install.sh** auf **Kopieren** klicken und den Befehl im Repository-Ordner ausführen. Das Skript lädt das KWin-Skript neu, nach ein bis zwei Sekunden verschwinden die Ablagen aus der Taskleiste.
+   In der Ausgabe muss der Schlüssel stehen, den **Exportieren / Importieren** unter **Schlüssel für install.sh** am Ende des Befehls zeigt (bei mehreren Browsern oder Profilen kommagetrennt), und der Fenstertitel muss ihn nach `HWS-Ablage` zeigen. Steht im Titel kein Schlüssel (`HWS-Ablage · Uni`), die Erweiterung in `chrome://extensions` neu laden.
+3. Zum Reparieren den Befehl aus der [Installation](../README.de.md#installation) in einem Terminal ausführen (meldet `native-host.sh` neu an, die Schlüssel bleiben) und den Browser neu starten. Bleiben die Ablagen sichtbar, **Exportieren / Importieren** öffnen, unter **Schlüssel für install.sh** auf **Kopieren** klicken und den kopierten Befehl in einem Terminal ausführen. Er trägt den Schlüssel ein und lädt das KWin-Skript neu, nach ein bis zwei Sekunden verschwinden die Ablagen aus der Taskleiste.
 
 ## `install.sh` bricht ab
 
 - **`Es fehlen Programme, die install.sh braucht`**: Die darunter genannten Programme aus den [Voraussetzungen](../README.de.md#voraussetzungen) installieren. `install.sh` hat noch nichts geändert.
-- **`Ungültiger Schlüssel`**: Es wurde ein unvollständiger Schlüssel eingegeben. <kbd>Enter</kbd> ohne Eingabe überlässt das Eintragen der Erweiterung. Unter **Exportieren / Importieren** bei **Schlüssel für install.sh** auf **Kopieren** klicken und den kopierten Befehl ausführen. Der Schlüssel besteht aus 24 Zeichen `0`–`9` und `a`–`f`.
+- **`Herunterladen fehlgeschlagen`**: `install.sh` hat das Release auf GitHub nicht erreicht, etwa ohne Internet. Es hat noch nichts geändert. Später erneut ausführen.
+- **`Ungültiger Schlüssel`**: Hinter `install.sh` stand ein unvollständiger Schlüssel. Ohne Schlüssel trägt die Erweiterung ihn selbst ein. Unter **Exportieren / Importieren** bei **Schlüssel für install.sh** auf **Kopieren** klicken und den kopierten Befehl ausführen. Der Schlüssel besteht aus 24 Zeichen `0`–`9` und `a`–`f`.
 - **`Could not connect to D-Bus server`**, **`Service 'org.kde.KWin' does not exist.`** oder **`Cannot find 'org.kde.kwin.Scripting.isScriptLoaded' in object /Scripting at org.kde.KWin`**: `install.sh` erreicht KWin nicht, etwa über SSH, in einer Textkonsole oder außerhalb von Plasma. `install.sh` hat noch nichts geändert. In einem Terminal in der Plasma-Sitzung erneut starten.
-- **`KWin-Skript wurde nicht geladen`**: KWin war erreichbar, und das Paket samt `kwinrc` ist schon aktualisiert, aber KWin hat das Skript danach nicht geladen. `./install.sh` in einem Terminal in der Plasma-Sitzung erneut ausführen (mit <kbd>Enter</kbd> bleibt der Schlüssel) und prüfen, ob das Skript in den Systemeinstellungen unter *Fensterverwaltung → KWin-Skripte* geladen werden kann. Nach `--update` ist das Repository schon auf dem neuen Stand; sobald `./install.sh` durchläuft, die Erweiterung in `chrome://extensions` neu laden.
+- **`KWin-Skript wurde nicht geladen`**: KWin war erreichbar, und das Paket samt `kwinrc` ist schon aktualisiert, aber KWin hat das Skript danach nicht geladen. Den Befehl aus der [Installation](../README.de.md#installation) in einem Terminal in der Plasma-Sitzung erneut ausführen (die Schlüssel bleiben) und prüfen, ob das Skript in den Systemeinstellungen unter *Fensterverwaltung → KWin-Skripte* geladen werden kann. Mit der entpackten Erweiterung ist das Repository nach `--update` schon auf dem neuen Stand; sobald `./install.sh` durchläuft, die Erweiterung in `chrome://extensions` neu laden.
 
 ## Tabs fehlen nach einem Neustart
 
@@ -39,7 +40,7 @@ Zeigt ein Fenster nach dem Start „jchklfejnmfphkbcpnhdejmeoncejjbe ist gesperr
 
 1. Die Ablage-Fenster mit der Fehlerseite **nicht schließen**, ihre Tabs gehören zu den Workspaces.
 2. Helium beenden.
-3. `./install.sh` im Repository-Ordner ausführen und die Frage mit <kbd>Enter</kbd> beantworten. Es meldet „Alte Einträge der Erweiterung entfernt“. Dafür braucht es `python3`. Läuft Helium noch, ändert es nichts und weist darauf hin.
+3. `./install.sh` im Repository-Ordner ausführen. Es meldet „Alte Einträge der Erweiterung entfernt“. Dafür braucht es `python3`. Läuft Helium noch, ändert es nichts und weist darauf hin.
 4. Helium starten. Die Erweiterung lädt wieder mit Workspaces, Sicherung und Schlüssel, die Ablagen werden wieder versteckt. Tastenkürzel des alten Eintrags wie <kbd>Alt</kbd>+<kbd>W</kbd> hat sie übernommen.
 
 ## <kbd>Alt</kbd>+<kbd>W</kbd> öffnet die Workspace-Liste nicht

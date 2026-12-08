@@ -5,7 +5,7 @@ const statusEl = document.getElementById('status');
 const errorEl = document.getElementById('error');
 const backupErrorEl = document.getElementById('backup-error');
 const autoErrorEl = document.getElementById('auto-error');
-const autoHintEl = document.getElementById('auto-hint');
+const setupHintEl = document.getElementById('setup-hint');
 const shortcutHintEl = document.getElementById('shortcut-hint');
 const kwinHintEl = document.getElementById('kwin-hint');
 const storageEl = document.getElementById('storage-warning');
@@ -139,22 +139,35 @@ function renderAutoError() {
   });
 }
 
-// Einmaliger Hinweis, solange die automatische Sicherung aus ist. Die Standardeinstellung
-// bleibt „nie“, damit Helium nicht ungefragt Dateien in Downloads ablegt.
-// Ohne native-host.sh scheitert sie, etwa in der Erweiterung aus dem Chrome Web Store ohne
-// install.sh. Dann kein Hinweis (#357).
-function renderAutoHint() {
-  const show = state.autoHint && hasHost();
-  autoHintEl.hidden = !show;
-  if (!show) return autoHintEl.replaceChildren();
-  const setup = btn('btn', tr('autoHintSetup'), 'auto-setup');
-  setup.title = tr('autoHintSetupTitle');
-  setup.addEventListener('click', openTransfer);
-  const hide = btn('btn', '✕', 'auto-hide');
-  hide.title = hide.ariaLabel = tr('autoHintHide');
-  hide.addEventListener('click', () =>
-    run(tr('saving'), tr('settingFailed'), () => send({ type: 'hideAutoHint' }), { focus: ['transfer'] }));
-  autoHintEl.replaceChildren(el('span', 'tip-text', tr('autoHint')), setup, hide);
+// Befehl in einer Zeile mit Knopf zum Kopieren
+function cmdLine(cmd, id) {
+  const code = el('code', null, cmd);
+  const copy = btn('btn', tr('copy'), id);
+  copy.addEventListener('click', () =>
+    navigator.clipboard.writeText(cmd).then(
+      () => (copy.textContent = tr('copied')),
+      () => (copy.textContent = tr('copyFailed')),
+    ));
+  const line = el('div', 'cmd-line');
+  line.append(code, copy);
+  return line;
+}
+
+// Nur wenn es nicht anders geht: Kennt der Browser native-host.sh nicht, etwa direkt nach der
+// Installation aus dem Chrome Web Store, kann die Erweiterung nichts selbst einrichten. Dann
+// einmal der Befehl, der alles erledigt, bis er wegklickt wird oder der Host antwortet.
+function renderSetupHint() {
+  const missing = (nativeHost ?? state.nativeHost) === false;
+  const show = missing && !state.setupHintOff;
+  fillAlert(setupHintEl, show, () => {
+    const hide = btn('btn', '✕', 'setup-hide');
+    hide.title = hide.ariaLabel = tr('setupHintHide');
+    hide.addEventListener('click', () =>
+      run(tr('saving'), tr('settingFailed'), () => send({ type: 'hideSetupHint' }), { focus: ['transfer'] }));
+    const head = el('div', 'setup-head');
+    head.append(el('p', 'msg', tr('setupHint')), hide);
+    return [head, el('p', null, tr('setupHintHow')), cmdLine(SETUP_CMD, 'setup-copy')];
+  });
 }
 
 // Einmaliger Hinweis nach der Installation, wenn Chromium Kürzel aus dem Manifest nicht
@@ -180,40 +193,19 @@ function renderShortcutHint() {
   shortcutHintEl.replaceChildren(el('span', 'tip-text', tr('shortcutHint', names.join(', '))), setup, later);
 }
 
-// Wort für die Shell, in einfachen Anführungszeichen, wenn es mehr als harmlose Zeichen enthält.
-// ' und \ stehen außerhalb davon, fish wertet sie auch in einfachen Anführungszeichen aus.
-const shellWord = (s) => (/^[\w./+-]+$/.test(s) ? s : `'${s.replace(/['\\]/g, (c) => `'\\${c}'`)}'`);
-
-// Ein älterer native-host.sh nennt seinen Ordner nicht. Dann sucht der Befehl ihn dort, wo
-// install.sh native-host.sh beim Browser angemeldet hat. Findet er nichts, landet cd im
-// aktuellen Ordner, und die Prüfung auf native-host.sh bricht ab, statt ein fremdes install.sh zu starten.
-const FIND_REPO = `"$(dirname "$(grep -ho '/[^"]*/native-host\\.sh' ~/.config/*/NativeMessagingHosts/helium_workspaces.json | head -n 1)")" && [ -f native-host.sh ]`;
-
-// Befehl für install.sh, der aus jedem Ordner läuft, etwa aus ~ in einem neuen Terminal
-const installCmd = (args) => `cd ${kwin.dir ? shellWord(kwin.dir) : FIND_REPO} && ./install.sh${args ? ` ${args}` : ''}`;
-
-// Hinweis, wenn das KWin-Skript die Ablagen nicht verstecken kann (#353), mit fertigem Befehl
-// und Knopf zum Kopieren
+// Hinweis, wenn das KWin-Skript die Ablagen nicht verstecken kann (#353) und native-host.sh es
+// nicht selbst reparieren konnte (kwinStatus in core.js). Der Befehl richtet alles neu ein.
 function renderKwinHint() {
-  fillAlert(kwinHintEl, kwin, kwinHint);
-}
-
-function kwinHint() {
-  const [msg, hint, cmd] = {
-    notLoaded: [tr('kwinNotLoaded'), tr('kwinNotLoadedHint'), installCmd('')],
-    keyUnknown: [tr('kwinKeyUnknown'), tr('kwinKeyUnknownHint'), installCmd(kwin.token)],
-    outdated: [tr('kwinOutdated', kwin.installed, kwin.version), tr('kwinOutdatedHint'), installCmd('--update')],
-  }[kwin.problem];
-  const code = el('code', null, cmd);
-  const copy = btn('btn', tr('copy'), 'kwin-copy');
-  copy.addEventListener('click', () =>
-    navigator.clipboard.writeText(cmd).then(
-      () => (copy.textContent = tr('copied')),
-      () => (copy.textContent = tr('copyFailed')),
-    ));
-  const line = el('div', 'cmd-line');
-  line.append(code, copy);
-  return [el('p', 'msg', msg), el('p', null, hint), line];
+  fillAlert(kwinHintEl, kwin, () => {
+    const msg = {
+      notLoaded: tr('kwinNotLoaded'),
+      keyUnknown: tr('kwinKeyUnknown'),
+      outdated: tr('kwinOutdated', kwin.installed, kwin.version),
+    }[kwin.problem];
+    // Kennt das KWin-Skript den Schlüssel nicht, trägt der Befehl ihn gleich mit ein
+    const cmd = kwin.problem === 'keyUnknown' && kwin.token ? `${SETUP_CMD} -s -- ${kwin.token}` : SETUP_CMD;
+    return [el('p', 'msg', msg), el('p', null, tr('kwinFixHint')), cmdLine(cmd, 'kwin-copy')];
+  });
 }
 
 // Speicher für den Laufzeitzustand: Warnung ab 98 %, sonst ein Hinweis, wenn der Browser
@@ -275,7 +267,7 @@ function renderUndo() {
 function render(focus) {
   renderBackupError();
   renderAutoError();
-  renderAutoHint();
+  renderSetupHint();
   renderKey();
   renderShortcutHint();
   renderKwinHint();
@@ -657,11 +649,9 @@ function renderKey() {
   keyEl.hidden = !hasHost();
 }
 showKey(document.getElementById('key-value'), document.getElementById('key-copy')).then((r) => {
-  const was = hasHost();
   if (typeof r?.nativeHost === 'boolean') nativeHost = r.nativeHost;
-  if (hasHost() === was) return;
   renderKey();
-  if (state) renderAutoHint();
+  if (state) renderSetupHint();
 });
 
 document.addEventListener('keydown', (e) => {

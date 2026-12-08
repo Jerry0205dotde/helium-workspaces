@@ -16,8 +16,9 @@ const MARKS = String(readConfig("token", "")).split(",")
 const hidden = {};
 // Fensterklasse (X11) bzw. App-ID (Wayland) der Browser, deren Ablagen versteckt werden.
 // install.sh --browsers setzt die Liste in kwinrc, kommagetrennt; ohne Eintrag gilt die
-// Standardliste. Groß-/Kleinschreibung zählt nicht.
-const BROWSERS = String(readConfig("browsers", "") || "helium,google-chrome,chromium,chromium-browser")
+// Standardliste mit allen Browsern, bei denen install.sh native-host.sh anmeldet. Versteckt
+// wird ohnehin nur ein Fenster mit eingetragenem Schlüssel. Groß-/Kleinschreibung zählt nicht.
+const BROWSERS = String(readConfig("browsers", "") || "helium,google-chrome,chromium,chromium-browser,google-chrome-beta,google-chrome-unstable,brave-browser,vivaldi-stable,microsoft-edge")
     .toLowerCase().split(",").map(function (s) { return s.trim(); }).filter(Boolean);
 
 function isBrowser(w) {

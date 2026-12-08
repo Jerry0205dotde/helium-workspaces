@@ -28,65 +28,63 @@ Jedes normale Fenster zeigt genau einen Workspace. Die Tabs der anderen Workspac
 
 ## Voraussetzungen
 
-- [Helium](https://github.com/imputnet/helium-linux) unter Linux. Getestet mit Helium 0.22. Google Chrome und Chromium gehen auch, laut Manifest ab Version 139; regelmäßig getestet wird aber nur gegen das aktuelle Chrome Stable. Andere Browser wie Brave müssen erst in die Liste des KWin-Skripts, siehe [Google Chrome, Chromium und andere Browser](./docs/how-it-works.de.md#google-chrome-und-chromium).
+- [Helium](https://github.com/imputnet/helium-linux) unter Linux. Getestet mit Helium 0.22. Google Chrome und Chromium gehen auch, laut Manifest ab Version 139; regelmäßig getestet wird aber nur gegen das aktuelle Chrome Stable. Brave, Vivaldi und Microsoft Edge kennen `install.sh` und das KWin-Skript ebenfalls, getestet sind sie nicht. Andere Browser müssen erst in die Liste des KWin-Skripts, siehe [Google Chrome, Chromium und andere Browser](./docs/how-it-works.de.md#google-chrome-und-chromium).
 - KDE Plasma 6 mit KWin 6, unter Wayland oder X11. Andere Desktops verstecken die Ablage-Fenster nicht.
-- Für `install.sh`: `bash`, `sed`, `tr` und `git` sowie `kpackagetool6`, `kreadconfig6`, `kwriteconfig6` und `qdbus6`. Bei Arch heißen die Pakete `coreutils`, `kpackage`, `kconfig` und `qt6-tools`. Statt `qdbus6` nimmt `install.sh` auch `qdbus-qt6` (so bei Fedora) oder `qdbus`. Fehlt etwas, nennt `install.sh` die Programme und bricht ab, bevor es etwas ändert. `python3` braucht es nur, um einen alten Eintrag der Erweiterung aus der Zeit vor 0.3.0 zu entfernen (siehe [Probleme beheben](./docs/troubleshooting.de.md#nach-einem-neustart-ist-die-erweiterung-weg-und-ablagen-zeigen-err_blocked_by_client)).
+- Für `install.sh`: `bash`, `sed`, `tr`, `tar` und `curl` oder `wget` sowie `kpackagetool6`, `kreadconfig6`, `kwriteconfig6` und `qdbus6`. Bei Arch heißen die Pakete `coreutils`, `tar`, `curl`, `kpackage`, `kconfig` und `qt6-tools`. Statt `qdbus6` nimmt `install.sh` auch `qdbus-qt6` (so bei Fedora) oder `qdbus`. Fehlt etwas, nennt `install.sh` die Programme und bricht ab, bevor es etwas ändert. Mit `python3` stellt `install.sh` außerdem den Start des Browsers ein (siehe unten) und entfernt einen alten Eintrag der Erweiterung aus der Zeit vor 0.3.0 (siehe [Probleme beheben](./docs/troubleshooting.de.md#nach-einem-neustart-ist-die-erweiterung-weg-und-ablagen-zeigen-err_blocked_by_client)). `git` braucht es nur für `./install.sh --update` in einem Klon des Repositorys.
 - Eine laufende Plasma-Sitzung. `install.sh` lädt das Skript über den D-Bus dieser Sitzung direkt in KWin. Am sichersten in einem Terminal innerhalb der Sitzung starten.
-- In Helium unter *Einstellungen → Beim Start* die Option **„Dort weitermachen, wo ich aufgehört habe“**. Mit einer anderen Starteinstellung stellt Helium die Ablage-Fenster beim Start nicht wieder her. Die Erweiterung baut die Workspaces dann aus ihrer Sicherung neu auf, die Tabs laden dabei aber neu und verlieren ihren Verlauf (siehe [Was erhalten bleibt](./docs/usage.de.md#was-erhalten-bleibt)). `install.sh` nennt am Ende die Profile von Helium, Google Chrome und Chromium, in denen die Erweiterung installiert ist, die Option aber fehlt, und ändert dort nichts.
+- Im Browser unter *Einstellungen → Beim Start* die Option **„Dort weitermachen, wo ich aufgehört habe“**. Mit einer anderen Starteinstellung stellt der Browser die Ablage-Fenster beim Start nicht wieder her. Die Erweiterung baut die Workspaces dann aus ihrer Sicherung neu auf, die Tabs laden dabei aber neu und verlieren ihren Verlauf (siehe [Was erhalten bleibt](./docs/usage.de.md#was-erhalten-bleibt)). `install.sh` stellt die Option in jedem Profil mit der Erweiterung einmalig selbst ein, solange dort noch der Standard „Neuer Tab“ gilt. Wer bestimmte Startseiten gewählt hat, behält sie; solche Profile nennt `install.sh` am Ende.
 
 ## Installation
 
-1. **Workspaces für KDE Plasma** aus dem [Chrome Web Store](https://chromewebstore.google.com/detail/lgbjnmadobikjaclledhpooneefdojao) mit **Hinzufügen** installieren. Helium installiert aus dem Chrome Web Store wie Chrome, und die Erweiterung aktualisiert sich danach selbst.
-2. Den Workspace-Button in der Symbolleiste anheften.
-3. Repository klonen. Darin liegen das KWin-Skript und `install.sh`:
+1. In einem Terminal innerhalb der Plasma-Sitzung diesen Befehl ausführen:
+
+   ```bash
+   curl -fsSL https://github.com/Jerry0205dotde/helium-workspaces/releases/latest/download/install.sh | bash
+   ```
+
+   Das ist alles. Am Ende steht `Fertig, KWin-Skript <Version> installiert.`. `install.sh` antwortet auf Deutsch, wenn die Sprache der Sitzung Deutsch ist (`LANGUAGE`, `LC_ALL`, `LC_MESSAGES` oder `LANG`), sonst auf Englisch. Der Befehl holt das neueste Release und richtet ohne Rückfrage ein:
+   - das KWin-Skript, installiert, aktiviert und geladen,
+   - `native-host.sh` unter `~/.local/share/helium-workspaces/app/`, angemeldet bei Helium, Google Chrome, Chromium, Brave, Vivaldi und Edge. Darüber trägt die Erweiterung ihren Schlüssel ein (siehe [Der Schlüssel](./docs/how-it-works.de.md#der-schlüssel)), schreibt die tägliche Sicherung und hält KWin-Skript und Host auf ihrem Stand,
+   - in Helium die Erweiterung **Workspaces für KDE Plasma** aus dem [Chrome Web Store](https://chromewebstore.google.com/detail/lgbjnmadobikjaclledhpooneefdojao), wenn sie dort noch in keinem Profil ist. Helium installiert sie beim nächsten Start ohne Rückfrage und hält sie danach selbst aktuell. Läuft Helium gerade, einmal beenden und neu starten. Helium lädt sie wie jede Erweiterung aus dem Store über seine Dienste, die dafür eingeschaltet sein müssen (Helium fragt beim ersten Start danach),
+   - in jedem Profil mit der Erweiterung „Dort weitermachen, wo ich aufgehört habe“ (siehe [Voraussetzungen](#voraussetzungen)) und den angehefteten Workspace-Button. Läuft der Browser gerade, wartet ein kleiner Helfer im Hintergrund, bis er beendet ist, und stellt es dann ein.
+2. Nur für Google Chrome und die anderen Browser: dort **Workspaces für KDE Plasma** aus dem [Chrome Web Store](https://chromewebstore.google.com/detail/lgbjnmadobikjaclledhpooneefdojao) mit **Hinzufügen** installieren. Den Rest erledigt die Erweiterung beim ersten Start selbst.
+3. Zum Prüfen einen zweiten Workspace anlegen und hin- und herwechseln. In der Taskleiste darf kein zusätzliches Browserfenster auftauchen.
+
+Die Erweiterung zuerst installiert und den Befehl noch nicht ausgeführt? Dann zeigt ihr Popup ihn mit einem Knopf zum Kopieren an. `./install.sh --help` im Ordner `~/.local/share/helium-workspaces/app/` zeigt alle Optionen.
+
+Schon mit der entpackten Erweiterung aus dem Repository unterwegs? Die Store-Version hat eine andere ID und beginnt leer. Der Umstieg geht per Export und Import, wie unter [Das Paket](./docs/webstore.de.md#das-paket) beschrieben. Solange die entpackte Erweiterung in Helium ist, installiert `install.sh` die Store-Version nicht dazu.
+
+### Ohne Chrome Web Store
+
+Die Erweiterung lässt sich auch direkt aus dem Repository laden, etwa um eine Änderung vor dem Release auszuprobieren. Automatische Updates gibt es dann nicht.
+
+1. Repository klonen:
 
    ```bash
    git clone https://github.com/Jerry0205dotde/helium-workspaces.git
    cd helium-workspaces
    ```
 
-4. In einem Terminal im Repository-Ordner das KWin-Skript einrichten und die Frage nach dem Schlüssel mit <kbd>Enter</kbd> beantworten:
-
-   ```bash
-   ./install.sh
-   ```
-
-   Am Ende steht `Fertig, KWin-Skript <Version> installiert.`. Das KWin-Skript ist dann installiert, aktiviert und geladen. `install.sh` antwortet auf Deutsch, wenn die Sprache der Sitzung Deutsch ist (`LANGUAGE`, `LC_ALL`, `LC_MESSAGES` oder `LANG`), sonst auf Englisch. `./install.sh --help` zeigt alle Optionen.
-5. Den Workspace-Button anklicken. Dabei schickt die Erweiterung ihren Schlüssel an `native-host.sh`, das ihn in `kwinrc` einträgt (siehe [Der Schlüssel](./docs/how-it-works.de.md#der-schlüssel)). Abschreiben oder Kopieren ist nicht nötig. Für einen Browser, den `install.sh` nicht kennt, etwa Brave, in der Workspace-Liste **Exportieren / Importieren** öffnen, unter **Schlüssel für install.sh** auf **Kopieren** klicken und den kopierten Befehl `./install.sh <Schlüssel>` im Repository-Ordner ausführen.
-6. Zum Prüfen einen zweiten Workspace anlegen und hin- und herwechseln. In der Taskleiste darf kein zusätzliches Browserfenster auftauchen.
-
-Schon mit der entpackten Erweiterung aus dem Repository unterwegs? Die Store-Version hat eine andere ID und beginnt leer. Der Umstieg geht per Export und Import, wie unter [Das Paket](./docs/webstore.de.md#das-paket) beschrieben.
-
-### Ohne Chrome Web Store
-
-Die Erweiterung lässt sich auch direkt aus dem Repository laden, etwa um eine Änderung vor dem Release auszuprobieren. Automatische Updates gibt es dann nicht.
-
-1. Repository klonen wie in Schritt 3 oben.
 2. In Helium `chrome://extensions` öffnen und oben rechts den **Entwicklermodus** einschalten.
 3. **Entpackte Erweiterung laden** wählen und den Ordner `extension/` aus dem Repository auswählen.
-4. Den Workspace-Button in der Symbolleiste anheften, dann weiter mit Schritt 4 oben.
+4. Im Repository-Ordner `./install.sh` ausführen. Es richtet alles ein wie der Befehl oben, nur ohne die Erweiterung aus dem Chrome Web Store.
 
 Helium lädt die Erweiterung bei jedem Start aus genau diesem Ordner. Wird er verschoben oder an anderer Stelle neu geklont, in `chrome://extensions` mit **Entpackte Erweiterung laden** den neuen Ordner `extension/` wählen. Workspaces, Sicherung und Schlüssel bleiben dabei erhalten, denn das Feld `key` in [`manifest.json`](./extension/manifest.json) gibt der Erweiterung unabhängig vom Ordner immer die ID `jchklfejnmfphkbcpnhdejmeoncejjbe`. Den Entwicklermodus eingeschaltet lassen. Ohne ihn deaktiviert Helium entpackte Erweiterungen.
 
 ### Aktualisieren
 
-Die Erweiterung aus dem Chrome Web Store aktualisiert sich selbst, meist ein paar Tage nach einem neuen Release, weil der Store jede Version erst prüft. Aus dem Repository kommen nur das KWin-Skript und `native-host.sh`. `./install.sh --update` im Repository-Ordner holt und richtet sie neu ein (Schritt 1 unten), das Neuladen in Schritt 2 braucht nur die entpackte Erweiterung.
+Nichts zu tun. Die Erweiterung aus dem Chrome Web Store aktualisiert sich selbst, meist ein paar Tage nach einem neuen Release, weil der Store jede Version erst prüft. Danach fragt sie `native-host.sh`, welches KWin-Skript läuft. Ist es älter, holt `native-host.sh` das Release mit der Version der Erweiterung und richtet KWin-Skript und sich selbst neu ein. Dasselbe passiert, wenn das KWin-Skript nicht geladen ist oder ihren Schlüssel nicht kennt. Schlüssel und Browserliste bleiben dabei.
 
-Die entpackte Erweiterung bekommt keine automatischen Updates. Helium lädt sie direkt aus dem Repository-Ordner, eine neue Version kommt also erst an, wenn du sie selbst holst.
+Von Hand geht es mit dem Befehl aus der [Installation](#installation) oder mit `~/.local/share/helium-workspaces/app/install.sh --update`, das das neueste Release holt. Mit einer Version dahinter, etwa `--update 0.3.69`, holt es genau diese.
+
+Die entpackte Erweiterung bekommt keine automatischen Updates. Helium lädt sie direkt aus dem Repository-Ordner, eine neue Version kommt also erst an, wenn du sie selbst holst:
+
+1. Im Repository-Ordner `./install.sh --update` ausführen. Das führt `git pull --ff-only` aus und richtet alles ohne Rückfrage neu ein.
+2. In `chrome://extensions` bei „Workspaces für KDE Plasma“ auf **Neu laden** (Kreispfeil) klicken oder Helium neu starten. `install.sh` nennt am Ende die neue Version, das Popup zeigt sie unten rechts.
 
 Wer von Version 0.2.23 oder älter aktualisiert, braucht vorher einen Export: siehe [Umstieg auf die feste Erweiterungs-ID](./docs/updating.de.md#einmalig-umstieg-auf-die-feste-erweiterungs-id-ab-version-030).
 
-1. Neuen Stand holen und das KWin-Skript aktualisieren:
-
-   ```bash
-   cd helium-workspaces
-   ./install.sh --update
-   ```
-
-   Das führt `git pull --ff-only` aus und richtet das KWin-Skript ohne Rückfrage neu ein. Schlüssel und Browserliste bleiben. Beim Update auf 0.3.13 oder neuer meldet es dabei auch `native-host.sh` an, das danach neue Schlüssel selbst einträgt. Ab 0.3.14 schreibt `native-host.sh` auch die automatischen Sicherungen, nach `~/.local/share/helium-workspaces/backups/` statt nach Downloads.
-2. In `chrome://extensions` bei „Workspaces für KDE Plasma“ auf **Neu laden** (Kreispfeil) klicken oder Helium neu starten. Seit 0.3.32 steht die Version im Pfad der Hintergrundlogik in `manifest.json`, deshalb lädt auch ein Neustart die neue; vorher lief danach noch die alte weiter. `install.sh` nennt am Ende die neue Version, das Popup zeigt sie unten rechts.
-
-Die Erweiterung zum Aktualisieren nicht entfernen und neu hinzufügen. Beim Entfernen löscht Helium alle Workspaces und die Sicherung. Nur ein Export bleibt dann übrig, von Hand oder automatisch (siehe [Exportieren und importieren](./docs/usage.de.md#exportieren-und-importieren)).
+Die Erweiterung zum Aktualisieren nicht entfernen und neu hinzufügen. Beim Entfernen löscht Helium alle Workspaces und die Sicherung im Browser. Übrig bleiben die automatischen Sicherungen unter `~/.local/share/helium-workspaces/backups/` und eigene Exporte (siehe [Exportieren und importieren](./docs/usage.de.md#exportieren-und-importieren)).
 
 ## Benutzung
 

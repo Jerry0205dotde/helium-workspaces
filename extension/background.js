@@ -237,12 +237,12 @@ async function stateFor(windowId) {
     await serial(async () => takeDue('reconcile') && (await reconcile())).catch(() => {});
   }
   // Alles nur gelesen: gleichzeitig statt nacheinander, das Popup wartet darauf (#305)
-  const [cfg, s, { stash, mains }, { backup }, { muteStash, deleted, autoHintOff, shortcutHint, nativeHost }, { backupError }, auto, storage, unloadAfter] = await Promise.all([
+  const [cfg, s, { stash, mains }, { backup }, { muteStash, deleted, setupHintOff, shortcutHint, nativeHost }, { backupError }, auto, storage, unloadAfter] = await Promise.all([
     getConfig(),
     sess(),
     scan(),
     getBackup(),
-    chrome.storage.local.get(['muteStash', 'deleted', 'autoHintOff', 'shortcutHint', 'nativeHost']),
+    chrome.storage.local.get(['muteStash', 'deleted', 'setupHintOff', 'shortcutHint', 'nativeHost']),
     chrome.storage.session.get('backupError'),
     autoBackupState(),
     sessionUsage(),
@@ -280,11 +280,11 @@ async function stateFor(windowId) {
     unloadAfter,
     unloadChoices: UNLOAD_CHOICES,
     autoBackupError: auto.error,
-    // Hinweis auf die automatische Sicherung, solange sie aus ist und es sich lohnt
-    autoHint: !INCOGNITO && !auto.days && cfg.workspaces.length >= 2 && !autoHintOff,
-    // Ob native-host.sh beim letzten Versuch antwortete. Ohne ihn scheitert die automatische
-    // Sicherung, das Popup zeigt den Hinweis darauf dann nicht. Die Antwort auf token ist neuer.
-    nativeHost: !!nativeHost,
+    // Ob native-host.sh beim letzten Versuch antwortete (true), der Browser ihn nicht kennt
+    // (false) oder es noch keinen Versuch gab (null). Ohne ihn zeigt das Popup den einen Befehl,
+    // der alles einrichtet, bis jemand ihn wegklickt. Die Antwort auf token ist neuer.
+    nativeHost: typeof nativeHost === 'boolean' ? nativeHost : null,
+    setupHintOff: !!setupHintOff,
     missingShortcuts: shortcutHint ? await shortcutsStillMissing() : [],
   };
 }
@@ -344,8 +344,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         await r?.done;
         return null;
       }
-      case 'hideAutoHint':
-        return serial(() => chrome.storage.local.set({ autoHintOff: true }));
+      case 'hideSetupHint':
+        return serial(() => chrome.storage.local.set({ setupHintOff: true }));
       case 'hideShortcutHint':
         return serial(() => chrome.storage.local.remove('shortcutHint'));
       case 'openShortcuts':
@@ -385,9 +385,12 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 chrome.runtime.onInstalled.addListener(({ reason }) => {
   serial(buildMenus);
   if (reason === 'install') serial(noteMissingShortcuts).catch((e) => console.warn('[workspaces] Tastenkürzel nicht geprüft', e));
+  // Nach einem Update aus dem Chrome Web Store zieht native-host.sh KWin-Skript und sich selbst
+  // gleich auf dieselbe Version nach, statt dass das Popup später darauf hinweist
+  if (reason === 'update' && !INCOGNITO) kwinStatus().catch((e) => console.debug('[workspaces] KWin-Skript nicht geprüft', e));
 });
-chrome.runtime.onStartup.addListener(() =>
-  serial(async () => {
+chrome.runtime.onStartup.addListener(() => {
+  const done = serial(async () => {
     await keepEarlier().catch((e) => console.warn('[workspaces] Früheren Stand nicht aufgehoben', e));
     // Fenster- und Tab-IDs gelten nur innerhalb einer Browsersitzung. Gelöschte
     // Workspaces lassen sich nur bis zum nächsten Browserstart zurückholen.
@@ -398,8 +401,12 @@ chrome.runtime.onStartup.addListener(() =>
     const { backupWindows } = await chrome.storage.local.get('backupWindows');
     if (backupWindows) await chrome.storage.local.set({ backupWindows: backupWindows.map(({ id, ...e }) => e) });
     await buildMenus();
-  }),
-);
+  });
+  // Bei jedem Browserstart: native-host.sh repariert ein KWin-Skript, das nicht läuft, den
+  // Schlüssel nicht kennt oder älter ist, bevor jemand die Ablagen in der Taskleiste sieht
+  kwinStatus(true).catch((e) => console.debug('[workspaces] KWin-Skript nicht geprüft', e));
+  return done;
+});
 // Bei jedem Start, damit auch eine ältere Installation ohne Neuladen ihren Schlüssel bekommt.
 // Dann gleich an native-host.sh, außerhalb der Reihe: Bis install.sh fertig ist, vergehen Sekunden.
 // Nach einem Fehlschlag erst nach einer Weile wieder (#350).

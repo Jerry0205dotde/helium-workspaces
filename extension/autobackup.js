@@ -1,16 +1,18 @@
 // Hintergrundlogik: automatische Sicherung als Datei
 //
 // Workspaces und Sicherung liegen nur im Speicher der Erweiterung im Profil. Wird die
-// Erweiterung entfernt oder geht das Profil kaputt, sind sie weg. Auf Wunsch schreibt die
-// Erweiterung deshalb regelmäßig einen Export in einen eigenen Ordner außerhalb von Downloads
+// Erweiterung entfernt oder geht das Profil kaputt, sind sie weg. Deshalb schreibt die
+// Erweiterung regelmäßig einen Export in einen eigenen Ordner außerhalb von Downloads
 // und Browserprofil und behält davon die letzten AUTO_KEEP. Erweiterungen selbst können nur in
 // Downloads schreiben, deshalb schreibt native-host.sh, den install.sh als
 // Native-Messaging-Host anmeldet (#221). Jedes Profil bekommt einen eigenen Unterordner, benannt
 // nach seinem Schlüssel aus ensureToken: Profile und Browser überschreiben sich so nicht
 // gegenseitig (#215). Darin gibt es AUTO_KEEP feste Dateinamen, die reihum überschrieben werden.
 
-// Option „Automatisch sichern“: alle so viele Tage, 0 = nie
+// Option „Automatisch sichern“: alle so viele Tage, 0 = nie. Ohne eigene Wahl täglich, sobald
+// native-host.sh einmal geantwortet hat, ohne ihn ginge jede Sicherung schief.
 const AUTO_CHOICES = [0, 1, 7];
+const AUTO_DEFAULT = 1;
 const AUTO_KEEP = 10;
 // Wo native-host.sh die Sicherungen ablegt, wenn XDG_DATA_HOME nicht gesetzt ist. Nach der
 // ersten Sicherung zeigt die Exportseite den tatsächlichen Ordner.
@@ -23,7 +25,8 @@ const HOUR = 3600000;
 // normalen Profils (incognito.js)
 async function getAutoBackup() {
   if (INCOGNITO) return 0;
-  const { autoBackup } = await chrome.storage.local.get('autoBackup');
+  const { autoBackup, nativeHost } = await chrome.storage.local.get(['autoBackup', 'nativeHost']);
+  if (autoBackup === undefined) return nativeHost ? AUTO_DEFAULT : 0;
   return AUTO_CHOICES.includes(autoBackup) ? autoBackup : 0;
 }
 

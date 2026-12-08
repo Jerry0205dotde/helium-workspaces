@@ -8,6 +8,9 @@ const assert = require('node:assert/strict');
 const { setup, url, where, fillSession } = require('./harness');
 const { Chromium, skipReason } = require('./page');
 
+// Der Einrichtungsbefehl aus ui.js
+const SETUP_CMD = 'curl -fsSL https://github.com/Jerry0205dotde/helium-workspaces/releases/latest/download/install.sh | bash';
+
 const skip = skipReason();
 let browser;
 before(async () => {
@@ -295,7 +298,7 @@ test('Hinweise und Warnungen werden angesagt: role="alert" oder "status" (#397)'
   const page = await browser.open('popup.html', env);
   try {
     const role = (id) => page.eval(`document.getElementById('${id}').getAttribute('role')`);
-    for (const id of ['error', 'backup-error', 'auto-error', 'kwin-hint']) assert.equal(await role(id), 'alert', id);
+    for (const id of ['error', 'backup-error', 'auto-error', 'setup-hint', 'kwin-hint']) assert.equal(await role(id), 'alert', id);
     assert.equal(await role('storage-warning'), 'status');
     // Ein Status, der erst beim Befüllen sichtbar wird, wird nicht zuverlässig angesagt
     assert.equal(await page.eval(`(() => { const e = document.getElementById('storage-warning'); return !e.hidden && !e.childElementCount && e.offsetHeight; })()`), 0);
@@ -440,28 +443,44 @@ test('Kopieren liefert den fertigen Befehl für install.sh samt Schlüssel (#111
     const { token } = env.b.local.data;
     assert.match(token, /^[0-9a-f]{24}$/);
     assert.equal(await page.eval(`document.getElementById('key').hidden`), false);
-    assert.equal(await page.eval(`document.getElementById('key-value').textContent`), `./install.sh ${token}`);
+    assert.equal(await page.eval(`document.getElementById('key-value').textContent`), `${SETUP_CMD} -s -- ${token}`);
     await page.eval(`(() => {
       window.__copied = null;
       navigator.clipboard.writeText = async (t) => { window.__copied = t; };
     })()`);
     await page.click('summary');
     await page.click('#key-copy');
-    assert.equal(await page.eval('window.__copied'), `./install.sh ${token}`);
+    assert.equal(await page.eval('window.__copied'), `${SETUP_CMD} -s -- ${token}`);
     assert.equal(await page.eval(`document.getElementById('key-copy').textContent`), 'Kopiert');
   } finally {
     await page.close();
   }
 });
 
-// Etwa die Erweiterung aus dem Chrome Web Store ohne install.sh
-test('Ohne native-host.sh zeigt das Popup weder den Schlüssel noch den Hinweis auf die automatische Sicherung (#357)', { skip }, async () => {
+
+// Etwa die Erweiterung aus dem Chrome Web Store ohne install.sh: Nur dann ein Hinweis, mit dem
+// einen Befehl, der alles einrichtet. ✕ blendet ihn dauerhaft aus (#357)
+test('Ohne native-host.sh zeigt das Popup nur den Befehl, der alles einrichtet, ✕ blendet ihn aus (#357)', { skip }, async () => {
   const env = await setup({ workspaces: { A: ['a1'], B: ['b1'] } });
   let page = await browser.open('popup.html', env);
   try {
     assert.ok(page.sent.some((m) => m.type === 'token'));
     assert.equal(await shownBox(page, 'key'), false);
-    assert.equal(await shownBox(page, 'auto-hint'), false);
+    assert.equal(await shownBox(page, 'setup-hint'), true);
+    assert.match(await page.text('#setup-hint .msg'), /noch nicht eingerichtet/);
+    assert.equal(await page.text('#setup-hint code'), SETUP_CMD);
+    await page.eval(`(() => {
+      window.__copied = null;
+      navigator.clipboard.writeText = async (t) => { window.__copied = t; };
+    })()`);
+    await page.click('[data-focus="setup-copy"]');
+    assert.equal(await page.eval('window.__copied'), SETUP_CMD);
+    assert.equal(await page.text('[data-focus="setup-copy"]'), 'Kopiert');
+    // Neuzeichnen nach einer Aktion behält denselben Knoten, sonst sagte ein Screenreader den
+    // Hinweis (role="alert") nach jedem Klick neu an (#397)
+    await page.eval(`document.getElementById('setup-hint').firstChild.__old = true`);
+    await page.click('[data-focus="mute-stash"]');
+    assert.equal(await page.eval(`document.getElementById('setup-hint').firstChild.__old`), true);
   } finally {
     await page.close();
   }
@@ -473,41 +492,21 @@ test('Ohne native-host.sh zeigt das Popup weder den Schlüssel noch den Hinweis 
     assert.doesNotMatch(await page.text('#auto-error'), /Ordner des Repositorys/);
     assert.equal(await page.eval(`document.querySelector('#auto-error a')?.href`),
       'https://github.com/Jerry0205dotde/helium-workspaces/blob/main/README.de.md#installation');
+    await page.click('[data-focus="setup-hide"]');
+    assert.deepEqual(page.sent.map((m) => m.type).filter((t) => !['state', 'token', 'kwinStatus'].includes(t)), ['hideSetupHint']);
+    assert.equal(await shownBox(page, 'setup-hint'), false);
+    assert.equal(env.b.local.data.setupHintOff, true);
   } finally {
     await page.close();
   }
-  // install.sh ausgeführt: Beim nächsten Öffnen ist beides da, auch ohne gespeicherten Stand
+  // install.sh ausgeführt: Beim nächsten Öffnen der Schlüssel, kein Hinweis
   await env.w.request({ type: 'autoBackup', days: 0 });
+  await env.b.chrome.storage.local.remove('setupHintOff');
   env.b.installHost();
   page = await browser.open('popup.html', env);
   try {
     assert.equal(await shownBox(page, 'key'), true);
-    assert.equal(await shownBox(page, 'auto-hint'), true);
-  } finally {
-    await page.close();
-  }
-});
-
-test('Hinweis auf die automatische Sicherung: Einrichten öffnet Exportieren / Importieren, ✕ blendet ihn aus (#160)', { skip }, async () => {
-  const env = await setup({ workspaces: { A: ['a1'], B: ['b1'] } });
-  env.b.installHost();
-  let page = await browser.open('popup.html', env);
-  try {
-    assert.equal(await shownBox(page, 'auto-hint'), true);
-    assert.match(await page.text('#auto-hint'), /automatische Sicherung ist aus/);
-    await page.click('[data-focus="auto-setup"]');
-    // Wie ⇅ Exportieren / Importieren: sucht die offene Seite oder öffnet sie
-    assert.ok(page.calls.some((c) => c.method === 'tabs.query' && c.args[0].url === 'chrome-extension://test/transfer.html'));
-    assert.equal(await page.closed(), true);
-  } finally {
-    await page.close();
-  }
-  page = await browser.open('popup.html', env);
-  try {
-    await page.click('[data-focus="auto-hide"]');
-    assert.deepEqual(page.sent.map((m) => m.type).filter((t) => !['state', 'token', 'kwinStatus'].includes(t)), ['hideAutoHint']);
-    assert.equal(await shownBox(page, 'auto-hint'), false);
-    assert.equal(env.b.local.data.autoHintOff, true);
+    assert.equal(await shownBox(page, 'setup-hint'), false);
   } finally {
     await page.close();
   }
@@ -570,20 +569,19 @@ test('Unten stehen die Tasten, die gerade vergeben sind; Tastenkürzel anpassen 
   }
 });
 
-test('Hinweis, wenn das KWin-Skript die Ablagen nicht versteckt, mit dem passenden Befehl zum Kopieren (#353)', { skip }, async () => {
+test('Hinweis, wenn das KWin-Skript die Ablagen nicht versteckt und die Reparatur nicht hilft, mit dem Befehl zum Kopieren (#353)', { skip }, async () => {
   const env = await setup({ workspaces: { A: ['a1'] } });
-  const { token } = env.b.local.data;
   const { version } = env.b.chrome.runtime.getManifest();
-  // Ein älterer native-host.sh nennt seinen Ordner nicht, dann sucht der Befehl ihn über die Anmeldung beim Browser
-  const find = `cd "$(dirname "$(grep -ho '/[^"]*/native-host\\.sh' ~/.config/*/NativeMessagingHosts/helium_workspaces.json | head -n 1)")" && [ -f native-host.sh ]`;
   const cases = [
-    [{ loaded: false, keyKnown: true, version, dir: "/home/u/it's \\ mine" }, /KWin-Skript läuft nicht/, `cd '/home/u/it'\\''s '\\\\' mine' && ./install.sh`],
-    [{ loaded: true, keyKnown: false, version, dir: '/home/u/helium-workspaces' }, /kennt den Schlüssel dieses Profils nicht/, `cd /home/u/helium-workspaces && ./install.sh ${token}`],
-    [{ loaded: true, keyKnown: true, version: '0.1.0' }, new RegExp(`KWin-Skript \\(0\\.1\\.0\\) ist älter als die Erweiterung \\(${version.replaceAll('.', '\\.')}\\)`), `${find} && ./install.sh --update`],
+    [{ loaded: false, keyKnown: true, version }, /KWin-Skript läuft nicht/],
+    [{ loaded: true, keyKnown: false, version }, /kennt den Schlüssel dieses Profils nicht/],
+    [{ loaded: true, keyKnown: true, version: '0.1.0' }, new RegExp(`KWin-Skript \\(0\\.1\\.0\\) ist älter als die Erweiterung \\(${version.replaceAll('.', '\\.')}\\)`)],
     [{ loaded: true, keyKnown: true, version }, null],
   ];
-  for (const [answer, text, cmd] of cases) {
-    env.b.nativeHost = (msg) => (msg.status ? { ok: true, ...answer } : { ok: true });
+  for (const [answer, text] of cases) {
+    // Die Reparatur ändert nichts. Jedes Mal ein neuer Versuch, wie in einer neuen Browsersitzung
+    await env.b.chrome.storage.session.remove('repairFailedAt');
+    env.b.nativeHost = (msg) => (msg.status || msg.repair ? { ok: true, ...answer } : { ok: true });
     const page = await browser.open('popup.html', env);
     try {
       // Erst nach dem Zustand gefragt, damit das Popup nicht langsamer öffnet
@@ -593,7 +591,9 @@ test('Hinweis, wenn das KWin-Skript die Ablagen nicht versteckt, mit dem passend
       assert.equal(await shownBox(page, 'kwin-hint'), !!text, JSON.stringify(answer));
       if (text) {
         assert.match(await page.text('#kwin-hint .msg'), text);
-        assert.match(await page.text('#kwin-hint'), /in einem Terminal ausführen, er wechselt in den Ordner des Repositorys/);
+        assert.match(await page.text('#kwin-hint'), /automatische Reparatur hat nicht geklappt/);
+        // Fehlt der Schlüssel, trägt der Befehl ihn mit ein
+        const cmd = answer.keyKnown === false ? `${SETUP_CMD} -s -- ${env.b.local.data.token}` : SETUP_CMD;
         assert.equal(await page.text('#kwin-hint code'), cmd);
         await page.eval(`(() => {
           window.__copied = null;
@@ -614,6 +614,15 @@ test('Hinweis, wenn das KWin-Skript die Ablagen nicht versteckt, mit dem passend
       await page.close();
     }
   }
+  // Hilft die Reparatur, gibt es keinen Hinweis
+  await env.b.chrome.storage.session.remove('repairFailedAt');
+  env.b.nativeHost = (msg) => (msg.status ? { ok: true, loaded: false, keyKnown: true, version } : { ok: true, loaded: true, keyKnown: true, version });
+  const page = await browser.open('popup.html', env);
+  try {
+    assert.equal(await shownBox(page, 'kwin-hint'), false);
+  } finally {
+    await page.close();
+  }
 });
 
 test('Gescheiterte automatische Sicherung: Jetzt sichern legt die Datei an und nimmt den Hinweis weg (#160)', { skip }, async () => {
@@ -625,7 +634,6 @@ test('Gescheiterte automatische Sicherung: Jetzt sichern legt die Datei an und n
   const page = await browser.open('popup.html', env);
   try {
     assert.equal(await shownBox(page, 'auto-error'), true);
-    assert.equal(await shownBox(page, 'auto-hint'), false);
     await page.click('[data-focus="backup-now"]');
     assert.ok(page.sent.some((m) => m.type === 'autoBackupNow'));
     assert.equal(await shownBox(page, 'auto-error'), false);

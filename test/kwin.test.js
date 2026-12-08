@@ -116,22 +116,24 @@ test('Die Browserliste aus kwinrc ersetzt die Standardliste', () => {
 });
 
 test('Ohne oder mit leerer Browserliste gilt die Standardliste', () => {
+  // Alle Browser, bei denen install.sh native-host.sh anmeldet, ein unbekannter wie Opera nicht
+  const known = ['helium', 'google-chrome', 'chromium', 'chromium-browser', 'google-chrome-beta', 'google-chrome-unstable', 'brave-browser', 'vivaldi-stable', 'microsoft-edge'];
   for (const browsers of [undefined, '']) {
-    const chrome = stash('google-chrome');
-    const brave = stash('brave-browser');
-    run([chrome, brave], TOKEN, browsers === undefined ? {} : { browsers });
-    assert.ok(isHidden(chrome), `browsers=${browsers}: Chrome nicht versteckt`);
-    assert.ok(!brave.skipTaskbar && !brave.minimized, `browsers=${browsers}: Brave versteckt`);
+    const windows = known.map((c) => stash(c));
+    const opera = stash('opera');
+    run([...windows, opera], TOKEN, browsers === undefined ? {} : { browsers });
+    for (const w of windows) assert.ok(isHidden(w), `browsers=${browsers}: ${w.resourceClass} nicht versteckt`);
+    assert.ok(!opera.skipTaskbar && !opera.minimized, `browsers=${browsers}: Opera versteckt`);
   }
 });
 
 test('Fällt ein Browser aus der Liste, kommen seine versteckten Ablagen zurück in die Taskleiste', () => {
-  const brave = stash('brave-browser');
-  run([brave], TOKEN, { browsers: 'helium,brave-browser' });
-  assert.ok(isHidden(brave));
+  const opera = stash('opera');
+  run([opera], TOKEN, { browsers: 'helium,opera' });
+  assert.ok(isHidden(opera));
   // install.sh --browsers '' lädt das Skript mit der Standardliste neu, das Fenster bleibt bestehen
-  run([brave], TOKEN, { browsers: '' });
-  assert.ok(!brave.skipTaskbar && !brave.skipSwitcher && !brave.skipPager);
+  run([opera], TOKEN, { browsers: '' });
+  assert.ok(!opera.skipTaskbar && !opera.skipSwitcher && !opera.skipPager);
 });
 
 test('Ändert sich der Schlüssel, kommen die mit dem alten Schlüssel versteckten Ablagen zurück', () => {

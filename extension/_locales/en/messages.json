@@ -144,7 +144,7 @@
     "message": "Failed"
   },
   "keyText": {
-    "message": "Only needed if the KWin script does not hide the stash windows, for example in a browser that install.sh does not know, such as Brave. Copy the command and run it in the repository folder. If native-host.sh is set up, the extension writes the key by itself."
+    "message": "Normally the extension writes its key by itself. Only needed if the KWin script still does not hide the stash windows: copy the command and run it in a terminal."
   },
   "keyUnavailable": {
     "message": "Not available: $1"
@@ -786,21 +786,18 @@
     "message": "The backup could not be written: $1"
   },
   "autoBackupHostFailed": {
-    "message": "native-host.sh rejected the backup ($1). Run ./install.sh --update in the repository folder."
+    "message": "native-host.sh rejected the backup ($1). Fix: run curl -fsSL https://github.com/Jerry0205dotde/helium-workspaces/releases/latest/download/install.sh | bash in a terminal."
   },
   "autoBackupTimeout": {
     "message": "native-host.sh does not respond."
   },
-  "autoHint": {
-    "message": "Automatic backup is off. If the extension is removed or the profile breaks, all workspaces are gone."
+  "setupHint": {
+    "message": "Stash windows and automatic backup are not set up yet"
   },
-  "autoHintSetup": {
-    "message": "Set up"
+  "setupHintHow": {
+    "message": "Copy this command once and run it in a terminal. It sets everything up, there is nothing else to do afterwards:"
   },
-  "autoHintSetupTitle": {
-    "message": "Opens Export / Import, where automatic backup can be turned on"
-  },
-  "autoHintHide": {
+  "setupHintHide": {
     "message": "Don’t show this again"
   },
   "shortcutHint": {
@@ -845,19 +842,13 @@
   "kwinNotLoaded": {
     "message": "The KWin script is not running"
   },
-  "kwinNotLoadedHint": {
-    "message": "So the stashes show up in the taskbar and Alt+Tab. Copy this command and run it in a terminal, it changes to the repository folder and loads the script:"
-  },
   "kwinKeyUnknown": {
     "message": "The KWin script does not know this profile's key"
-  },
-  "kwinKeyUnknownHint": {
-    "message": "So it does not hide this profile's stashes. Copy this command and run it in a terminal, it changes to the repository folder and sets up the key:"
   },
   "kwinOutdated": {
     "message": "The KWin script ($1) is older than the extension ($2)"
   },
-  "kwinOutdatedHint": {
-    "message": "Copy this command and run it in a terminal, it changes to the repository folder, pulls the new version and sets up the script again:"
+  "kwinFixHint": {
+    "message": "The automatic repair did not work, so stashes show up in the taskbar and Alt+Tab. Copy this command and run it in a terminal, it sets everything up again:"
   }
 }
