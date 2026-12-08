@@ -42,16 +42,16 @@ Export und automatische Sicherung enthalten die vollständigen Adressen und Tite
 Die Erweiterung speichert dauerhaft im Profil:
 
 - die Workspaces mit Name, Farbe, Emoji und Reihenfolge sowie den zuletzt benutzten Workspace,
-- eine Sicherung aller Tabs mit Adresse, Titel und Tab-Gruppe sowie der angehefteten Tabs,
+- eine Sicherung aller Tabs mit Adresse, Titel und Tab-Gruppe sowie der angehefteten Tabs und welcher Tab in jedem Workspace zuletzt aktiv war,
 - die drei letzten Stände davon (Workspaces und Sicherung) von vor einem Browserstart. Ordnet ein Start Tabs falsch zu und überschreibt so die Sicherung, holt **Exportieren / Importieren → Importieren** einen davon wie eine Datei zurück, vorgewählt mit **Ersetzen**.
 
 Nur innerhalb der laufenden Browsersitzung gibt es:
 
-- welches Fenster welchen Workspace zeigt und welcher Tab in jedem Workspace zuletzt aktiv war,
+- welches Fenster welchen Workspace zeigt,
 - den Zustand der geladenen Seiten: laufende Videos, Scrollposition, Formulareingaben und der Zurück-Verlauf jedes Tabs, solange er nicht neu angelegt wird.
 
 Nach einem Neustart mit „Dort weitermachen, wo ich aufgehört habe“ stellt Helium alle Fenster samt Ablagen selbst wieder her, mit Verlauf. Die Erweiterung ordnet die Fenster in den ersten 20 Sekunden anhand ihrer Adressen wieder den Workspaces zu. Die Seiten laden dabei wie nach jedem Browser-Neustart neu.
 
-Aus der Sicherung neu aufgebaut wird ein Workspace, wenn sein Fenster fehlt: nach einem Start mit einer anderen Starteinstellung, nach dem Schließen des letzten Fensters per X oder seines letzten Tabs oder beim Import. Dann kommen nur Adresse, Titel, Gruppe und angeheftete Tabs zurück. Die Seiten laden neu, haben keinen Zurück-Verlauf, und ungespeicherte Eingaben sind weg. Damit nicht alle Seiten auf einmal laden, legt die Erweiterung die Tabs in Schüben an: Höchstens sechs laden gleichzeitig, der nächste kommt, sobald einer fertig ist, spätestens nach 15 Sekunden. Damit nicht alle Seiten geladen bleiben, entlädt sie jeden so angelegten Tab, sobald er fertig geladen hat, außer dem aktiven. Er lädt neu, wenn du ihn anklickst. Logins bleiben, weil Cookies zum Profil gehören.
+Aus der Sicherung neu aufgebaut wird ein Workspace, wenn sein Fenster fehlt: nach einem Start mit einer anderen Starteinstellung, nach dem Schließen des letzten Fensters per X oder seines letzten Tabs oder beim Import. Dann kommen nur Adresse, Titel, Gruppe, angeheftete Tabs und (außer beim Import) der zuletzt aktive Tab zurück. Die Seiten laden neu, haben keinen Zurück-Verlauf, und ungespeicherte Eingaben sind weg. Damit nicht alle Seiten auf einmal laden, legt die Erweiterung die Tabs in Schüben an: Höchstens sechs laden gleichzeitig, der nächste kommt, sobald einer fertig ist, spätestens nach 15 Sekunden. Damit nicht alle Seiten geladen bleiben, entlädt sie jeden so angelegten Tab, sobald er fertig geladen hat, außer dem aktiven. Er lädt neu, wenn du ihn anklickst. Logins bleiben, weil Cookies zum Profil gehören.
 
 Helium (bzw. Chromium) verliert beim Neustart gelegentlich einen Tab, wenn er genau beim Neuschreiben der Sitzungsdatei zwischen zwei Fenstern verschoben wurde. Die Erweiterung erkennt das beim Start und legt fehlende Tabs an derselben Stelle neu an. Solche Tabs laden dann neu und haben keinen Zurück-Verlauf mehr.
