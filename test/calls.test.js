@@ -279,6 +279,37 @@ test('Wechsel und Verschieben: höchstens drei volle Abfragen der Fenster (#345)
   within({ windowsGetAll: n('windows.getAll') }, { windowsGetAll: 3 });
 });
 
+test('Link in Workspace öffnen: Fensterabfragen und kein Symbol für einen Tab in der Ablage (#391)', async () => {
+  const env = await setup({ workspaces: { A: ['a1'], B: ['b1'] } });
+  const { b, w, ids } = env;
+  await w.settle();
+  const count = (n) => ({
+    windowsGetAll: n('windows.getAll'),
+    storage: ['local', 'session'].map((a) => n(`storage.${a}.get`)).reduce((x, y) => x + y),
+    action: n('action.setIcon') + n('action.setTitle') + n('action.setBadgeText'),
+  });
+  const open = async (name, wsId) => {
+    const n = counter(b);
+    b.fire('contextMenus.onClicked', { menuItemId: `link:${wsId}`, linkUrl: url(name), pageUrl: url('a1') }, where(env, 'a1').tab);
+    await w.settle();
+    return count(n);
+  };
+  // In die vorhandene Ablage von B: Vor #391 hier 3 × windows.getAll, 16 Lesezugriffe und drei
+  // Symbol-Aufrufe für einen Tab, dessen Symbol niemand sieht
+  const toStash = await open('l1', ids.B);
+  assert.equal(where(env, 'l1').stash, true);
+  within(toStash, { windowsGetAll: 2, storage: 15, action: 0 });
+  // In das Fenster, das A zeigt: das Symbol kommt weiter, schon bevor die Seite geladen ist
+  // (sonst setzt es auch der onUpdated-Handler beim Laden)
+  b.holdLoads = true;
+  const toMain = await open('l2', ids.A);
+  assert.equal(where(env, 'l2').stash, false);
+  assert.ok(toMain.action >= 1, 'Symbol für den Tab im Hauptfenster fehlt');
+  b.releaseLoads();
+  await w.settle();
+  check(env, { A: ['a1', 'l2'], B: ['b1', 'l1'] });
+});
+
 test('Wechsel mit „Ablagen stummschalten“: Stummschalten und stashMuted (#344)', async () => {
   const N = 20;
   const env = await setup({ workspaces: { A: many('a', N), B: many('b', N) } });

@@ -561,27 +561,34 @@ async function openLinkInWs(url, wsId, fromWindowId) {
   const cfg = await getConfig();
   if (!cfg.workspaces.some((w) => w.id === wsId)) return; // siehe moveTabToWs
   const s = await sess();
-  const { mains } = await scan();
+  const { stash, mains } = await scan();
   const shows = mains.filter((w) => s.windowWs[w.id] === wsId);
   const shownIn = shows.find((w) => w.id === fromWindowId) || shows[0];
   await markSnapshotDue();
-  const tab = await moving(async () => {
-    if (shownIn) return chrome.tabs.create({ windowId: shownIn.id, url, active: false });
-    const st = await ensureStash(wsId, true);
-    // Lädt die Erweiterung neu, bevor snapshot() den Tab in stashWins einträgt, hätte eine
-    // leere Ablage keinen bekannten Tab und würde zum Hauptfenster. Der Vermerk lässt
-    // repairStashes sie trotzdem reparieren (#289).
-    const { stashWins = {} } = await chrome.storage.local.get('stashWins');
-    stashWins[st.windowId] = { ...stashWins[st.windowId], link: true };
-    await chrome.storage.local.set({ stashWins });
-    noteStashWins(stashWins);
-    const t = await chrome.tabs.create({ windowId: st.windowId, url, active: false });
-    await noteArrived([t.id], wsId);
-    if (fromWindowId !== undefined) await chrome.windows.update(fromWindowId, { focused: true }).catch(() => {});
-    return t;
-  });
-  await setTabIcon(tab.id, wsId);
-  await snapshot();
+  let saved = false;
+  try {
+    // Wie in moveTabToWs() frischt erst snapshot() das Abbild auf, nicht schon moving() (#345)
+    const tab = await moving(async () => {
+      if (shownIn) return chrome.tabs.create({ windowId: shownIn.id, url, active: false });
+      const st = await ensureStash(wsId, true, stash);
+      // Lädt die Erweiterung neu, bevor snapshot() den Tab in stashWins einträgt, hätte eine
+      // leere Ablage keinen bekannten Tab und würde zum Hauptfenster. Der Vermerk lässt
+      // repairStashes sie trotzdem reparieren (#289).
+      const { stashWins = {} } = await chrome.storage.local.get('stashWins');
+      stashWins[st.windowId] = { ...stashWins[st.windowId], link: true };
+      await chrome.storage.local.set({ stashWins });
+      noteStashWins(stashWins);
+      const t = await chrome.tabs.create({ windowId: st.windowId, url, active: false });
+      await noteArrived([t.id], wsId);
+      if (fromWindowId !== undefined) await chrome.windows.update(fromWindowId, { focused: true }).catch(() => {});
+      return t;
+    }, true);
+    // In einer Ablage trägt der Tab kein sichtbares Symbol; setzt ihn der nächste Wechsel dorthin
+    if (shownIn) await setTabIcon(tab.id, wsId);
+    saved = await snapshot();
+  } finally {
+    movedSaved(saved);
+  }
 }
 
 // Ein Tab in einer Ablage wurde aktiv, ohne dass die Erweiterung es war (z. B. über die
