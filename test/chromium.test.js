@@ -506,6 +506,24 @@ test('Echter Chromium: Wechsel, Neuladen, Neustart und Schließen per X', { skip
     await env.settled({ live: true });
   });
 
+  await step('Menüs zum Verschieben: Chrome nimmt das Ausgrauen des gezeigten Workspace an (#393)', async () => {
+    const { shows } = await env.settled({ live: true });
+    // Ohne Bildschirm bleibt ein Ablage-Fenster das zuletzt fokussierte: Den Workspace der Menüs
+    // gibt der Test vor, welches Fenster es ist, prüfen die Tests mit nachgebildetem Browser.
+    // updateMenus fängt Fehler ab; off steht erst, wenn Chrome jedes update angenommen hat.
+    const set = (ws) =>
+      b.sw(
+        `const [t] = await chrome.tabs.query({ lastFocusedWindow: true, highlighted: true });
+         menuWin = { win: t.windowId, ws: args[0] };
+         shownMenus.off = undefined;
+         await updateMenus();
+         return shownMenus.off;`,
+        ws,
+      );
+    assert.equal(await set(env.ids[shows]), env.ids[shows]);
+    assert.equal(await set(null), null);
+  });
+
   await step('Link in Workspace öffnen: Der Link kommt als Tab in die Ablage von C (#157)', async () => {
     const { main, shows } = await env.settled({ live: true });
     // Das Untermenü gibt es für jeden Workspace, nur auf Links

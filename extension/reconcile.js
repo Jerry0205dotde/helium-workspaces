@@ -543,6 +543,7 @@ async function setStartPlan(plan, more = {}) {
     return;
   }
   await chrome.storage.session.set({ pendingStart: plan, ...more });
+  if (more.windowWs) windowWsSaved(more.windowWs);
   await chrome.storage.local.set({ pendingStart: plan }).catch(async (e) => {
     console.warn('[workspaces] Aufbau nach dem Start nur in storage.session vermerkt', e);
     await chrome.storage.local.remove('pendingStart').catch(() => {});

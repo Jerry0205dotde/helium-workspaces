@@ -436,6 +436,45 @@ test('„＋ Neuer Workspace“ in einem Popup-Fenster legt keinen leeren Worksp
   assert.deepEqual(b.errors, []);
 });
 
+// Der Workspace, den das Fenster zeigt, ist in den Menüs zum Verschieben ausgegraut wie ↪ im
+// Popup; „Link in Workspace öffnen“ bleibt für alle aktiv (#393)
+test('Menüs zum Verschieben grauen den Workspace des Fensters aus, auch nach Wechsel und Neustart des Service Workers', async () => {
+  const env = await setup(SPEC);
+  const { b, w, win, ids } = env;
+  const enabled = () => {
+    const out = {};
+    for (const kind of ['move', 'group', 'tabMove', 'tabGroup', 'link']) {
+      out[kind] = Object.keys(ids).filter((name) => menu(env, `${kind}:${ids[name]}`).enabled !== false).join('');
+    }
+    return out;
+  };
+  const without = (off) => ({ move: off, group: off, tabMove: off, tabGroup: off, link: 'ABC' });
+  await w.settle();
+  assert.deepEqual(enabled(), without('BC'));
+  await ok(w.request({ type: 'switch', windowId: win, wsId: ids.B }));
+  await w.advance(1000);
+  assert.deepEqual(enabled(), without('AC'));
+  // Ein Klick darauf ändert ohnehin nichts
+  b.fire('contextMenus.onClicked', { menuItemId: `move:${ids.B}` }, where(env, 'b0').tab);
+  await w.settle();
+  check(env, { ...SPEC.workspaces, pinned: SPEC.pinned });
+  // Nach einem Neustart des Service Workers ist der gesetzte Stand unbekannt; der nächste
+  // Fensterwechsel setzt ihn wieder richtig
+  const w2 = b.startWorker();
+  await w2.settle();
+  b.menus.find((m) => m.id === `move:${ids.C}`).enabled = false;
+  b.fire('windows.onFocusChanged', win);
+  await w2.advance(1000);
+  assert.deepEqual(enabled(), without('AC'));
+  await ok(w2.request({ type: 'switch', windowId: win, wsId: ids.C }));
+  await w2.advance(1000);
+  assert.deepEqual(enabled(), without('AB'));
+  // Neu gebaut, etwa nach Umbenennen, gilt dasselbe
+  await ok(w2.request({ type: 'update', wsId: ids.A, patch: { name: 'A2' } }));
+  await w2.settle();
+  assert.deepEqual(enabled(), without('AB'));
+});
+
 test('Ohne Kontext „tab“ (vor Chrome 150) entstehen die übrigen Menüs wie bisher', async () => {
   const env = await setup(SPEC);
   const { b, ids } = env;
@@ -711,7 +750,8 @@ test('Wechsel mit vielen Tabs: Menüs einmal danach angepasst, Sicherung nur ein
     await w.advance(5000);
     assert.equal(shows(env, win), name);
     assert.ok(count(from, 'tabs.query', ([q]) => q.highlighted) <= 1, 'Menüs je Tab abgefragt');
-    assert.ok(count(from, 'contextMenus.update') <= 2, 'Menüs je Tab gesetzt');
+    // Titel, Gruppe und je Menü zum Verschieben der Eintrag des alten und des neuen Workspace (#393)
+    assert.ok(count(from, 'contextMenus.update') <= 2 + 2 * 4, 'Menüs je Tab gesetzt');
     assert.ok(count(from, 'windows.getAll') < 10, 'Abbild je Tab aufgefrischt');
     assert.equal(backups(from), 1, 'Sicherung mehr als einmal geschrieben');
   }
