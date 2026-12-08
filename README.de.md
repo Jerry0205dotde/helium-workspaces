@@ -100,7 +100,7 @@ Die Erweiterung zum Aktualisieren nicht entfernen und neu hinzufügen. Beim Entf
 | Workspace-Liste öffnen | Button in der Symbolleiste oder <kbd>Alt</kbd>+<kbd>W</kbd> |
 | Nächster / vorheriger Workspace | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↓</kbd> / <kbd>↑</kbd>, oder in der Liste <kbd>↓</kbd> / <kbd>↑</kbd> und <kbd>Enter</kbd> |
 | Zurück zum zuletzt benutzten Workspace | <kbd>Alt</kbd>+<kbd>Q</kbd>, erneut drücken springt wieder hin (wie Alt+Tab) |
-| Direkt zu Workspace 1–9 | Kürzel unter `chrome://extensions/shortcuts` selbst festlegen (Chromium schlägt höchstens vier vor), oder in der Liste <kbd>1</kbd>–<kbd>9</kbd> |
+| Direkt zu Workspace 1–9 | Kürzel unter `chrome://extensions/shortcuts` selbst festlegen, in der Liste führt **Tastenkürzel anpassen** dorthin (Chromium schlägt höchstens vier vor), oder in der Liste <kbd>1</kbd>–<kbd>9</kbd> |
 | Workspace anlegen, umbenennen, Farbe oder Emoji ändern, löschen | in der Liste |
 | Reihenfolge ändern | in der Liste ziehen |
 | Tab in einen anderen Workspace schieben | Rechtsklick irgendwo auf die Seite, auch auf einen Link, ein Bild oder markierten Text → **Tab in Workspace verschieben**, Rechtsklick auf den Tab in der Tab-Leiste → **In Workspace verschieben** (ab Helium 0.22), oder in der Liste auf ↪ neben dem Ziel. Ganz unten in jedem Kontextmenü der Erweiterung, auch beim Link und bei der Gruppe, legt **＋ Neuer Workspace** einen an und verschiebt den Tab, die Gruppe oder den Link gleich dorthin |
@@ -111,7 +111,7 @@ Die Erweiterung zum Aktualisieren nicht entfernen und neu hinzufügen. Beim Entf
 | Workspaces exportieren oder importieren | in der Liste → **Exportieren / Importieren** |
 | Ton eines Workspace ausschalten | in der Liste auf 🔊 neben dem Workspace klicken (erscheint, solange darin etwas zu hören ist) |
 | Ton wieder einschalten | in der Liste auf 🔇 neben dem Workspace klicken (erscheint, solange darin etwas stumm läuft, das sonst zu hören wäre) |
-| Nicht gezeigte Workspaces immer stumm | in der Liste **Ablagen stummschalten** anhaken. Beim Zurückholen bekommen die Tabs ihren Ton wieder, von Hand stummgeschaltete bleiben stumm. |
+| Nicht gezeigte Workspaces immer stumm | in der Liste **Ablagen stummschalten** einschalten. Beim Zurückholen bekommen die Tabs ihren Ton wieder, von Hand stummgeschaltete bleiben stumm. |
 | Tabs nicht gezeigter Workspaces entladen | in der Liste → **Ablagen entladen nach** |
 
 Rückgängig, Entladen, Export und Import, automatische Sicherung und was einen Neustart übersteht: [Benutzung im Detail](./docs/usage.de.md).

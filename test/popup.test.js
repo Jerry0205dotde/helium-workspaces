@@ -542,6 +542,34 @@ test('Hinweis auf fehlende Tastenkürzel: Festlegen öffnet die Einstellung, Nic
   }
 });
 
+test('Unten stehen die Tasten, die gerade vergeben sind; Tastenkürzel anpassen öffnet die Einstellung', { skip }, async () => {
+  const env = await setup({ workspaces: { A: ['a1'] } });
+  const kbd = (page) => page.eval(`[...document.querySelectorAll('footer kbd')].map((k) => k.textContent)`);
+  let page = await browser.open('popup.html', env);
+  try {
+    assert.deepEqual(await kbd(page), ['1', '9', '↑', '↓', 'Enter', 'Alt+Shift+↑/↓', 'Alt+Q']);
+    assert.deepEqual(await page.eval(`[...document.querySelectorAll('footer .hint-line')].map((l) => l.textContent)`),
+      ['1–9 oder ↑ ↓ Enter wechseln', 'Alt+Shift+↑/↓ blättern', 'Alt+Q zurück zum letzten', 'Rechtsklick auf Seite: Tab verschieben']);
+    // Zusammengefasst nur bei gleichen Zusatztasten
+    await page.eval(`renderHint({ 'prev-workspace': 'Alt+↑', 'next-workspace': 'Alt+Shift+↓' })`);
+    assert.deepEqual(await kbd(page), ['1', '9', '↑', '↓', 'Enter', 'Alt+↑ / Alt+Shift+↓']);
+  } finally {
+    await page.close();
+  }
+  // Belegt eine andere Erweiterung ein Kürzel, nennt der Hinweis es nicht
+  env.b.takenShortcuts = new Set(['last-workspace']);
+  page = await browser.open('popup.html', env);
+  try {
+    assert.deepEqual(await kbd(page), ['1', '9', '↑', '↓', 'Enter', 'Alt+Shift+↑/↓']);
+    await page.click('[data-focus="shortcuts"]');
+    assert.deepEqual(page.sent.map((m) => m.type).filter((t) => !['state', 'token', 'kwinStatus'].includes(t)), ['openShortcuts']);
+    assert.ok(env.b.windows.some((w) => w.tabs.some((t) => t.url === 'chrome://extensions/shortcuts')));
+    assert.equal(await page.closed(), true);
+  } finally {
+    await page.close();
+  }
+});
+
 test('Hinweis, wenn das KWin-Skript die Ablagen nicht versteckt, mit dem passenden Befehl zum Kopieren (#353)', { skip }, async () => {
   const env = await setup({ workspaces: { A: ['a1'] } });
   const { token } = env.b.local.data;

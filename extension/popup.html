@@ -15,16 +15,20 @@
   <fieldset id="controls">
     <div id="undo" class="undo" hidden></div>
     <ul id="list"></ul>
-    <button id="add" class="add" type="button" data-focus="add" data-i18n="newWorkspace"></button>
-    <button id="transfer" class="add" type="button" data-focus="transfer" data-i18n="openTransfer"></button>
-    <label class="option" data-i18n-title="muteStashTitle"><input id="mute-stash" type="checkbox" data-focus="mute-stash"> <span data-i18n="muteStash"></span></label>
-    <label class="setting"><span data-i18n="unloadAfter"></span> <select id="unload" data-focus="unload"></select></label>
+    <button id="add" class="add" type="button" data-focus="add"><span class="add-icon" aria-hidden="true">+</span><span data-i18n="newWorkspace"></span></button>
+    <h2 class="section-title" data-i18n="settings"></h2>
+    <div class="card">
+      <label class="item option" data-i18n-title="muteStashTitle"><span class="item-text" data-i18n="muteStash"></span><input id="mute-stash" class="switch" type="checkbox" role="switch" data-focus="mute-stash"></label>
+      <label class="item setting"><span class="item-text" data-i18n="unloadAfter"></span><select id="unload" data-focus="unload"></select></label>
+      <button id="transfer" class="item link" type="button" data-focus="transfer"><span class="item-text" data-i18n="openTransfer"></span><span class="chevron" aria-hidden="true">›</span></button>
+      <button id="shortcuts" class="item link" type="button" data-focus="shortcuts" data-i18n-title="shortcutsTitle"><span class="item-text" data-i18n="shortcuts"></span><span class="chevron" aria-hidden="true">›</span></button>
+      <details id="key" class="item key" hidden>
+        <summary data-i18n="keySummary"></summary>
+        <div class="key-line"><code id="key-value"></code><button id="key-copy" class="btn" type="button" disabled data-i18n="copy"></button></div>
+      </details>
+    </div>
   </fieldset>
-  <details id="key" class="key" hidden>
-    <summary data-i18n="keySummary"></summary>
-    <div class="key-line"><code id="key-value"></code><button id="key-copy" class="btn" type="button" disabled data-i18n="copy"></button></div>
-  </details>
-  <footer><span class="hint" data-i18n="popupHint"></span><span id="status" role="status"></span><span id="version" class="version" data-i18n-title="versionTitle"></span></footer>
+  <footer><p id="hint" class="hint"></p><span id="status" role="status"></span><span id="version" class="version" data-i18n-title="versionTitle"></span></footer>
   <script src="i18n.js"></script>
   <script src="label.js"></script>
   <script src="ui.js"></script>

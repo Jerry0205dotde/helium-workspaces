@@ -53,7 +53,7 @@ async function buildMenus() {
     // Ohne Doppelpunkt, weil importierte Workspace-IDs beliebige Zeichen haben können
     const sub = { parentId: kind, ...menuOf(kind) };
     chrome.contextMenus.create({ id: `${kind}/sep`, type: 'separator', ...sub });
-    chrome.contextMenus.create({ id: `${kind}/new`, title: tr('newWorkspace'), ...sub });
+    chrome.contextMenus.create({ id: `${kind}/new`, title: `＋ ${tr('newWorkspace')}`, ...sub });
   }
   shownMenus = { title: MENUS.move, visible: false, off: null };
   await updateMenus();

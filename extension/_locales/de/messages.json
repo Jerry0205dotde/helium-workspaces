@@ -96,10 +96,19 @@
     "message": "Fehler"
   },
   "newWorkspace": {
-    "message": "＋ Neuer Workspace"
+    "message": "Neuer Workspace"
   },
   "openTransfer": {
-    "message": "⇅ Exportieren / Importieren"
+    "message": "Exportieren / Importieren"
+  },
+  "settings": {
+    "message": "Einstellungen"
+  },
+  "shortcuts": {
+    "message": "Tastenkürzel anpassen"
+  },
+  "shortcutsTitle": {
+    "message": "Öffnet die Seite für Tastenkürzel im Browser"
   },
   "muteStash": {
     "message": "Ablagen stummschalten"
@@ -141,7 +150,16 @@
     "message": "Nicht verfügbar: $1"
   },
   "popupHint": {
-    "message": "↑ / ↓ und Enter oder Alt+Shift+↑ / ↓ wechseln · Rechtsklick auf Seite: Tab verschieben"
+    "message": "[1]–[9] oder [↑] [↓] [Enter] wechseln"
+  },
+  "hintCycle": {
+    "message": "[$1] blättern"
+  },
+  "hintLast": {
+    "message": "[$1] zurück zum letzten"
+  },
+  "hintMove": {
+    "message": "Rechtsklick auf Seite: Tab verschieben"
   },
   "versionTitle": {
     "message": "Version der Erweiterung"

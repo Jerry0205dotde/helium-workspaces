@@ -139,6 +139,7 @@ const STUB = `(() => {
     },
     i18n: { getMessage: ${i18n.pageSource()} },
     tabs: api('tabs', ['query']),
+    commands: api('commands', ['getAll']),
     windows: api('windows', ['getCurrent', 'update', 'create']),
     downloads: {
       ...api('downloads', ['download', 'search']),
@@ -241,6 +242,8 @@ class Page {
         const { currentWindow, ...q } = args[0] || {};
         return b.chrome.tabs.query(currentWindow ? { ...q, windowId: win } : q);
       }
+      case 'commands.getAll':
+        return b.chrome.commands.getAll();
       case 'downloads.download':
         return this.calls.filter((c) => c.method === method).length;
       case 'downloads.search':
