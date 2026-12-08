@@ -46,6 +46,11 @@ async function buildMenus() {
         ...menuOf(kind),
       });
     }
+    // Unter den Workspaces: legt einen an und verschiebt bzw. öffnet gleich dorthin (#394).
+    // Ohne Doppelpunkt, weil importierte Workspace-IDs beliebige Zeichen haben können
+    const sub = { parentId: kind, ...menuOf(kind) };
+    chrome.contextMenus.create({ id: `${kind}/sep`, type: 'separator', ...sub });
+    chrome.contextMenus.create({ id: `${kind}/new`, title: tr('newWorkspace'), ...sub });
   }
   shownMenus = { title: MENUS.move, visible: false };
   await updateMenus();
@@ -90,19 +95,34 @@ chrome.tabs.onUpdated.addListener((tabId, info) => {
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
   const id = String(info.menuItemId);
-  const kind = id.slice(0, id.indexOf(':'));
+  // „＋ Neuer Workspace“ (<kind>/new) legt ihn in derselben Aktion an, die dorthin verschiebt.
+  // Das Limit der Sicherung prüft createWs wie beim Anlegen im Popup; greift es, bleibt alles, wie es war
+  const fresh = !id.includes(':') && id.endsWith('/new');
+  const kind = fresh ? id.slice(0, -4) : id.slice(0, id.indexOf(':'));
   const wsId = id.slice(kind.length + 1);
   if (!wsId || !Object.hasOwn(MENUS, kind)) return;
+  const run = (fn, can = async () => true) =>
+    userAction(async () => {
+      if (!fresh) return fn(wsId);
+      if (await can()) return fn((await createWs()).id);
+    }).catch(menuFailed);
   if (kind === 'link') {
     // Nichts aus privaten Fenstern in die normalen Workspaces (und ihre Sicherung) übernehmen.
     // Nur Links, die ein Tab laden kann, also keine javascript:-Links (#384) und keine Seiten
     // der Erweiterung, etwa eine zweite Ablage-Seite
     const url = info.linkUrl;
     if (!isLinkUrl(url) || !!tab?.incognito !== INCOGNITO) return;
-    userAction(() => openLinkInWs(url, wsId, tab?.windowId)).catch(menuFailed);
+    run((ws) => openLinkInWs(url, ws, tab?.windowId));
     return;
   }
   const group = kind === 'group' || kind === 'tabGroup';
   if (kind === 'tabGroup' && !(tab?.groupId >= 0)) return;
-  if (tab) userAction(() => moveTabToWs(tab.id, wsId, group)).catch(menuFailed);
+  // Erst prüfen, dann anlegen: Aus einem Popup- oder Ablage-Fenster und mit einem inzwischen
+  // geschlossenen Tab verschiebt moveTabToWs nichts, und es bliebe ein leerer Workspace
+  const inMain = async () => {
+    await resumeSwitch();
+    const t = await chrome.tabs.get(tab.id).catch(() => null);
+    return !!t && (await scan()).mains.some((w) => w.id === t.windowId);
+  };
+  if (tab) run((ws) => moveTabToWs(tab.id, ws, group), inMain);
 });
