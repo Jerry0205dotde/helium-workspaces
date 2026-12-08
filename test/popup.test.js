@@ -298,7 +298,7 @@ test('Hinweise und Warnungen werden angesagt: role="alert" oder "status" (#397)'
   const page = await browser.open('popup.html', env);
   try {
     const role = (id) => page.eval(`document.getElementById('${id}').getAttribute('role')`);
-    for (const id of ['error', 'backup-error', 'auto-error', 'kwin-hint']) assert.equal(await role(id), 'alert', id);
+    for (const id of ['error', 'backup-error', 'auto-error', 'setup-hint', 'kwin-hint']) assert.equal(await role(id), 'alert', id);
     assert.equal(await role('storage-warning'), 'status');
     // Ein Status, der erst beim Befüllen sichtbar wird, wird nicht zuverlässig angesagt
     assert.equal(await page.eval(`(() => { const e = document.getElementById('storage-warning'); return !e.hidden && !e.childElementCount && e.offsetHeight; })()`), 0);
@@ -476,6 +476,11 @@ test('Ohne native-host.sh zeigt das Popup nur den Befehl, der alles einrichtet, 
     await page.click('[data-focus="setup-copy"]');
     assert.equal(await page.eval('window.__copied'), SETUP_CMD);
     assert.equal(await page.text('[data-focus="setup-copy"]'), 'Kopiert');
+    // Neuzeichnen nach einer Aktion behält denselben Knoten, sonst sagte ein Screenreader den
+    // Hinweis (role="alert") nach jedem Klick neu an (#397)
+    await page.eval(`document.getElementById('setup-hint').firstChild.__old = true`);
+    await page.click('[data-focus="mute-stash"]');
+    assert.equal(await page.eval(`document.getElementById('setup-hint').firstChild.__old`), true);
   } finally {
     await page.close();
   }
