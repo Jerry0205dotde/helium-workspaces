@@ -171,6 +171,7 @@ async function sess(read) {
 
 async function saveSess(s) {
   await chrome.storage.session.set(s);
+  windowWsSaved(s.windowWs);
 }
 
 // Ein Wert aus dem Speicher, den häufige Ereignisse brauchen, im Service Worker gehalten statt

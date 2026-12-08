@@ -16,6 +16,9 @@ if (TAB_CONTEXT) Object.assign(MENUS, { tabMove: tr('menuTabMove'), tabGroup: tr
 // Den Link selbst öffnet nur „Link in Workspace öffnen“, das es nur auf Links gibt.
 const CONTEXTS = ['page', 'frame', 'selection', 'link', 'editable', 'image', 'video', 'audio', 'action'];
 const contextsOf = (kind) => (kind === 'link' ? ['link'] : kind.startsWith('tab') ? [TAB_CONTEXT] : CONTEXTS);
+// Menüs, die den Tab verschieben: Der Workspace, den sein Fenster zeigt, ist dort ausgegraut
+// wie ↪ im Popup, ein Klick darauf täte nichts (moveTabToWs). Links öffnen geht in jeden (#393)
+const MOVE_KINDS = Object.keys(MENUS).filter((kind) => kind !== 'link');
 
 // „Link in Workspace öffnen“ nur auf Links, die ein Tab laden kann: Auf javascript:-Links
 // lehnt tabs.create ab, nachdem openLinkInWs schon eine Ablage angelegt hat (#384)
@@ -52,18 +55,49 @@ async function buildMenus() {
     chrome.contextMenus.create({ id: `${kind}/sep`, type: 'separator', ...sub });
     chrome.contextMenus.create({ id: `${kind}/new`, title: tr('newWorkspace'), ...sub });
   }
-  shownMenus = { title: MENUS.move, visible: false };
+  shownMenus = { title: MENUS.move, visible: false, off: null };
   await updateMenus();
 }
 
-// Zuletzt gesetzter Stand der Menüs; nach einem Neustart des Service Workers unbekannt
+// Zuletzt gesetzter Stand der Menüs; nach einem Neustart des Service Workers unbekannt.
+// off ist der ausgegraute Workspace (null: keiner)
 let shownMenus = {};
 
-// Passt die Menüs an den aktiven Tab an: Anzahl der markierten Tabs, Gruppe ja oder nein.
-// Geändert wird nur, was sich vom zuletzt gesetzten Stand unterscheidet.
+// Workspace des Fensters, nach dem die Menüs zuletzt gesetzt wurden ({ win, ws }), damit nicht
+// jeder Tab-Klick storage.session liest (#349). Gelesen für ein anderes Fenster, nachgeführt
+// von windowWsSaved
+let menuWin = null;
+
+// Nach dem Speichern von windowWs (saveSess, setStartPlan): Zeigt das Fenster der Menüs jetzt
+// einen anderen Workspace, ist ein anderer auszugrauen
+function windowWsSaved(windowWs) {
+  const ws = windowWs?.[menuWin?.win] || null;
+  if (menuWin && ws !== menuWin.ws) {
+    menuWin = { win: menuWin.win, ws };
+    scheduleMenus();
+  }
+}
+
+// Passt die Menüs an den aktiven Tab an: Anzahl der markierten Tabs, Gruppe ja oder nein, und
+// an den Workspace seines Fensters. Ein Wechsel aktiviert einen Tab des neuen Workspace und
+// markiert ihn damit, ein anderes Fenster wird fokussiert. Geändert wird nur, was sich vom
+// zuletzt gesetzten Stand unterscheidet.
 async function updateMenus() {
   try {
     const tabs = await chrome.tabs.query({ lastFocusedWindow: true, highlighted: true });
+    const win = tabs[0]?.windowId;
+    let seen = menuWin;
+    if (!seen || seen.win !== win) {
+      seen = menuWin = { win, ws: null };
+      if (win !== undefined) seen.ws = (await chrome.storage.session.get('windowWs')).windowWs?.[win] || null;
+    }
+    const off = seen.ws;
+    if (shownMenus.off !== off) {
+      // Nach einem Neustart ist unbekannt, welcher ausgegraut ist: dann alle setzen
+      const ids = shownMenus.off === undefined ? (await getConfig()).workspaces.map((w) => w.id) : [shownMenus.off, off].filter(Boolean);
+      await Promise.all(ids.flatMap((ws) => MOVE_KINDS.map((kind) => chrome.contextMenus.update(`${kind}:${ws}`, { enabled: ws !== off }))));
+      shownMenus.off = off;
+    }
     const active = tabs.find((t) => t.active);
     const n = active ? tabs.length : 1;
     const title = n > 1 ? tr('menuMoveMarked', n) : MENUS.move;
@@ -77,6 +111,7 @@ async function updateMenus() {
       shownMenus.visible = visible;
     }
   } catch {
+    menuWin = null;
     // Das Menü wird gerade neu gebaut, buildMenus ruft das danach selbst auf
   }
 }
