@@ -459,6 +459,46 @@ test('Schließen eines von zwei Fenstern, während noch zurückgestellte Tabs au
   assert.deepEqual(b.local.data.deleted?.map((d) => d.ws.name), ['C'], 'Rückgängig fürs Löschen von C überschrieben');
 });
 
+test('Schließen eines von zwei Fenstern ohne Ablage, während noch zurückgestellte Tabs ausstehen: Rückgängig holt auch diese zurück (#395)', async () => {
+  const env = await setup(SPEC);
+  const { b, w, ids } = env;
+  const win2 = await newWindow(env);
+  await ok(w.request({ type: 'switch', windowId: win2, wsId: ids.B }));
+  await w.settle();
+  const stashB = b.windows.find((x) => b.stashOf(x) === ids.B);
+  if (stashB) await b.chrome.windows.remove(stashB.id);
+  await w.settle();
+  assert.equal(b.windows.some((x) => b.stashOf(x) === ids.B), false, 'Testfehler: B hat eine Ablage');
+  b.local.data.backup[ids.B].later = [{ url: url('b9') }];
+  await b.chrome.windows.remove(win2);
+  await w.settle();
+  let st = await undoState(env);
+  assert.deepEqual(st.deleted, ['B'], 'kein Rückgängig, die zurückgestellten Tabs sind verloren');
+  await ok(w.request({ type: 'undoDelete' }));
+  check(env, { ...ALL, B: [...SPEC.workspaces.B, 'b9'] });
+});
+
+test('Nach Strg+Shift+T geleert und weggewechselt: kein überholtes Rückgängig (#395)', async () => {
+  const env = await setup(SPEC);
+  const { b, w, ids } = env;
+  const win2 = await newWindow(env);
+  await ok(w.request({ type: 'switch', windowId: win2, wsId: ids.B }));
+  await w.settle();
+  await b.chrome.windows.remove(win2);
+  await w.settle();
+  b.now += 60000;
+  const win3 = b.reopenClosed();
+  await w.settle();
+  assert.equal(shows(env, win3), 'B');
+  await b.chrome.tabs.create({ windowId: win3, url: NEWTAB });
+  for (const t of b.windows.find((x) => x.id === win3).tabs.filter((t) => t.url !== NEWTAB)) await b.chrome.tabs.remove(t.id);
+  await w.settle();
+  await ok(w.request({ type: 'switch', windowId: win3, wsId: ids.C }));
+  await w.settle();
+  check(env, { ...ALL, B: [] });
+  assert.equal((await undoState(env)).deleted, null, 'Rückgängig bietet einen überholten Stand an');
+});
+
 test('Schließen eines von zwei Fenstern mit nur einer neuen Tab-Seite: kein Rückgängig (#395)', async () => {
   const env = await setup(SPEC);
   const { b, w, win } = env;

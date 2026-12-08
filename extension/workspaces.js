@@ -238,18 +238,24 @@ function undoable(deleted, cfg, s, stash, mains, backup) {
 // kommt dann wie beim Löschen in 'deleted', damit „Rückgängig“ im Popup sie bis zum Browserstart
 // zurückholt (#395). Vor snapshot() aufrufen: img ist das Abbild des Fensters, sonst gilt die
 // Sicherung von vor dem Schließen. Neue Tab-Seiten allein lohnen kein Rückgängig, ebenso wenig
-// ein Workspace, dem noch zurückgestellte Tabs (later) nachgelegt werden. Ein älterer Eintrag
-// dieses Workspace gilt dann nicht mehr, sonst holte „Rückgängig“ einen überholten Stand zurück.
+// ein Workspace, dessen Ablage noch zurückgestellte Tabs (later) nachgelegt bekommt. Ein älterer
+// Eintrag dieses Workspace gilt dann nicht mehr, sonst holte „Rückgängig“ einen überholten Stand zurück.
 async function keepClosedWs(wsId, img, last, sw) {
   const cfg = await getConfig();
   const ws = cfg.workspaces.find((w) => w.id === wsId);
   const { backup } = await getBackup();
   const b = img ? backupOf(null, [img.win], img.groups, last, backup[wsId]) : backup[wsId];
-  if (ws && !(sw && stashTabsOf(sw).length) && !backup[wsId]?.later?.length && savedOf(b).some((e) => e.url && !isNewTab(e))) {
+  if (ws && !(sw && (stashTabsOf(sw).length || backup[wsId]?.later?.length)) && savedOf(b).some((e) => e.url && !isNewTab(e))) {
     return setLocal({ deleted: [{ ws, index: cfg.workspaces.indexOf(ws), backup: b, closed: true }] });
   }
+  await forgetClosedWs([wsId]);
+}
+
+// Verwirft den Eintrag eines geschlossenen Fensters in 'deleted', wenn er zu einem dieser
+// Workspaces gehört, etwa weil Strg+Shift+T das Fenster zurückgeholt hat
+async function forgetClosedWs(wsIds) {
   const { deleted } = await chrome.storage.local.get('deleted');
-  if (deleted?.some((d) => d.closed && d.ws.id === wsId)) await chrome.storage.local.remove('deleted');
+  if (deleted?.some((d) => d.closed && wsIds.includes(d.ws.id))) await chrome.storage.local.remove('deleted');
 }
 
 async function clearBackup(wsId, keepLater = false) {
