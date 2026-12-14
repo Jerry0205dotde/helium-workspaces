@@ -1,15 +1,9 @@
-// Hintergrundlogik: Tabs entladen
-//
-// Entladen (tabs.discard) gibt den Arbeitsspeicher eines Tabs frei. Er bleibt mit Adresse,
-// Titel und Gruppe stehen und lädt neu, sobald er aktiv wird. Chromium gibt ihm dabei eine
-// neue ID (tabs.onReplaced, siehe replaceTabId). Vor dem ersten Eintrag in den Verlauf
-// entladen, verlöre er seine Adresse; ein solcher Tab bleibt deshalb geladen.
+// Hintergrundlogik: Tabs entladen (tabs.discard). Ein entladener Tab bleibt mit Adresse, Titel und
+// Gruppe stehen, lädt beim Aktivieren neu und bekommt womöglich eine neue ID (replaceTabId).
 
-// Aus der Sicherung angelegte Tabs, die nach dem ersten vollständigen Laden entladen werden.
-// Die Liste steht in storage.session, damit sie einen Neustart des Service Workers zwischen
-// Anlegen und Laden übersteht (#125). Gearbeitet wird auf einer Kopie im Speicher, die der
-// Worker beim ersten Zugriff einmal liest; jede Änderung wird in der Reihenfolge gespeichert,
-// in der sie geschah. So gehen gleichzeitige Änderungen nicht verloren.
+// Aus der Sicherung angelegte Tabs, die nach dem ersten vollständigen Laden entladen werden, in
+// storage.session (#125). Gearbeitet wird auf einer Kopie im Speicher, einmal gelesen und in
+// der Reihenfolge der Änderungen gespeichert.
 let unloadLaterP = null;
 let unloadLaterSaved = Promise.resolve();
 let restoredCarry = []; // vom vorigen Service Worker übernommen, prüft unloadRestored einmal
@@ -18,8 +12,7 @@ function unloadLaterIds() {
   unloadLaterP ??= chrome.storage.session
     .get('unloadLater')
     .then(({ unloadLater }) => {
-      // Vom vorigen Service Worker übernommen: Endete er, bevor unloadRestored die fertig
-      // geladenen Tabs entlud, holt das der nächste Lauf nach (#389)
+      // Endete der vorige Worker vor unloadRestored, holt das der nächste Lauf nach (#389)
       if (unloadLater?.length) {
         restoredCarry = [...unloadLater];
         debounce('unloadRestored', 100, unloadRestored, 500);
@@ -39,8 +32,8 @@ function saveUnloadLater(ids) {
   return unloadLaterSaved;
 }
 
-// Trägt den Tab nur in die Kopie im Speicher ein; recreate speichert einmal für alle Tabs
-// einer Welle mit unloadLaterSave (#389). Ergebnis: ob er neu auf der Liste ist.
+// Nur in die Kopie im Speicher; recreate speichert einmal je Welle (unloadLaterSave, #389).
+// Ergebnis: ob er neu auf der Liste ist.
 async function unloadLaterNote(tabId) {
   const ids = await unloadLaterIds();
   const fresh = !ids.has(tabId);
@@ -49,9 +42,7 @@ async function unloadLaterNote(tabId) {
   return fresh;
 }
 
-async function unloadLaterSave() {
-  await saveUnloadLater(await unloadLaterIds());
-}
+const unloadLaterSave = async () => saveUnloadLater(await unloadLaterIds());
 
 // Streicht die Tabs von der Liste, ein Schreibzugriff für alle. Ergebnis: die darauf standen
 async function unloadLaterTake(tabIds) {
@@ -61,16 +52,13 @@ async function unloadLaterTake(tabIds) {
   return taken;
 }
 
-// Aus der Sicherung laden höchstens LOAD_AT_ONCE Tabs gleichzeitig, sonst rufen 80 Tabs
-// eines Workspace 80 Seiten auf einmal auf (#158). Ein Tab zählt, bis er fertig geladen
-// hat, höchstens LOAD_TIMEOUT lang. Seit wann er lädt, steht nur im Speicher; nach einem
-// Neustart des Service Workers zählt er ab dem ersten Blick.
+// Aus der Sicherung laden höchstens LOAD_AT_ONCE Tabs gleichzeitig (#158), jeder zählt höchstens
+// LOAD_TIMEOUT lang. Seit wann er lädt, steht nur im Speicher.
 const LOAD_AT_ONCE = 6;
 const LOAD_TIMEOUT = 15000;
 const loadingSince = new Map();
 
-// Wie viele aus der Sicherung angelegte Tabs noch laden (n) und in wie vielen ms der
-// älteste davon nicht mehr zählt (wait)
+// Wie viele aus der Sicherung angelegte Tabs laden (n), in wie vielen ms der älteste nicht mehr zählt
 async function restoredLoading() {
   const ids = await unloadLaterIds();
   const now = Date.now();
@@ -83,8 +71,7 @@ async function restoredLoading() {
   const tabs = await Promise.all(list.map((id) => chrome.tabs.get(id).catch(() => null)));
   for (const [i, id] of list.entries()) {
     const t = tabs[i];
-    // Geschlossen, solange der Service Worker nicht lief, oder von Chromium entladen und
-    // dabei mit neuer ID versehen: der Tab lädt nie mehr fertig
+    // Geschlossen oder von Chromium mit neuer ID entladen: lädt nie mehr fertig
     if (!t) {
       gone.push(id);
       continue;
@@ -95,20 +82,14 @@ async function restoredLoading() {
     n++;
     wait = Math.min(wait, left);
   }
-  // Auf einmal austragen, ein Schreibzugriff statt einer je Tab
   if (gone.filter((id) => ids.delete(id)).length) await saveUnloadLater(ids);
   return { n, wait };
 }
 
-// Chromium vergisst dabei die Stummschaltung, deshalb wird sie danach wieder gesetzt. Die
-// neue ID wird gleich nachgezogen, nicht erst über tabs.onReplaced: Eine Aktion, die schon
-// in serial() wartet, liefe sonst noch mit der alten. Bis sie in stashWins steht, steht die
-// alte ID in 'discarding'. Lädt die Erweiterung in dieser Lücke neu, erkennt repairStashes
-// daran die Ablage, deren letzter gemerkter Tab gerade entladen wurde (#272). Den Vermerk
-// setzt der Aufrufer mit markDiscarding(), für mehrere Tabs einmal (#349).
-// Gibt den entladenen Tab zurück, sonst null. Tabs mit autoDiscardable: false (vom Nutzer
-// oder einer anderen Erweiterung vom Entladen ausgenommen) entlädt tabs.discard trotzdem,
-// deshalb bleiben sie hier außen vor (#386).
+// Entlädt t und gibt den entladenen Tab zurück, sonst null. Die Stummschaltung, die Chromium
+// vergisst, wird wieder gesetzt, eine neue ID gleich nachgezogen (wartende Aktionen in serial()
+// kennen sonst die alte). Bis sie in stashWins steht, hält der Aufrufer die alte in
+// 'discarding' (markDiscarding, #272, #349). autoDiscardable: false bleibt geladen (#386).
 const discardable = (t) => !t.active && !t.discarded && !!t.url && t.autoDiscardable !== false;
 
 async function discard(t) {
@@ -125,17 +106,12 @@ async function discard(t) {
   return d;
 }
 
-// Alte ID → neue ID der Tabs, die discard() entlädt (null, solange tabs.discard läuft).
-// Für sie zieht tabs.onReplaced die ID nicht ein zweites Mal nach und sichert nicht je Tab;
-// das tut der Aufrufer von discard() einmal mit scheduleSnapshot (#302). Ob das Ereignis zu
-// discard() gehört, steht erst fest, wenn tabs.discard fertig ist, deshalb entscheidet es
-// sich in der Warteschlange: Hat Chromium den Tab vorher selbst entladen, scheitert
-// tabs.discard, und die neue ID wird hier nachgezogen. Chromium 151 behält die ID beim
-// Entladen; dann kommt kein tabs.onReplaced, und es gibt nichts zu sichern.
+// Alte ID → neue ID der Tabs, die discard() entlädt (null, solange tabs.discard läuft): Für sie
+// zieht tabs.onReplaced (in der Warteschlange) die ID nicht noch einmal nach und sichert nicht
+// je Tab, das tut der Aufrufer einmal (#302)
 const ownDiscards = new Map();
 
-// Führt fn mit dem Vermerk 'discarding' für die Tabs ids aus, die es entladen kann. Scheitert
-// fn, bleibt der Vermerk, und der Abgleich sichert danach (reconcileDue).
+// Führt fn mit dem Vermerk 'discarding' für ids aus; scheitert fn, bleibt er (reconcileDue)
 async function markDiscarding(ids, fn) {
   if (!ids.length) return fn();
   await chrome.storage.local.set({ discarding: ids });
@@ -152,18 +128,14 @@ async function replacedWhileDiscarding(from, to) {
   scheduleSnapshot();
 }
 
-// Ein entladener Tab lädt sonst neu, sobald er aktiv wird. Wechselt das Popup den
-// Workspace, bleibt er manchmal aktiv und entladen stehen, der Inhalt grau (#217).
+// Nach einem Wechsel aus dem Popup bleibt ein Tab manchmal aktiv und entladen, grau (#217)
 async function loadIfDiscarded(tabId) {
   const t = await chrome.tabs.get(tabId).catch(() => null);
   if (t?.active && t.discarded) await chrome.tabs.reload(tabId).catch((e) => console.warn('[workspaces] Tab lädt nicht:', t.url, e));
 }
 
-// Aus der Sicherung angelegte Tabs, die fertig geladen haben. Meist laden mehrere kurz
-// nacheinander fertig: gesammelt und zusammen entladen, mit einem Vermerk und einem
-// Speichern von unloadLater für alle, wie scheduleFeed das Nachlegen bündelt (#389). Bis dahin
-// bleiben sie auf der Liste in storage.session; endet der Service Worker vorher, prüft der
-// nächste sie einmal (restoredCarry, siehe unloadLaterIds).
+// Aus der Sicherung angelegte Tabs, die fertig geladen haben: gesammelt und zusammen entladen
+// (#389). Bis dahin bleiben sie auf der Liste; ein neuer Worker prüft sie (restoredCarry).
 const restoredDone = new Set();
 
 function unloadRestoredSoon(tabId) {
@@ -198,25 +170,20 @@ async function unloadRestored() {
 const UNLOAD_CHOICES = [0, 5, 15, 30, 60, 120];
 
 async function getUnloadAfter() {
-  const { unloadAfter } = await chrome.storage.local.get('unloadAfter');
-  return UNLOAD_CHOICES.includes(unloadAfter) ? unloadAfter : 0;
+  const m = await get1('local', 'unloadAfter');
+  return UNLOAD_CHOICES.includes(m) ? m : 0;
 }
 
-// Der Wecker klingelt einmal, wenn die nächste Ablage oder der nächste Tab fällig wird, sonst
-// nach unloadAfter Minuten, und frühestens in UNLOAD_WAIT (Chromes kürzester Abstand). Jeder
-// Lauf von unloadStashes stellt ihn neu (#348); vorher weckte er den Service Worker jede
-// Minute. Solange die Option an ist, steht also immer ein Wecker, höchstens unloadAfter
-// Minuten entfernt: Eine neue Ablage ist frühestens dann fällig, und Ablagen, die ohne
-// Wechsel entstehen (Abgleich nach dem Start, Import), findet spätestens dieser Lauf.
+// Der Wecker klingelt, wenn die nächste Ablage oder der nächste Tab fällig wird, höchstens
+// unloadAfter Minuten entfernt und frühestens in UNLOAD_WAIT (Chromes kürzester Abstand). Jeder
+// Lauf von unloadStashes stellt ihn neu (#348).
 const UNLOAD_WAIT = 30000;
 
 function setUnloadAlarm(at) {
   return chrome.alarms.create('unload', { when: Math.max(at, Date.now() + UNLOAD_WAIT) });
 }
 
-// changed: Die Einstellung hat sich geändert, die Ablagen werden gleich geprüft. Beim Start
-// des Service Workers nur, wenn der Wecker fehlt (Browserstart, Neuladen der Erweiterung,
-// ein abgebrochener Lauf).
+// changed: Die Einstellung hat sich geändert, gleich prüfen; sonst nur stellen, wenn er fehlt
 async function scheduleUnload(changed) {
   if (!(await getUnloadAfter())) return chrome.alarms.clear('unload');
   if (changed) return unloadStashes();
@@ -229,12 +196,9 @@ async function setUnloadAfter(minutes) {
   await scheduleUnload(true);
 }
 
-// Wann ein Tab zuletzt Ton abgespielt hat, steht in silentSince in storage.session: der
-// Zeitpunkt, an dem audible auf false ging. Ein Videocall, in dem gerade niemand spricht,
-// oder Musik zwischen zwei Titeln ist sonst genau beim Wecker still und würde entladen (#154).
-// Der Zeitpunkt wird beim Ereignis genommen, gespeichert wird nacheinander mit dem Entladen,
-// und nur, solange die Option eingeschaltet ist. Bis dahin steht er in silentPending, damit
-// ein Wecker, der schon läuft, den gerade still gewordenen Tab nicht entlädt.
+// Wann ein Tab zuletzt Ton hatte (audible → false), steht in silentSince (storage.session): Ein
+// stiller Moment im Videocall entlädt ihn nicht (#154). Gespeichert wird in der Warteschlange
+// und nur mit eingeschalteter Option, bis dahin steht er in silentPending.
 const silentPending = {};
 
 function noteSilent(tabId) {
@@ -243,16 +207,12 @@ function noteSilent(tabId) {
   serial(async () => {
     if (silentPending[tabId] === at) delete silentPending[tabId];
     if (!(await getUnloadAfter())) return;
-    const { silentSince = {} } = await chrome.storage.session.get('silentSince');
-    await chrome.storage.session.set({ silentSince: { ...silentSince, [tabId]: at } });
+    await chrome.storage.session.set({ silentSince: { ...(await get1('session', 'silentSince')), [tabId]: at } });
   });
 }
 
-// Ein Tab kam in die Ablage, nachdem sein Workspace weggewechselt wurde (Tab in Workspace
-// verschieben, Link in Workspace öffnen). Für ihn läuft die Zeit ab jetzt, nicht ab
-// stashedAt, sonst entlüde ihn schon der nächste Wecker (#291). Der Zeitpunkt steht in
-// arrivedAt in storage.session; Einträge, die länger zurückliegen als die längste
-// angebotene Zeit, verschonen niemanden mehr und fallen weg.
+// Ein Tab kam später in die Ablage (verschoben, Link geöffnet): Seine Zeit läuft ab jetzt
+// (arrivedAt), nicht ab stashedAt (#291). Ältere Einträge als die längste Wahl fallen weg.
 async function noteArrived(tabIds, wsId) {
   const now = Date.now();
   const { arrivedAt = {}, stashedAt = {} } = await chrome.storage.session.get(['arrivedAt', 'stashedAt']);
@@ -262,14 +222,10 @@ async function noteArrived(tabIds, wsId) {
   await chrome.storage.session.set({ arrivedAt: keep, stashedAt: { [wsId]: now, ...stashedAt } });
 }
 
-// Entlädt die Tabs der Ablagen, deren Workspace seit unloadAfter Minuten nicht mehr
-// gezeigt wird. Seit wann, steht in stashedAt (finishSwitch); eine Ablage ohne Eintrag
-// (nach Start oder Neuladen der Erweiterung) zählt ab jetzt. Ein Tab, der erst später
-// dazukam, zählt ab seinem Ankommen (arrivedAt). Tabs, deren Ton zu hören ist oder in den
-// letzten unloadAfter Minuten zu hören war, bleiben geladen.
-// Ein Schritt entlädt höchstens UNLOAD_BATCH Tabs und reiht für den Rest einen neuen ein. Ein
-// Wechsel, der inzwischen wartet, kommt so dazwischen, statt hinter allen Tabs zu warten:
-// 76 Tabs hielten die Warteschlange in Chromium 151 über 300 ms auf (#302).
+// Entlädt die Tabs der Ablagen, deren Workspace seit unloadAfter Minuten nicht gezeigt wird
+// (stashedAt, ohne Eintrag ab jetzt), ab Ankommen (arrivedAt) oder letztem Ton gezählt. Ein
+// Schritt entlädt höchstens UNLOAD_BATCH Tabs und reiht den Rest neu ein, damit ein wartender
+// Wechsel dazwischenkommt (#302).
 const UNLOAD_BATCH = 10;
 
 async function unloadStashes() {
@@ -284,16 +240,14 @@ async function unloadStashes() {
   }
 }
 
-// Gibt zurück, wann der nächste Tab fällig wird, höchstens unloadAfter Minuten entfernt, oder
-// null, wenn ein weiterer Schritt eingereiht ist
+// Wann der nächste Tab fällig wird, oder null, wenn ein weiterer Schritt eingereiht ist
 async function unloadDue(minutes) {
   const { stash } = await scan();
   const { stashedAt = {}, silentSince = {}, arrivedAt = {} } = await chrome.storage.session.get(['stashedAt', 'silentSince', 'arrivedAt']);
   const now = Date.now();
   const recent = (at) => now - at < minutes * 60000;
   const next = {};
-  // Seit wann der Tab zählt: ab der Ablage, seinem Ankommen oder dem letzten Ton. silentPending
-  // je Tab neu lesen: Es kann sich während des Entladens noch füllen.
+  // silentPending je Tab neu lesen: Es kann sich während des Entladens noch füllen
   const since = (ws, t) => {
     const heard = t.mutedInfo?.muted ? -Infinity : t.audible ? now : (silentPending[t.id] ?? silentSince[t.id] ?? -Infinity);
     return Math.max(next[ws], arrivedAt[t.id] ?? -Infinity, heard);
@@ -311,8 +265,7 @@ async function unloadDue(minutes) {
   }
   let unloaded = 0;
   let replaced = false;
-  // Ein Vermerk für alle, die in Frage kommen, statt einer je Tab (#349). Ein Tab, der nicht
-  // entladen werden kann, kommt erst wieder dran, wenn der Wecker ohnehin klingelt.
+  // Ein Vermerk für alle, die in Frage kommen (#349)
   await markDiscarding(
     ready.map(([, t]) => t.id),
     async () => {
@@ -339,8 +292,7 @@ async function unloadDue(minutes) {
   return null;
 }
 
-// Ein Tab hat durch Entladen eine neue ID bekommen: gemerkte IDs nachziehen. Gespeichert
-// wird nur, was die alte ID enthielt; ein zweiter Aufruf für dasselbe Paar ändert nichts mehr.
+// Ein Tab hat durch Entladen eine neue ID: gemerkte IDs nachziehen, je Speicher ein Zugriff (#349)
 async function replaceTabId(from, to) {
   const swap = (id) => (id === from ? to : id);
   if (ownTabs.delete(from)) ownTabs.add(to);
@@ -350,7 +302,6 @@ async function replaceTabId(from, to) {
     chrome.storage.session.get(sessionKeys),
     chrome.storage.local.get(localKeys),
   ]);
-  // Je Speicher ein Zugriff für alles, was die alte ID enthielt (#349)
   const changed = {};
   const changedLocal = {};
   for (const [ws, id] of Object.entries(lastTab)) {

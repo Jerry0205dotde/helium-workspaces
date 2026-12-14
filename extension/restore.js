@@ -1,19 +1,17 @@
 // Hintergrundlogik: Tabs aus der Sicherung neu anlegen, fehlgeschlagene aufbewahren und
 // erneut versuchen, nach dem Browserstart verlorene Tabs ergänzen
 
-// Eintrag für failed: Gruppenmitglieder merken sich die URLs ihrer Geschwister in list
-// (siehe recreate), damit ein erneuter Versuch sie wieder der Gruppe zuordnet.
+// Eintrag für failed und later: Gruppenmitglieder merken sich die URLs ihrer Geschwister aus
+// list (gs), denn Gruppen-IDs ändern sich bei jeder Wiederherstellung und jedem Browserstart
 function failedEntry(e, list) {
   if (!e.g) return e;
   const gs = list.filter((o) => o !== e && o.g === e.g).map((o) => o.url);
   return { ...e, gs: [...new Set([...(e.gs || []), ...gs])] };
 }
 
-// Die beiden Wege, gesicherte Tabs anzulegen (recreate und repairFromBackup), teilen sich
-// diese Helfer, damit Verbesserungen beide erreichen.
-
-// Legt den Tab zu Eintrag e an (props: windowId, index, pinned). Scheitert das, kommt e
-// nach failed, nicht angeheftet samt den URLs seiner Geschwister aus list, und es gibt null.
+// recreate und repairFromBackup teilen sich die folgenden Helfer.
+// Legt den Tab zu e an (props: windowId, index, pinned). Scheitert das, kommt e nach failed
+// (nicht angeheftet samt Geschwistern aus list), und es gibt null.
 async function openEntry(e, props, list, failed) {
   try {
     return await openTab({ ...props, url: e.url });
@@ -24,8 +22,8 @@ async function openEntry(e, props, list, failed) {
   }
 }
 
-// Fasst Tabs in der gesicherten Gruppe von e zusammen: in der offenen Gruppe groupId oder,
-// ohne sie, in einer neuen mit Titel, Farbe und Einklappen aus e. Gibt die Gruppen-ID zurück.
+// Fasst Tabs in der offenen Gruppe groupId zusammen oder, ohne sie, in einer neuen mit Titel,
+// Farbe und Einklappen aus e. Gibt die Gruppen-ID zurück.
 async function groupEntry(tabIds, windowId, e, groupId = null) {
   if (groupId !== null) return whenIdle(() => chrome.tabs.group({ groupId, tabIds }));
   const gid = await whenIdle(() => chrome.tabs.group({ tabIds, createProperties: { windowId } }));
@@ -36,50 +34,37 @@ async function groupEntry(tabIds, windowId, e, groupId = null) {
 // Tabs, vor denen zurückgestellte Einträge (at) angelegt werden (#383). Nur in
 // storage.session: Nach einem Browserstart vergibt Chromium die IDs neu.
 async function addAnchor(tabId) {
-  const { laterAnchors = [] } = await chrome.storage.session.get('laterAnchors');
-  if (!laterAnchors.includes(tabId)) await chrome.storage.session.set({ laterAnchors: [...laterAnchors, tabId].slice(-20) });
+  const anchors = (await get1('session', 'laterAnchors')) || [];
+  if (!anchors.includes(tabId)) await chrome.storage.session.set({ laterAnchors: [...anchors, tabId].slice(-20) });
 }
 
-// { index } für den Tab zu Eintrag e: die Stelle seines gemerkten Tabs (at), wenn der noch
-// nicht angeheftet in windowId liegt, sonst {} (hinten anhängen)
+// { index } des gemerkten Tabs von e, wenn er noch nicht angeheftet in windowId liegt, sonst {}
 async function anchorIndex(e, windowId, anchors) {
   if (!e.at || !anchors.includes(e.at)) return {};
   const t = await chrome.tabs.get(e.at).catch(() => null);
   return t && t.windowId === windowId && !t.pinned ? { index: t.index } : {};
 }
 
-// Legt gesicherte Tabs neu an (nur nötig, wenn ihr Fenster nicht mehr existiert).
-// Gibt die neuen Tab-IDs und die Einträge zurück, die nicht angelegt werden konnten.
-// Lässt sich eine Gruppe nicht anlegen, werden ihre Tabs wieder geschlossen und
-// zählen samt Gruppenangaben als fehlgeschlagen, damit ein erneuter Versuch sie
-// wieder als Gruppe anlegt. Fehlgeschlagene Gruppenmitglieder merken sich die URLs
-// ihrer Geschwister (gs), denn Gruppen-IDs ändern sich bei jeder Wiederherstellung
-// und jedem Browserstart. Mit join treten sie beim erneuten Versuch der Gruppe bei,
-// in der ein Geschwister-Tab liegt (das Fenster zeigt dann nur diesen Workspace).
-// have sind Tabs, die ein abgebrochener Aufruf für die ersten Einträge schon angelegt
-// hat: Sie werden nicht noch einmal angelegt, aber mit dem Rest gruppiert. gone sind die
-// Indizes der Einträge in list, die dabei gescheitert sind: Sie bekommen keinen Tab aus
-// have und kommen nach failed. Scheitert ein Eintrag, erfährt onFail Index und Eintrag (#148),
-// legt recreate einen Tab an, erfährt onOpen Index und Tab (#186).
-// Nicht angeheftete Tabs werden nach dem ersten Laden entladen, solange sie nicht aktiv sind.
-// Laden schon LOAD_AT_ONCE von ihnen, legt recreate keine weiteren an (mindestens aber
-// einen): Die übrigen Einträge kommen nach later, samt den URLs ihrer Geschwister wie bei
-// failed. Der Aufrufer bewahrt sie mit keepLater auf, feedLater legt sie nach und nach an.
-// active: der Tab zum zuletzt aktiven Eintrag (a: true), sofern er angelegt ist (#351).
-// Beim Aufbau aus der Sicherung (ohne join) kommt dieser Eintrag nie nach later, sondern
-// belegt einen der LOAD_AT_ONCE Plätze, auch hinter schon zurückgestellten Einträgen (#383).
-// Die zurückgestellten davor merken sich seinen Tab (at), feedLater legt sie vor ihm an.
+// Legt gesicherte Tabs aus list im Fenster windowId neu an. Ergebnis: { ids, failed, later,
+// active }. Lässt sich eine Gruppe nicht anlegen, werden ihre Tabs wieder geschlossen und
+// kommen samt Geschwistern (gs) nach failed. join: beim erneuten Versuch und Nachlegen der
+// Gruppe eines Geschwister-Tabs beitreten. have: Tabs, die ein abgebrochener Aufruf für die
+// ersten Einträge schon angelegt hat; gone: Indizes der dabei gescheiterten. onFail (#148) und
+// onOpen (#186) erfahren Index und Eintrag bzw. Tab.
+// Laden schon LOAD_AT_ONCE aus der Sicherung angelegte Tabs, kommen die übrigen Einträge nach
+// later (mindestens einer wird angelegt); keepLater bewahrt sie auf, feedLater legt sie nach und
+// nach an. Ohne join belegt der zuletzt aktive Eintrag (a: true, #351) immer einen Platz, auch
+// hinter schon zurückgestellten (#383): Die davor merken sich seinen Tab (at). active: sein Tab.
 async function recreate(list, windowId, pinned = false, join = false, have = [], gone = [], onFail = null, onOpen = null) {
   const ids = [];
   const failed = [];
   const later = [];
-  let active = null; // Tab zum Eintrag mit a: true (#351)
+  let active = null;
   const groups = new Map();
   const used = new Set(); // in diesem Aufruf belegte Gruppen gehören zu einer anderen Sicherung
   const ai = pinned || join ? -1 : list.findIndex((e, i) => e.a && e.url && !gone.includes(i));
   // Ein abgebrochener Aufruf legt den aktiven Eintrag außer der Reihe an, sein Tab steht dann
-  // als letzter in have. Passt dessen Adresse zum aktiven Eintrag, aber nicht zu dem, den er
-  // der Reihe nach bekäme, gehört er dem aktiven.
+  // als letzter in have: wenn seine Adresse zum aktiven passt, aber nicht zum Eintrag der Reihe
   let haveActive = null;
   if (ai >= 0 && have.length) {
     const before = list.slice(0, ai).filter((e, i) => e.url && !gone.includes(i));
@@ -89,11 +74,9 @@ async function recreate(list, windowId, pinned = false, join = false, have = [],
       have = have.slice(0, -1);
     }
   }
-  // Nur beim Nachlegen und erneuten Versuch (join) vor den gemerkten Tab
-  const anchors = join && list.some((e) => e.at) ? (await chrome.storage.session.get('laterAnchors')).laterAnchors || [] : [];
+  const anchors = join && list.some((e) => e.at) ? (await get1('session', 'laterAnchors')) || [] : [];
   let n = 0;
-  // Wie viele aus der Sicherung angelegte Tabs laden: einmal gefragt, danach mitgezählt, statt
-  // in jeder Runde alle ladenden Tabs abzufragen (#389)
+  // Ladende Tabs: einmal gefragt, danach mitgezählt (#389)
   let loading = null;
   for (const [i, e] of list.entries()) {
     if (!e.url) continue;
@@ -123,7 +106,6 @@ async function recreate(list, windowId, pinned = false, join = false, have = [],
     }
     ids.push(t.id);
     if (e.a) active ??= t.id;
-    // Ein Tab, der neu auf die Liste kommt, lädt noch und zählt ab jetzt mit
     if (!pinned && (await unloadLaterNote(t.id)) && loading !== null) loading++;
     if (e.g && !pinned) {
       if (!groups.has(e.g)) groups.set(e.g, []);
@@ -134,22 +116,18 @@ async function recreate(list, windowId, pinned = false, join = false, have = [],
   if (!pinned && ids.length) await unloadLaterSave();
   for (const members of groups.values()) {
     const { e } = members[0];
-    const props = groupProps(e);
-    const tabIds = members.map((m) => m.id);
     try {
-      let same = null;
+      const { title, color } = groupProps(e);
       const gs = new Set(members.flatMap((m) => m.e.gs || []));
+      let same = null;
       if (join && gs.size) {
         for (const t of await chrome.tabs.query({ windowId })) {
           if (t.groupId < 0 || used.has(t.groupId) || !gs.has(urlOf(t))) continue;
           const g = await chrome.tabGroups.get(t.groupId);
-          if (g.title === props.title && g.color === props.color) {
-            same = g;
-            break;
-          }
+          if (g.title === title && g.color === color && (same = g)) break;
         }
       }
-      used.add(await groupEntry(tabIds, windowId, e, same?.id ?? null));
+      used.add(await groupEntry(members.map((m) => m.id), windowId, e, same?.id ?? null));
     } catch (err) {
       console.warn('[workspaces] Gruppe nicht wiederherstellbar', err);
       for (const m of members) {
@@ -170,33 +148,30 @@ async function recreate(list, windowId, pinned = false, join = false, have = [],
 // Fehlgeschlagene angeheftete Tabs kennzeichnet p
 const asPinned = (failed) => failed.map((e) => ({ ...e, p: true }));
 
-// Bewahrt fehlgeschlagene Einträge getrennt von shown/stash auf, damit snapshot()
-// sie nicht durch die lebenden Tabs ersetzt. Aus shown/stash (bzw. den angehefteten
-// Tabs) werden sie entfernt, damit jeder Eintrag nur an einer Stelle steht.
+// Streicht den ersten (last: letzten) Eintrag, auf den is passt, aus der ersten Liste in pool
+function dropFrom(pool, is, last = false) {
+  for (const arr of pool) {
+    const i = last ? arr.findLastIndex(is) : arr.findIndex(is);
+    if (i >= 0) return void arr.splice(i, 1);
+  }
+}
+
+// Bewahrt fehlgeschlagene Einträge getrennt von shown/stash auf, damit snapshot() sie nicht
+// durch die lebenden Tabs ersetzt. Aus shown/stash (bzw. backupPinned) werden sie gestrichen.
 async function keepFailed(wsId, failed) {
   if (!failed.length) return;
   const { backup, backupPinned } = await getBackup();
   const b = (backup[wsId] ??= { stash: [], shown: [] });
-  for (const e of failed) {
-    for (const arr of e.p ? [backupPinned] : [(b.shown ??= []), (b.stash ??= [])]) {
-      const i = arr.findIndex((a) => a.url === e.url);
-      if (i >= 0) {
-        arr.splice(i, 1);
-        break;
-      }
-    }
-  }
+  for (const e of failed) dropFrom(e.p ? [backupPinned] : [(b.shown ??= []), (b.stash ??= [])], (a) => a.url === e.url);
   b.failed = [...(b.failed || []), ...failed];
   await setLocal({ backup, backupPinned });
 }
 
-// Bewahrt die von recreate zurückgestellten Einträge (later) in der Sicherung von wsId auf.
-// Dort stehen sie hinter den anderen (savedOf) und überstehen wie failed jeden Snapshot,
-// bis feedLater ihre Tabs anlegt. from sagt, woher die Liste für recreate kam:
-// 'saved' – aus savedOf (die bisher zurückgestellten waren darin und werden ersetzt),
-// 'shown' – aus den gezeigten (die neuen kommen vor die bisherigen), sonst von außerhalb
-// der Sicherung (die neuen kommen dahinter). Aus der Sicherung stammende Einträge werden
-// dort von hinten gestrichen, damit jeder Eintrag nur an einer Stelle steht.
+// Bewahrt die von recreate zurückgestellten Einträge (later) in der Sicherung von wsId auf. Dort
+// stehen sie hinter den anderen (savedOf) und überstehen wie failed jeden Snapshot, bis feedLater
+// sie anlegt. from: woher die Liste für recreate kam ('saved': aus savedOf, die bisherigen werden
+// ersetzt; 'shown': aus den gezeigten, die neuen kommen davor; sonst von außen, dahinter).
+// Eingänge aus der Sicherung werden dort von hinten gestrichen.
 async function keepLater(wsId, later, from = null) {
   if (!later.length && from !== 'saved') return;
   const { backup } = await getBackup();
@@ -207,33 +182,21 @@ async function keepLater(wsId, later, from = null) {
   if (more) feedSoon();
 }
 
-// Trägt later wie keepLater in backup ein, ohne zu speichern. Ergebnis: ob danach
-// Einträge zurückgestellt sind.
+// Wie keepLater, ohne zu speichern. Ergebnis: ob danach Einträge zurückgestellt sind.
 function addLater(backup, wsId, later, from = null) {
   const b = (backup[wsId] ??= { stash: [], shown: [] });
   const old = b.later || [];
-  // Von hinten durchsuchen: zurückgestellt wird das Ende der Liste. Nur der zuletzt aktive
-  // Eintrag (a: true) kann dahinter angelegt sein (#383): Er ist nie gemeint.
+  // Von hinten: zurückgestellt wird das Ende der Liste. Nur der zuletzt aktive Eintrag kann
+  // dahinter angelegt sein (#383), er ist nie gemeint.
   const pool = from === 'saved' ? [old, (b.stash ??= []), (b.shown ??= [])] : from === 'shown' ? [(b.shown ??= [])] : [];
-  for (const e of [...later].reverse()) {
-    for (const arr of pool) {
-      const i = arr.findLastIndex((a) => a.url === e.url && !a.a === !e.a);
-      if (i >= 0) {
-        arr.splice(i, 1);
-        break;
-      }
-    }
-  }
+  for (const e of [...later].reverse()) dropFrom(pool, (a) => a.url === e.url && !a.a === !e.a, true);
   b.later = from === 'saved' ? later : from === 'shown' ? [...later, ...old] : [...old, ...later];
   if (!b.later.length) delete b.later;
   return !!b.later;
 }
 
-// Ein fertig geladener Tab macht einen Platz frei. Meist laden mehrere kurz nacheinander
-// fertig: einmal nachlegen, für alle freien Plätze zugleich, statt je Tab samt Symbolen und
-// voller Sicherung (#346). Kurz, damit freie Plätze nicht lange leer bleiben: Bei 30 Tabs in
-// echtem Chromium hielten 300 ms (höchstens 2 s) den Aufbau um zwei Drittel auf, 100 ms
-// (höchstens 500 ms) kaum, bei einem Drittel der Durchläufe
+// Fertig geladene Tabs machen Plätze frei: einmal für alle nachlegen (#346). 100 ms (höchstens
+// 500 ms) halten den Aufbau kaum auf, 300 ms bremsten ihn in echtem Chromium um zwei Drittel.
 const scheduleFeed = () => debounce('feed', 100, feedLater, 500);
 
 // Falls kein Tab fertig lädt und feedLater deshalb nicht anstößt
@@ -242,42 +205,34 @@ function feedSoon() {
   feedTimer = setTimeout(() => serial(feedLater), LOAD_TIMEOUT);
 }
 
-// Legt zurückgestellte Tabs (keepLater, pinnedLater) an, solange weniger als LOAD_AT_ONCE aus
-// der Sicherung angelegte Tabs laden: hinten im Fenster, das ihren Workspace zeigt, sonst in
-// seiner Ablage, angeheftete im ersten Hauptfenster. Läuft, wenn ein solcher Tab fertig geladen
-// hat, nach jedem Abgleich (also auch nach einem Neustart des Service Workers oder Neuladen der
-// Erweiterung) und spätestens, wenn ein Tab zu lange lädt. Hat der Workspace kein Fenster mehr,
-// bleiben die Einträge in der Sicherung und kommen beim nächsten Aufbau aus ihr mit.
+// Legt zurückgestellte Tabs (keepLater, pinnedLater) an, solange weniger als LOAD_AT_ONCE aus der
+// Sicherung angelegte Tabs laden: hinten im Fenster, das ihren Workspace zeigt, sonst in seiner
+// Ablage, angeheftete im ersten Hauptfenster. Läuft, wenn ein solcher Tab fertig lädt, nach jedem
+// Abgleich und spätestens nach LOAD_TIMEOUT. Ohne Fenster bleiben die Einträge in der Sicherung.
 let feedTimer = null;
 async function feedLater() {
   clearTimeout(feedTimer);
   const failed = new Map();
-  // Alle Vermerke in einem Zugriff je Speicher (#305). restoreStart setzt einen Aufbau nach
-  // dem Start fort, resumeDelete kommt vor allem anderen
+  let pinnedFailed = 0;
+  const done = () => ({ failed, pinnedFailed });
+  // Ein unterbrochenes Nachlegen setzt es selbst fort (#305)
   const { local, session } = await getMarks();
-  if (session.pendingSwitch || local.pendingSwitch || local.pendingStash || local.pendingMove) return { failed, pinnedFailed: 0 };
-  if (session.pendingStart || local.pendingStart || local.pendingDelete) return { failed, pinnedFailed: 0 };
+  if (busyMarks({ local: { ...local, pendingFeed: null }, session })) return done();
   // Nichts zurückgestellt, wie nach den meisten Abgleichen: ohne Blick auf die Fenster (#346)
   const { backup: before, pinnedLater: pinnedBefore } = await getBackup();
-  if (!local.pendingFeed && !pinnedBefore.length && !Object.values(before).some((b) => b?.later?.length)) return { failed, pinnedFailed: 0 };
+  if (!local.pendingFeed && !pinnedBefore.length && !Object.values(before).some((b) => b?.later?.length)) return done();
   const addFailed = (ws, n) => n && failed.set(ws, (failed.get(ws) || 0) + n);
-  let pinnedFailed = 0;
-  let changed = false;
   const resumed = await resumeFeed();
-  if (resumed) {
-    changed = true;
-    if (resumed.pinned) pinnedFailed += resumed.failed;
-    else addFailed(resumed.ws, resumed.failed);
-  }
-  // Einmal gelesen und an feedInto durchgereicht, statt je Workspace mehrmals (#389). Nur
-  // resumeFeed hat sie seither geändert
+  let changed = !!resumed;
+  if (resumed?.pinned) pinnedFailed += resumed.failed;
+  else if (resumed) addFailed(resumed.ws, resumed.failed);
+  // Einmal gelesen und an feedInto durchgereicht (#389); nur resumeFeed hat sie seither geändert
   const { backup, pinnedLater } = resumed ? await getBackup() : { backup: before, pinnedLater: pinnedBefore };
   const todo = Object.keys(backup).filter((ws) => backup[ws].later?.length);
   const s = await sess();
   const { stash, mains } = await scan();
   let more = false;
-  // Wie Wechsel und Verschieben (#345): Das Nachlegen läuft mit moving(…, true), und erst
-  // snapshot() frischt das Abbild auf, statt dass moving() es nach jedem Nachlegen tut (#389)
+  // Wie Wechsel und Verschieben (#345): erst snapshot() frischt das Abbild auf (#389)
   let saved = false;
   try {
     for (const ws of todo) {
@@ -289,7 +244,7 @@ async function feedLater() {
         break;
       }
       const r = await feedInto(ws, win.id, [], [], backup);
-      if (r.more) more = true;
+      more ||= r.more;
       addFailed(ws, r.failed);
       changed = true;
     }
@@ -301,33 +256,35 @@ async function feedLater() {
       const { wait } = await restoredLoading();
       feedTimer = setTimeout(() => serial(feedLater), wait === Infinity ? 0 : wait);
     }
-    if (!changed) return { failed, pinnedFailed };
+    if (!changed) return done();
     await updateAllIcons();
     saved = await snapshot();
   } finally {
     movedSaved(saved);
   }
   await syncMute(); // moving() übergeht die Stummschaltung neuer Tabs in einer Ablage
-  return { failed, pinnedFailed };
+  return done();
 }
 
 // Gescheiterte Einträge merken, damit resumeFeed die Tabs danach richtig zuordnet (#148)
-async function noteFed(i, e) {
-  const { pendingFeed: f } = await chrome.storage.local.get('pendingFeed');
-  if (f) await chrome.storage.local.set({ pendingFeed: { ...f, failed: [...(f.failed || []), { i, url: e.url }] } });
+const noteFed = markFailed(
+  () => getMark('pendingFeed'),
+  (pendingFeed) => chrome.storage.local.set({ pendingFeed }),
+);
+
+// Merkt vor dem Nachlegen, welche Tabs schon in windowId lagen ('pendingFeed'), damit resumeFeed
+// nach einem Ende des Service Workers die schon angelegten erkennt; bis dahin sichert snapshot()
+// nichts. have/gone: die schon angelegten bzw. gescheiterten (dann steht der Vermerk schon).
+async function startFeed(mark, windowId, have, gone) {
+  if (have.length || gone.length) return;
+  const known = (await chrome.tabs.query({ windowId })).map((t) => t.id);
+  await chrome.storage.local.set({ pendingFeed: { ...mark, windowId, known } });
 }
 
-// Legt zurückgestellte Tabs von ws im Fenster windowId an. Währenddessen steht in
-// storage.local, welche Tabs schon vorher darin lagen ('pendingFeed'), damit resumeFeed
-// nach einem Ende des Service Workers oder Neuladen der Erweiterung die schon angelegten
-// erkennt; bis dahin sichert snapshot() nichts. have: die schon angelegten.
-// backup: die Sicherung, wie feedLater sie gelesen hat; feedLater sichert danach selbst
-// (moving(…, true)). Sie wird hier geändert und gespeichert.
+// Legt zurückgestellte Tabs von ws im Fenster windowId an. backup: die Sicherung, wie feedLater
+// sie gelesen hat (sie wird hier geändert und gespeichert); feedLater sichert danach selbst.
 async function feedInto(ws, windowId, have = [], gone = [], backup = null) {
-  if (!have.length && !gone.length) {
-    const known = (await chrome.tabs.query({ windowId })).map((t) => t.id);
-    await chrome.storage.local.set({ pendingFeed: { ws, windowId, known } });
-  }
+  await startFeed({ ws }, windowId, have, gone);
   const fromFeed = !!backup;
   backup ??= (await getBackup()).backup;
   const list = backup[ws]?.later || [];
@@ -348,33 +305,24 @@ async function feedInto(ws, windowId, have = [], gone = [], backup = null) {
 }
 
 // Während moving() zählt tabs.onCreated eigene Tabs nicht als Änderung. Ohne andere Ereignisse
-// (keine Gruppe, keine neue ID beim Entladen) hielte onWindowRemoved die Welle dann für
-// gesichert. Ergebnis: r von recreate
+// hielte onWindowRemoved die Welle sonst für gesichert.
 function counted(r) {
   if (r.ids.length) scheduleSnapshot();
   return r;
 }
 
-// Nach moving(…, true) frischt erst snapshot() am Ende von feedLater das Abbild auf. Die
-// nachgelegten Tabs sind dann schon nicht mehr zurückgestellt: Schließt das letzte Hauptfenster
-// dazwischen, sicherte onWindowRemoved sein Abbild ohne sie. Deshalb kommt das Fenster vorher
-// ins Abbild, wie in finishSwitch (#345), ohne alle Fenster abzufragen. groups: auch seine
-// Gruppen abfragen (sonst behält es die bekannten); eine Ablage übergeht remember ohnehin
+// Nach moving(…, true) frischt erst snapshot() am Ende von feedLater das Abbild auf. Schließt das
+// letzte Hauptfenster dazwischen, fehlten die nachgelegten Tabs: Das Fenster kommt vorher ins
+// Abbild, wie in finishSwitch (#345). groups: auch seine Gruppen abfragen.
 async function rememberFed(windowId, groups) {
-  const [tabs, g] = await Promise.all([
-    chrome.tabs.query({ windowId }).catch(() => []),
-    groups ? chrome.tabGroups.query({ windowId }).catch(() => null) : null,
-  ]);
+  const [tabs, g] = await Promise.all([chrome.tabs.query({ windowId }).catch(() => []), groups ? chrome.tabGroups.query({ windowId }).catch(() => null) : null]);
   if (tabs.length) remember([{ id: windowId, incognito: INCOGNITO, tabs }], g);
 }
 
-// Legt vorgemerkte angeheftete Tabs (pinnedLater) im Fenster windowId an, abgesichert wie feedInto.
-// thenSnapshot: aus feedLater, das danach selbst sichert (moving(…, true))
+// Legt vorgemerkte angeheftete Tabs (pinnedLater) in windowId an, abgesichert wie feedInto.
+// thenSnapshot: aus feedLater, das danach selbst sichert.
 async function feedPinned(windowId, have = [], gone = [], thenSnapshot = false) {
-  if (!have.length && !gone.length) {
-    const known = (await chrome.tabs.query({ windowId })).map((t) => t.id);
-    await chrome.storage.local.set({ pendingFeed: { pinned: true, windowId, known } });
-  }
+  await startFeed({ pinned: true }, windowId, have, gone);
   const list = (await getBackup()).pinnedLater;
   const r = await moving(() => recreate(list, windowId, true, false, have, gone, noteFed).then(counted), thenSnapshot);
   if (thenSnapshot) await rememberFed(windowId, false);
@@ -389,23 +337,20 @@ async function feedPinned(windowId, have = [], gone = [], thenSnapshot = false) 
   return { failed: r.failed.length };
 }
 
-// Setzt ein unterbrochenes Nachlegen fort, bevor etwas anderes die Fenster ändert (über
-// resumeSwitch vor jeder Aktion und jedem Abgleich): Tabs, die seither im Fenster
-// dazugekommen sind und der Reihe nach zu den zurückgestellten Einträgen passen, sind schon
-// angelegt. Gescheiterte Einträge (failed) bekommen keinen davon.
+// Setzt ein unterbrochenes Nachlegen fort (über resumeSwitch vor jeder Aktion und jedem
+// Abgleich): Seither im Fenster dazugekommene Tabs, die der Reihe nach zu den zurückgestellten
+// Einträgen passen, sind schon angelegt. Gescheiterte Einträge bekommen keinen davon.
 async function resumeFeed() {
-  const { pendingFeed: f } = await chrome.storage.local.get('pendingFeed');
+  const f = await get1('local', 'pendingFeed');
   if (!f) return null;
-  // Nach Neuladen der Erweiterung ist storage.session leer, bis reconcile() die Fenster
-  // wieder zugeordnet und Ablagen repariert hat. Danach ruft reconcile() erneut auf.
-  if ((await chrome.storage.session.get('entriesUntil')).entriesUntil === undefined) return null;
+  // Nach Neuladen der Erweiterung erst, wenn reconcile() die Fenster wieder zugeordnet hat
+  if ((await get1('session', 'entriesUntil')) === undefined) return null;
   const { backup, pinnedLater } = await getBackup();
   const list = f.pinned ? pinnedLater : backup[f.ws]?.later || [];
   const { stash, mains } = await scan();
   let win;
-  if (f.pinned) {
-    win = mains.find((w) => w.id === f.windowId);
-  } else {
+  if (f.pinned) win = mains.find((w) => w.id === f.windowId);
+  else {
     const { sw, showing } = windowsOf(f.ws, await sess(), stash, mains);
     win = [...showing, sw].find((w) => w?.id === f.windowId);
   }
@@ -413,7 +358,7 @@ async function resumeFeed() {
     await chrome.storage.local.remove('pendingFeed');
     return null;
   }
-  const gone = (f.failed || []).filter((x) => list[x.i]?.url === x.url).map((x) => x.i);
+  const gone = goneIn(f.failed, list);
   const have = [];
   let i = 0;
   for (const t of win.tabs) {
@@ -424,12 +369,12 @@ async function resumeFeed() {
     i++;
   }
   console.info('[workspaces] setze unterbrochenes Nachlegen fort:', f.pinned ? 'pinned' : f.ws, have.length);
-  const r = f.pinned ? await feedPinned(f.windowId, have, gone) : await feedInto(f.ws, f.windowId, have, gone);
-  return f.pinned ? { pinned: true, failed: r.failed } : { ws: f.ws, failed: r.failed };
+  if (f.pinned) return { pinned: true, failed: (await feedPinned(f.windowId, have, gone)).failed };
+  return { ws: f.ws, failed: (await feedInto(f.ws, f.windowId, have, gone)).failed };
 }
 
-// Nach restoreStart merkt sich dropStartCopies die nachgelegten Tabs (startFed): Stellt
-// Chromium die Sitzung doch noch wieder her, sind die darunter, die es auch kannte, Kopien
+// Nach restoreStart merkt sich dropStartCopies die nachgelegten Tabs (startFed): Stellt Chromium
+// die Sitzung doch noch wieder her, sind die darunter, die es auch kannte, Kopien
 async function noteStartFed(ws, ids) {
   const { startCopies, startWs, startFed = [] } = await chrome.storage.session.get(['startCopies', 'startWs', 'startFed']);
   if (!startCopies || startWs !== ws || !ids.length) return;
@@ -437,8 +382,8 @@ async function noteStartFed(ws, ids) {
   await chrome.storage.session.set({ startFed: [...startFed, ...added] });
 }
 
-// Legt die fehlgeschlagenen Tabs eines Workspace erneut an, im Fenster windowId.
-// Zeigt das Fenster einen anderen Workspace, wird vorher dorthin gewechselt.
+// Legt die fehlgeschlagenen Tabs eines Workspace erneut an, im Fenster windowId. Zeigt das
+// Fenster einen anderen Workspace, wird vorher dorthin gewechselt.
 async function retryFailed(windowId, wsId) {
   await resumeSwitch();
   const s0 = await sess();
@@ -454,16 +399,14 @@ async function retryFailed(windowId, wsId) {
   await snapshot();
 }
 
-// Legt die Einträge in failed von ws im Fenster windowId an. Währenddessen steht in
-// storage.session je Eintrag, welcher Tab für ihn angelegt wurde oder dass er gescheitert ist
-// ('pendingRetry'), damit resumeRetry nach einem Ende des Service Workers die schon
-// angelegten zuordnet, statt sie noch einmal anzulegen (#186). Nach URL ginge das nicht,
-// gleiche Adressen sind erlaubt. have: Index in failed → schon angelegter Tab, gone: Indizes
-// der schon gescheiterten.
+// Legt die Einträge in failed von ws in windowId an. 'pendingRetry' (storage.session) hält je
+// Eintrag fest, welcher Tab für ihn angelegt wurde oder dass er scheiterte, damit resumeRetry
+// danach zuordnet, statt doppelt anzulegen (#186); nach URL ginge das nicht. have: Index in
+// failed → schon angelegter Tab, gone: Indizes der schon gescheiterten.
 async function retryInto(ws, windowId, have = new Map(), gone = new Set()) {
   const list = (await getBackup()).backup[ws]?.failed || [];
   const note = async (key, x) => {
-    const { pendingRetry: r } = await chrome.storage.session.get('pendingRetry');
+    const r = await get1('session', 'pendingRetry');
     if (r) await chrome.storage.session.set({ pendingRetry: { ...r, [key]: [...r[key], x] } });
   };
   // Angeheftete und übrige Einträge getrennt; idx führt ihre Indizes auf die in list zurück
@@ -485,9 +428,7 @@ async function retryInto(ws, windowId, have = new Map(), gone = new Set()) {
     const r = await part(false);
     return { still: [...p.failed, ...r.failed], later: r.later };
   });
-  // failed und die zurückgestellten in einem Schritt speichern und erst danach pendingRetry
-  // entfernen: Endet der Worker dazwischen, setzt resumeRetry fort, statt dass die
-  // zurückgestellten verloren gehen (#242)
+  // failed und later in einem Schritt speichern, erst danach pendingRetry entfernen (#242)
   const { backup } = await getBackup();
   if (backup[ws]) backup[ws].failed = still;
   const more = later.length > 0 && addLater(backup, ws, later);
@@ -496,21 +437,19 @@ async function retryInto(ws, windowId, have = new Map(), gone = new Set()) {
   if (more) feedSoon();
 }
 
-// Setzt einen unterbrochenen erneuten Versuch fort (über resumeSwitch vor jeder Aktion und
-// jedem Abgleich). Schon angelegte Tabs, die noch im Fenster liegen, gelten als angelegt;
-// fehlt einer (geschlossen), bleibt sein Eintrag in failed.
+// Setzt einen unterbrochenen erneuten Versuch fort. Schon angelegte Tabs, die noch im Fenster
+// liegen, gelten als angelegt; fehlt einer (geschlossen), bleibt sein Eintrag in failed.
 async function resumeRetry() {
-  const { pendingRetry: r } = await chrome.storage.session.get('pendingRetry');
+  const r = await get1('session', 'pendingRetry');
   if (!r) return false;
   const list = (await getBackup()).backup[r.ws]?.failed || [];
   if (!list.length || (await sess()).windowWs[r.windowId] !== r.ws) {
     await chrome.storage.session.remove('pendingRetry');
     return false;
   }
-  const fits = (x) => list[x.i]?.url === x.url;
-  const gone = new Set(r.failed.filter(fits).map((x) => x.i));
+  const gone = new Set(goneIn(r.failed, list));
   const have = new Map();
-  for (const x of r.open.filter(fits)) {
+  for (const x of r.open.filter((x) => list[x.i]?.url === x.url)) {
     const t = await chrome.tabs.get(x.id).catch(() => null);
     if (t?.windowId === r.windowId) have.set(x.i, t);
     else gone.add(x.i);
@@ -528,12 +467,12 @@ async function dismissFailed(wsId) {
   await updateAllIcons();
 }
 
-// Größe der Tabelle, bis zu der align genau rechnet (4 Mio. Zellen, 8 MB). Darüber, etwa
-// bei Tausenden Tabs eines Imports, reicht eine gierige Zuordnung (#194).
+// Bis zu dieser Tabellengröße rechnet align genau (4 Mio. Zellen, 8 MB), darüber, etwa bei
+// Tausenden Tabs eines Imports, gierig (#194)
 const ALIGN_CELLS = 1 << 22;
 
-// Ordnet die gesicherten URLs den lebenden zu (längste gemeinsame Teilfolge).
-// Ergebnis: für jeden gesicherten Eintrag der Index des lebenden Tabs oder -1.
+// Ordnet die gesicherten URLs den lebenden zu (längste gemeinsame Teilfolge). Ergebnis: für
+// jeden gesicherten Eintrag der Index des lebenden Tabs oder -1.
 function align(saved, live) {
   const match = new Array(saved.length).fill(-1);
   // Gleiche Anfangs- und Endstücke direkt zuordnen, meist bleibt kaum etwas übrig
@@ -546,8 +485,8 @@ function align(saved, live) {
   const cols = m - lo;
   if (!rows || !cols) return match;
   if ((rows + 1) * (cols + 1) > ALIGN_CELLS) return alignGreedy(saved, live, lo, n, m, match);
-  // dp[i * w + j]: Länge der gemeinsamen Teilfolge ab saved[lo + i] und live[lo + j].
-  // Die Werte bleiben unter 2048 (Wurzel aus ALIGN_CELLS), Uint16 genügt.
+  // dp[i * w + j]: Länge der gemeinsamen Teilfolge ab saved[lo + i] und live[lo + j], unter
+  // 2048 (Wurzel aus ALIGN_CELLS): Uint16 genügt
   const w = cols + 1;
   const dp = new Uint16Array((rows + 1) * w);
   for (let i = rows - 1; i >= 0; i--) {
@@ -565,10 +504,8 @@ function align(saved, live) {
   return match;
 }
 
-// Gierige Zuordnung für saved[lo..n) und live[lo..m), linear in Zeit und Speicher: einmal
-// von vorn und einmal von hinten, die längere gilt. Was hier nicht zugeordnet wird,
-// ergänzt repairFromBackup trotzdem nur, wenn die URL insgesamt seltener offen ist als
-// gesichert.
+// Gierig für saved[lo..n) und live[lo..m), linear: von vorn und von hinten, die längere gilt.
+// Was fehlt, ergänzt repairFromBackup nur, wenn die URL seltener offen ist als gesichert.
 function alignGreedy(saved, live, lo, n, m, match) {
   const s = saved.slice(lo, n);
   const l = live.slice(lo, m);
@@ -582,9 +519,8 @@ function alignGreedy(saved, live, lo, n, m, match) {
   return match;
 }
 
-// Bei einer Abweichung wird übersprungen, was weniger kostet: die lebenden Tabs bis zum
-// nächsten Vorkommen der gesicherten URL oder die gesicherten Einträge bis zum nächsten
-// Vorkommen der lebenden URL.
+// Bei einer Abweichung wird übersprungen, was weniger kostet: die lebenden Tabs bis zum nächsten
+// Vorkommen der gesicherten URL oder die gesicherten Einträge bis zu dem der lebenden.
 function greedyMatch(saved, live) {
   // Für jede URL ihre Positionen und ein Zeiger auf die erste noch nicht überholte
   const positions = (list) => {
@@ -618,15 +554,11 @@ function greedyMatch(saved, live) {
   return match;
 }
 
-// Nach dem Browserstart: Tabs ergänzen, die Chromium beim Wiederherstellen verloren hat.
-// Chromium baut seine Session-Datei nach 250 Änderungen sofort neu auf. Fällt das in den
-// Moment, in dem die Erweiterung einen Tab zwischen zwei Fenstern verschiebt (er ist dann
-// kurz in keinem Fenster), fehlt dieser Tab in der Datei und kommt nach dem nächsten
-// Start nicht wieder. Ergänzt wird nur, wo ein Workspace weniger Tabs hat als gesichert,
-// und höchstens so viele, wie fehlen. Gleich viele abweichende Tabs an einer Stelle
-// gelten als umgeleitete Seiten, nicht als verloren. Tabs, die sich nicht anlegen lassen,
-// kommen wie bei recreate nach failed („Erneut versuchen“), statt mit dem nächsten
-// Snapshot aus der Sicherung zu verschwinden.
+// Nach dem Browserstart: Tabs ergänzen, die Chromium beim Wiederherstellen verloren hat. Es baut
+// seine Session-Datei nach 250 Änderungen neu auf; fällt das auf einen Tab, der gerade zwischen
+// zwei Fenstern liegt, fehlt er nach dem nächsten Start. Ergänzt wird nur, wo ein Workspace
+// weniger Tabs hat als gesichert, höchstens so viele, wie fehlen. Gleich viele abweichende Tabs
+// an einer Stelle gelten als umgeleitete Seiten. Was sich nicht anlegen lässt, kommt nach failed.
 async function repairFromBackup(cfg, s, stash, mains) {
   const { backup } = await getBackup();
   let changed = false;
@@ -645,8 +577,7 @@ async function repairFromBackup(cfg, s, stash, mains) {
       live.map(urlOf),
     );
     // Wie oft fehlt jede URL? (unabhängig von der Reihenfolge der Fenster)
-    const need = new Map();
-    for (const e of saved) need.set(e.url, (need.get(e.url) || 0) + 1);
+    const need = tally(saved, (e) => e.url);
     for (const u of live.map(urlOf)) if (need.has(u)) need.set(u, need.get(u) - 1);
     // Seit der letzten Sicherung selbst geschlossene Tabs fehlen gewollt
     for (const c of closedTabs) {
@@ -658,8 +589,7 @@ async function repairFromBackup(cfg, s, stash, mains) {
       }
     }
     if (budget <= 0) continue;
-    // Kandidaten zuerst aus Lücken, in denen die Sicherung mehr Einträge hat als die
-    // Fenster; gleich viele abweichende Tabs sind eher umgeleitete Seiten.
+    // Kandidaten zuerst aus Lücken, in denen die Sicherung mehr Einträge hat als die Fenster
     const gap = [];
     for (let i = 0; i < saved.length; ) {
       if (match[i] >= 0) {
@@ -696,16 +626,9 @@ async function repairFromBackup(cfg, s, stash, mains) {
       }
       if (!missing.has(x)) continue;
       const a = anchor && (await chrome.tabs.get(anchor).catch(() => null));
-      let windowId;
-      let index;
-      if (a) {
-        windowId = a.windowId;
-        index = a.index + 1;
-      } else {
-        windowId = (x < shown.length ? wins[0] || sw : sw || wins[0]).id;
-        // Hinter die angehefteten Tabs und die Ablage-Seite, die nicht angeheftet ist (#265)
-        index = (await chrome.tabs.query({ windowId })).filter((t) => t.pinned || isStashTab(t)).length;
-      }
+      const windowId = a ? a.windowId : (x < shown.length ? wins[0] || sw : sw || wins[0]).id;
+      // Ohne Nachbarn hinter die angehefteten Tabs und die Ablage-Seite, die nicht angeheftet ist (#265)
+      const index = a ? a.index + 1 : (await chrome.tabs.query({ windowId })).filter((t) => t.pinned || isStashTab(t)).length;
       const t = await openEntry(saved[x], { windowId, index }, saved, failed);
       if (!t) continue;
       created.set(x, t);
@@ -714,8 +637,7 @@ async function repairFromBackup(cfg, s, stash, mains) {
       console.info('[workspaces] verlorenen Tab ergänzt:', saved[x].url);
     }
     await keepFailed(ws.id, failed);
-    // Gruppen: der Gruppe eines Nachbarn mit derselben gesicherten Gruppe beitreten,
-    // sonst die Gruppe neu anlegen.
+    // Gruppen: der Gruppe eines Nachbarn mit derselben gesicherten Gruppe beitreten, sonst neu
     for (const [x, t] of created) {
       const e = saved[x];
       if (!e.g) continue;
