@@ -1,15 +1,8 @@
 // Hintergrundlogik: Ton der Ablagen
 
-// Mit der Option „Ablagen stummschalten“ (muteStash) sind die Tabs in Ablagen stumm.
-// Welche Tabs die Erweiterung dafür stummgeschaltet hat, steht in 'stashMuted', in
-// storage.local, damit es das Neuladen der Erweiterung übersteht (onStartup verwirft es,
-// Tab-IDs gelten nur innerhalb einer Browsersitzung). Nur diese schaltet sie wieder ein, sobald sie in einem Hauptfenster
-// liegen oder die Option aus ist, und nur, solange sie noch von ihr stumm sind: Von Hand
-// stummgeschaltete Tabs bleiben stumm. Läuft nach jeder Aktion und jedem Abgleich und
-// kurz nachdem ein Tab außerhalb der Hauptfenster entsteht oder dorthin kommt.
-// Entladene Tabs (discarded) spielt nichts ab: Sie werden erst umgeschaltet, wenn sie wieder
-// laden (tabs.onUpdated mit discarded: false, scheduleMute). Bis dahin bleibt ein von ihr stummer
-// entladener Tab in stashMuted, auch in einem Hauptfenster (#390).
+// „Ablagen stummschalten“ (muteStash): Welche Tabs die Erweiterung stumm geschaltet hat, steht in
+// 'stashMuted' (storage.local). Nur diese schaltet sie wieder ein, sobald sie in einem Hauptfenster
+// liegen oder die Option aus ist; von Hand stumme bleiben. Entladene erst, wenn sie laden (#390).
 const mutedByUs = (t) => !!t.mutedInfo?.muted && t.mutedInfo.reason === 'extension' && t.mutedInfo.extensionId === chrome.runtime.id;
 
 // hint: { toMute, toUnmute } aus einem Wechsel. Ist muteStash an, reichen diese beiden Listen
@@ -79,18 +72,11 @@ const audibleOf = (wsId, s, stash, mains) => playingOf(wsId, s, stash, mains).fi
 const silencedOf = (wsId, s, stash, mains, muteStash) =>
   playingOf(wsId, s, stash, mains, !muteStash).filter((t) => t.mutedInfo?.muted);
 
-// Klick auf das Lautsprecher-Zeichen im Popup: bleibt stumm, bis man den Ton über 🔇 im
-// Popup oder am Tab wieder einschaltet, auch nach dem Zurückholen aus der Ablage
-async function muteWs(wsId) {
+// Klick im Popup: auf das Lautsprecher-Zeichen (on) bleiben die Tabs stumm, bis man den Ton über
+// 🔇 im Popup oder am Tab wieder einschaltet, auch nach dem Zurückholen aus der Ablage
+async function muteWs(wsId, on) {
   const s = await sess();
   const { stash, mains } = await scan();
-  await Promise.all(audibleOf(wsId, s, stash, mains).map((t) => chrome.tabs.update(t.id, { muted: true })));
-}
-
-// Klick auf 🔇 im Popup: gibt den stummen Tabs ihren Ton zurück
-async function unmuteWs(wsId) {
-  const s = await sess();
-  const { stash, mains } = await scan();
-  const { muteStash } = await chrome.storage.local.get('muteStash');
-  await Promise.all(silencedOf(wsId, s, stash, mains, !!muteStash).map((t) => chrome.tabs.update(t.id, { muted: false })));
+  const tabs = on ? audibleOf(wsId, s, stash, mains) : silencedOf(wsId, s, stash, mains, !!(await get1('local', 'muteStash')));
+  await Promise.all(tabs.map((t) => chrome.tabs.update(t.id, { muted: on })));
 }

@@ -2,12 +2,11 @@
 
 // Trennt die Gruppenschlüssel einer Herkunft (Präfix p) von denen anderer Herkünfte
 const tagGroups = (list, p) => list.filter((e) => e.url).map((e) => (e.g ? { ...e, g: p + e.g } : e));
+// Einträge einer Sicherung b für den Export: gesicherte, dahinter die gescheiterten (failed)
+const backupEntries = (b, failed = b?.failed || []) => [...tagGroups(savedOf(b), 'a'), ...tagGroups(failed.filter((e) => !e.p), 'f')];
 
-// Inhalt aller Workspaces im Sicherungsformat: die lebenden Tabs samt den noch nicht
-// angelegten (keepLater), für Workspaces ohne Fenster die Sicherung, dahinter die nicht
-// wiederhergestellten Einträge. Die
-// Gruppenschlüssel werden je Herkunft getrennt, damit sich alte und neue Gruppen-IDs
-// nicht vermischen.
+// Inhalt aller Workspaces im Sicherungsformat: die lebenden Tabs samt zurückgestellten, ohne
+// Fenster die Sicherung, dahinter die gescheiterten; Gruppenschlüssel je Herkunft getrennt
 async function collectAll() {
   const cfg = await getConfig();
   const s = await sess();
@@ -22,20 +21,13 @@ async function collectAll() {
       ? [...[...showing.flatMap(movableTabsOf), ...(sw ? stashTabsOf(sw) : [])].map((t) => serTab(t, groups)), ...(b.later || [])]
       : savedOf(b);
     const failed = b.failed || [];
-    return {
-      ws,
-      live,
-      window: showing[0]?.id ?? sw?.id,
-      open: tagGroups(open, 'a').length,
-      failed: failed.length,
-      entries: [...tagGroups(open, 'a'), ...tagGroups(failed.filter((e) => !e.p), 'f')],
-      pinnedFailed: failed.filter((e) => e.p),
-    };
+    const tagged = tagGroups(open, 'a');
+    return { ws, live, open: tagged.length, failed: failed.length, entries: [...tagged, ...tagGroups(failed.filter((e) => !e.p), 'f')], pinnedFailed: failed.filter((e) => e.p) };
   });
-  // Angeheftete Tabs zählen wie in der Sicherung (pinnedOf), damit Export und Import
-  // denselben Bestand sehen. pinnedFirst: was der Import beim Ergänzen schon im ersten Fenster vorfindet.
-  const pinnedOpen = [...(mains.length ? pinnedOf(mains, groups) : backupPinned), ...pinnedLater].filter((e) => e.url);
-  const pinnedFirst = [...(mains.length ? pinnedOf(mains.slice(0, 1), groups) : backupPinned), ...pinnedLater].filter((e) => e.url);
+  // Angeheftete Tabs zählen wie in der Sicherung (pinnedOf); pinnedFirst: die im ersten Fenster
+  const pins = (wins) => [...(mains.length ? pinnedOf(wins, groups) : backupPinned), ...pinnedLater].filter((e) => e.url);
+  const pinnedOpen = pins(mains);
+  const pinnedFirst = pins(mains.slice(0, 1));
   const pinnedFailed = list.flatMap((x) => x.pinnedFailed).filter((e) => e.url);
   return { cfg, mains, stash, stashes: [...stash.values()], groups, list, pinned: [...pinnedOpen, ...pinnedFailed], pinnedOpen, pinnedFirst, pinnedFailed };
 }
@@ -46,12 +38,10 @@ async function exportAll() {
   return buildExchange(list, pinned, chrome.runtime.getURL(''), await getSettings());
 }
 
-// Ein früherer Stand (keepEarlier) als Export-Datei ohne Einstellungen, wie collectAll
-// für Workspaces ohne Fenster. Die Exportseite spielt ihn wie eine Datei ein.
+// Ein früherer Stand (keepEarlier) als Export-Datei ohne Einstellungen, wie collectAll ohne Fenster
 function earlierExchange(e) {
   const list = e.workspaces.map((ws) => {
-    const b = e.backup[ws.id] || {};
-    return { ws, entries: [...tagGroups(savedOf(b), 'a'), ...tagGroups((b.failed || []).filter((x) => !x.p), 'f')] };
+    return { ws, entries: backupEntries(e.backup[ws.id] || {}) };
   });
   const pinnedFailed = e.workspaces.flatMap((ws) => (e.backup[ws.id]?.failed || []).filter((x) => x.p));
   const data = buildExchange(list, [...e.backupPinned, ...pinnedFailed].filter((x) => x.url), chrome.runtime.getURL(''));
@@ -61,29 +51,25 @@ function earlierExchange(e) {
 
 // Die früheren Stände für die Exportseite, die neuesten zuerst
 async function earlierStates() {
-  const { earlier = [] } = await chrome.storage.local.get('earlier');
-  return earlier.map((e) => {
+  return ((await get1('local', 'earlier')) || []).map((e) => {
     const data = earlierExchange(e);
     return { at: e.at, workspaces: data.workspaces.length, tabs: data.workspaces.reduce((n, w) => n + w.tabs.length, 0), pinned: data.pinned.length };
   });
 }
 
 async function earlierText(at) {
-  const { earlier = [] } = await chrome.storage.local.get('earlier');
-  const e = earlier.find((x) => x.at === at);
+  const e = ((await get1('local', 'earlier')) || []).find((x) => x.at === at);
   if (!e) throw new Error(tr('earlierGone'));
   return JSON.stringify(earlierExchange(e));
 }
 
 // Die Einstellungen, die der Export mitnimmt (#161)
 async function getSettings() {
-  const { muteStash } = await chrome.storage.local.get('muteStash');
-  return { muteStash: !!muteStash, unloadAfter: await getUnloadAfter(), autoBackup: await getAutoBackup() };
+  return { muteStash: !!(await get1('local', 'muteStash')), unloadAfter: await getUnloadAfter(), autoBackup: await getAutoBackup() };
 }
 
-// Übernimmt die Einstellungen aus einer Datei und gibt zurück, wie viele sich geändert
-// haben. Die automatische Sicherung startet anders als beim Einschalten auf der
-// Exportseite nicht sofort, sondern mit dem Wecker, wenn der Import fertig ist.
+// Übernimmt die Einstellungen einer Datei, Ergebnis: wie viele sich geändert haben. Die
+// automatische Sicherung startet erst mit dem Wecker, nicht sofort.
 async function applySettings(settings) {
   const now = await getSettings();
   const changed = Object.entries(settings).filter(([k, v]) => now[k] !== v);
@@ -94,12 +80,8 @@ async function applySettings(settings) {
   return changed.length;
 }
 
-// Ordnet beim Zusammenführen jedem importierten Workspace einen vorhandenen zu: zuerst
-// über die ID (derselbe Workspace, etwa bei einem erneuten Import), sonst über den
-// gleichen Namen. Jeder vorhandene Workspace wird höchstens einmal vergeben. Ergänzt
-// werden nur Tabs, deren URL dort noch nicht (so oft) vorkommt.
-// Beim Ersetzen verschwinden die fehlgeschlagenen angehefteten Tabs mit ihren alten
-// Workspaces, dann zählen nur die offenen als vorhanden.
+// Ordnet beim Zusammenführen jedem importierten Workspace einen vorhandenen zu, über die ID,
+// sonst den Namen, jeden höchstens einmal. Ergänzt werden nur Tabs, deren URL dort (so oft) fehlt.
 function planImport(data, all, mode = 'merge') {
   const byId = new Map(all.list.map((x) => [x.ws.id, x]));
   const used = new Set();
@@ -127,22 +109,19 @@ function planImport(data, all, mode = 'merge') {
   };
 }
 
-// Angeheftete Tabs, die der Import ergänzt. Eine Adresse fehlt, wenn die Datei sie öfter
-// enthält, als der Export sie zählt. Dann ergänzt der Import sie im ersten Fenster, bis sie
-// dort (mit den fehlgeschlagenen) so oft vorkommt wie in der Datei.
+// Angeheftete Tabs, die der Import ergänzt: Adressen, die die Datei öfter enthält, als der
+// Export sie zählt, im ersten Fenster bis zur Zahl in der Datei. Beim Ersetzen verschwinden die
+// gescheiterten mit ihren alten Workspaces.
 function pinnedToAdd(list, all, mode) {
   const failed = mode === 'replace' ? [] : all.pinnedFailed;
   const missing = new Set(missingIn(list, [...all.pinnedOpen, ...failed]).map((e) => e.url));
   return missingIn(list.filter((e) => missing.has(e.url)), [...all.pinnedFirst, ...failed]);
 }
 
-// Beim Ersetzen übernimmt ein Workspace der Datei ein offenes Hauptfenster oder eine Ablage,
-// statt deren Tabs zu schließen und neu anzulegen, wenn alle Tabs darin zu ihm gehören und
-// sie mehr als die Hälfte seiner Tabs enthalten. Die Tabs behalten so ihren Verlauf, etwa
-// beim Umstieg auf die feste Erweiterungs-ID: Danach sind die alten Ablagen normale Fenster
-// (#156), oder beim Einspielen eines früheren Stands (#248). Neue Tab-Seiten zählen auf
-// keiner Seite mit. Vergeben wird nach den meisten Treffern, jedes Fenster und jeder
-// Workspace höchstens einmal. Ergebnis: Index in der Datei → Fenster.
+// Beim Ersetzen übernimmt ein Workspace der Datei ein offenes Fenster (Hauptfenster oder
+// Ablage), statt dessen Tabs neu anzulegen, wenn alle Tabs darin zu ihm gehören und mehr als
+// die Hälfte seiner sind: Sie behalten ihren Verlauf (#156, #248). Neue Tab-Seiten zählen nicht.
+// Ergebnis: Index in der Datei → Fenster, nach den meisten Treffern vergeben.
 function planAdopt(data, wins) {
   const pairs = [];
   for (const win of wins) {
@@ -153,29 +132,20 @@ function planAdopt(data, wins) {
       if (have.length * 2 > want.length && !missingIn(have, want).length) pairs.push({ win, i, hits: have.length });
     });
   }
-  pairs.sort((a, b) => b.hits - a.hits);
-  const adopt = new Map();
-  const taken = new Set();
-  for (const p of pairs) {
-    if (adopt.has(p.i) || taken.has(p.win.id)) continue;
-    adopt.set(p.i, p.win);
-    taken.add(p.win.id);
-  }
-  return adopt;
+  return pairUp(
+    pairs.sort((a, b) => b.hits - a.hits),
+    (p) => p.i,
+    (p) => p.win,
+  );
 }
 
 // Fenster, die übernommen werden können: Hauptfenster und Ablagen
 const adoptable = (all) => [...all.mains, ...all.stashes];
 
-// Minimierte Hauptfenster, die beim Ersetzen verschwinden. Ein übernommenes wird wieder zur
-// Ablage ('stash'), etwa eine alte Ablage nach dem Umstieg auf die feste ID. Eine alte leere
-// Ablage wird geschlossen ('close'): nicht übernommen, ohne eigene Tabs außer neuen Tab-Seiten
-// (Chromium ersetzt die Ablage-Seite der alten ID durch eine neue Tab-Seite). Beides nur, wenn
-// danach ein Hauptfenster bleibt, das auch seine angehefteten Tabs hat. Die hat eine alte
-// Ablage nur in Helium ab 0.22, das sie in jedes Fenster legt (#265). Sonst bleibt das Fenster
-// Hauptfenster, etwa das einzige, wenn es beim Import aus dem Popup-Fenster minimiert ist (#380).
-// Bleibt sonst keines, zuerst das mit den meisten angehefteten Tabs, dann ein übernommenes.
-// Ergebnis: Fenster → Art.
+// Minimierte Hauptfenster, die beim Ersetzen verschwinden (Fenster → Art): Ein übernommenes wird
+// wieder Ablage ('stash'), eine alte leere Ablage (nur neue Tab-Seiten) geschlossen ('close').
+// Beides nur, wenn ein Hauptfenster mit seinen angehefteten Tabs bleibt (#265, #380); sonst
+// bleibt zuerst das mit den meisten angehefteten Tabs, dann ein übernommenes.
 function planGone(all, adopt) {
   const adopted = new Set(adopt.values());
   const pins = (w) => w.tabs.filter((t) => t.pinned).map((t) => ({ url: urlOf(t) }));
@@ -196,14 +166,12 @@ const showsAdopted = (win, gone) => !gone.has(win) && !win.tabs.some(isStashTab)
 // Tabs, die beim Ersetzen in übernommenen Fenstern offen bleiben (zählt wie collectAll)
 const keptIn = (adopt) => [...adopt.values()].reduce((n, w) => n + movableTabsOf(w).filter(urlOf).length, 0);
 
-// Ordnet jeder Gruppe der Datei die Gruppe im Fenster zu, die die meisten ihrer Adressen
-// enthält, bei Gleichstand die mit den meisten gleichen Angaben (Titel und Farbe zählen
-// doppelt, Einklappen einfach; groups: ID → Gruppe), jede höchstens einmal. Ergebnis: Gruppenschlüssel der Datei → Gruppen-ID.
+// Ordnet jeder Gruppe der Datei die Gruppe im Fenster mit den meisten ihrer Adressen zu, bei
+// Gleichstand die mit den meisten gleichen Angaben (Titel und Farbe doppelt), jede einmal.
+// Ergebnis: Gruppenschlüssel der Datei → Gruppen-ID.
 function matchGroups(entries, tabs, groups) {
-  const want = new Map();
-  const have = new Map();
-  for (const e of entries) if (e.g) want.set(e.g, [...(want.get(e.g) || []), e]);
-  for (const t of tabs) if (t.groupId >= 0) have.set(t.groupId, [...(have.get(t.groupId) || []), { url: urlOf(t) }]);
+  const want = groupBy(entries, (e) => e.g || null);
+  const have = groupBy(tabs, (t) => (t.groupId >= 0 ? t.groupId : null), (t) => ({ url: urlOf(t) }));
   const pairs = [];
   const same = (e, g) => {
     const p = groupProps(e);
@@ -212,20 +180,15 @@ function matchGroups(entries, tabs, groups) {
   for (const [g, list] of want) {
     for (const [id, live] of have) pairs.push({ g, id, hits: list.length - missingIn(list, live).length, same: same(list[0], groups.get(id)) });
   }
-  pairs.sort((a, b) => b.hits - a.hits || b.same - a.same);
-  const out = new Map();
-  const taken = new Set();
-  for (const p of pairs) {
-    if (!p.hits || out.has(p.g) || taken.has(p.id)) continue;
-    out.set(p.g, p.id);
-    taken.add(p.id);
-  }
-  return out;
+  return pairUp(
+    pairs.filter((p) => p.hits).sort((a, b) => b.hits - a.hits || b.same - a.same),
+    (p) => p.g,
+    (p) => p.id,
+  );
 }
 
-// Ordnet die Einträge der Datei den offenen Tabs zu, jeden Tab höchstens einmal: zuerst nach
-// URL in der zugeordneten Gruppe (matchGroups, ohne Gruppe ebenso), damit gleiche Adressen in
-// verschiedenen Gruppen ihren Tab behalten, dann nur nach URL. Ergebnis: je Eintrag der Tab oder null.
+// Ordnet die Einträge der Datei offenen Tabs zu, jeden einmal: zuerst nach URL in der
+// zugeordneten Gruppe (matchGroups), dann nur nach URL. Ergebnis: je Eintrag Tab oder null.
 function matchTabs(entries, tabs, groups) {
   const to = matchGroups(entries, tabs, groups);
   const passes = [
@@ -235,13 +198,7 @@ function matchTabs(entries, tabs, groups) {
   const match = entries.map(() => null);
   const used = new Set();
   for (const [keyOf, tabKey] of passes) {
-    const free = new Map();
-    for (const t of tabs) {
-      if (used.has(t)) continue;
-      const k = tabKey(t);
-      if (!free.has(k)) free.set(k, []);
-      free.get(k).push(t);
-    }
+    const free = groupBy(tabs, (t) => (used.has(t) ? null : tabKey(t)));
     entries.forEach((e, i) => {
       const t = !match[i] && free.get(keyOf(e))?.shift();
       if (t) {
@@ -253,8 +210,7 @@ function matchTabs(entries, tabs, groups) {
   return match;
 }
 
-// Liegen die Tabs (tabs[k] zu entries[k]) schon in der Reihenfolge und den Gruppen der
-// Datei? Titel, Farbe und Einklappen dürfen abweichen. all: alle Tabs des Fensters.
+// Liegen die Tabs (tabs[k] zu entries[k]) schon in Reihenfolge und Gruppen der Datei? all: alle des Fensters
 function sameLayout(entries, tabs, all) {
   const key = new Map(); // Gruppe der Datei → Gruppe im Fenster
   const seen = new Set();
@@ -272,13 +228,9 @@ function sameLayout(entries, tabs, all) {
   return all.every((t) => !seen.has(t.groupId) || tabs.includes(t));
 }
 
-// Bringt die offenen Tabs eines übernommenen Fensters in Reihenfolge und Gruppen der Datei,
-// ohne einen Tab neu anzulegen (#230, #231). Stimmen sie schon, bekommen nur die Gruppen
-// Titel, Farbe und Einklappen aus der Datei. Sonst werden die Gruppen aufgehoben (Chromium
-// behält sie dann nicht als gespeicherte Gruppen, #218), die Tabs der Reihe nach hinter die
-// angehefteten gestellt und je Gruppe der Datei neu zusammengefasst. Es gilt der aktuelle
-// Stand des Fensters, scheitert die Abfrage, der aus scan (win). Gibt die Einträge zurück,
-// für die kein Tab offen ist.
+// Bringt die offenen Tabs eines übernommenen Fensters in Reihenfolge und Gruppen der Datei, ohne
+// einen neu anzulegen (#230, #231): Stimmen sie schon, bekommen die Gruppen nur ihre Angaben,
+// sonst werden sie aufgehoben (#218), umgestellt und neu gruppiert. Ergebnis: Einträge ohne Tab.
 async function arrangeAdopted(entries, win) {
   const windowId = win.id;
   const all = movableTabsOf({ tabs: (await chrome.tabs.query({ windowId }).catch(() => null)) || win.tabs });
@@ -304,19 +256,14 @@ async function arrangeAdopted(entries, win) {
     } catch (err) {
       warn(err);
     }
-    const byKey = new Map();
-    for (const p of pairs) if (p.e.g) byKey.set(p.e.g, [...(byKey.get(p.e.g) || []), p]);
-    for (const members of byKey.values()) await groupEntry(members.map((m) => m.t.id), windowId, members[0].e).catch(warn);
+    for (const members of groupBy(pairs, (p) => p.e.g || null).values()) await groupEntry(members.map((m) => m.t.id), windowId, members[0].e).catch(warn);
   }
   return entries.filter((e, i) => !match[i]);
 }
 
-// Macht die übernommenen Fenster zu Fenstern der neuen Workspaces (ids wie data.workspaces).
-// Eine Ablage bleibt Ablage, ihre Ablage-Seite zeigt danach auf den neuen Workspace (#248).
-// Ein minimiertes Fenster wird wieder zur Ablage, soweit planGone das vorsieht (gone), etwa
-// eine alte Ablage nach dem Umstieg; jedes andere zeigt den Workspace. Die offenen Tabs
-// bekommen Reihenfolge und Gruppen der Datei (arrangeAdopted). Fehlende Tabs werden in later
-// vorgemerkt und danach über feedLater angelegt (#184, #234).
+// Macht die übernommenen Fenster zu Fenstern der neuen Workspaces (ids wie data.workspaces): Eine
+// Ablage bleibt Ablage (#248), ein Fenster aus gone wird eine, jedes andere zeigt den Workspace.
+// Fehlende Tabs legt danach feedLater an (#184, #234).
 async function adoptWindows(data, ids, adopt, gone, stamp) {
   const s = await sess();
   for (const [i, win] of adopt) {
@@ -328,12 +275,12 @@ async function adoptWindows(data, ids, adopt, gone, stamp) {
       delete s.windowWs[win.id];
       await saveSess(s);
       await chrome.tabs.update(st.id, { url: `${urlOf(st).split('#')[0]}#${id}` });
-      await rememberStashWin(win.id, id, stashTabsOf(win).map((t) => t.id));
+      await rememberStashWin(win.id, id, tabIdsOf(win));
     } else if (gone.has(win)) {
       delete s.windowWs[win.id];
       await saveSess(s);
       await moving(() => chrome.tabs.create({ windowId: win.id, url: `${STASH_PAGE}#${id}`, index: 0, active: true }));
-      await rememberStashWin(win.id, id, stashTabsOf(win).map((t) => t.id));
+      await rememberStashWin(win.id, id, tabIdsOf(win));
     } else {
       s.windowWs[win.id] = id;
       await saveSess(s);
@@ -344,17 +291,14 @@ async function adoptWindows(data, ids, adopt, gone, stamp) {
   }
 }
 
-// Berechnet den Stand, den exportAll() nach einem Import liefern würde, ohne etwas zu
-// ändern. Damit prüfen Vorschau und Import vorab alle Grenzen (Workspaces, Tabs, Größe).
+// Der Stand, den exportAll() nach dem Import liefern würde: Vorschau und Import prüfen damit vorab
+// alle Grenzen
 function projectImport(data, all, plan, mode, settings, extOrigin, adopt) {
   const keep = (e) => e.url && !isOwnPage(e.url, extOrigin);
   const taken = new Set(all.cfg.workspaces.map((w) => w.id));
   const nextId = (imp) => {
     let id = imp.id && !taken.has(imp.id) ? imp.id : '00000000';
-    if (id === '00000000') {
-      let n = 0;
-      while (taken.has(id)) id = String(++n).padStart(8, '0');
-    }
+    for (let n = 0; taken.has(id); ) id = String(++n).padStart(8, '0');
     taken.add(id);
     return id;
   };
@@ -438,14 +382,11 @@ async function previewImport(text) {
   };
 }
 
-// Macht die Gruppenschlüssel eines Imports eindeutig. Die Geschwister einer Gruppe kommen
-// aus allen Tabs der Datei (from), auch aus den übersprungenen, die schon vorhanden sind.
-// Liegt eines davon in der Sicherung (existing) in einer Gruppe mit gleichem Namen und
-// gleicher Farbe, übernimmt der neue Tab deren Schlüssel. Mit join merken sich die Tabs die
-// URLs ihrer Geschwister (gs), damit recreate(…, join) sie der schon offenen Gruppe hinzufügt.
+// Macht die Gruppenschlüssel eines Imports eindeutig. Liegt ein Geschwister aus allen Tabs der
+// Datei (from) in der Sicherung (existing) in einer Gruppe gleichen Namens und gleicher Farbe,
+// gilt deren Schlüssel. join: die URLs der Geschwister merken (gs) für recreate(…, join).
 function importEntries(tabs, stamp, { from = tabs, existing = [], join = false } = {}) {
-  const gs = new Map();
-  for (const e of from) if (e.g) gs.set(e.g, [...(gs.get(e.g) || []), e.url]);
+  const gs = groupBy(from, (e) => e.g || null, (e) => e.url);
   const key = new Map(); // Importgruppe → Schlüssel; jeder vorhandene Schlüssel nur einmal
   const taken = new Set();
   return tabs.map((e) => {
@@ -462,11 +403,9 @@ function importEntries(tabs, stamp, { from = tabs, existing = [], join = false }
   });
 }
 
-// Übernimmt eine Export-Datei. Die Datei wird vorher vollständig geprüft; ist sie
-// ungültig, ändert sich nichts. 'merge' legt fehlende Workspaces an und ergänzt
-// vorhandene, ohne etwas zu schließen. 'replace' legt alle Workspaces der Datei neu an
-// und löscht danach die bisherigen samt ihren Tabs, deshalb nur mit Bestätigung.
-// Die Einstellungen aus der Datei gelten bei beiden Arten.
+// Übernimmt eine vorher vollständig geprüfte Export-Datei samt Einstellungen. 'merge' legt
+// fehlende Workspaces an und ergänzt vorhandene; 'replace' (nur bestätigt) legt alle neu an und
+// löscht danach die bisherigen samt Tabs.
 async function importExchange(text, mode, confirmed) {
   const extOrigin = chrome.runtime.getURL('');
   const data = parseExchange(text, extOrigin);
@@ -480,8 +419,7 @@ async function importExchange(text, mode, confirmed) {
   const limitErr = exchangeLimitError(projectImport(data, all, plan, mode, await getSettings(), extOrigin, adopt));
   if (limitErr) throw new Error(limitErr);
   const stamp = `i${Date.now().toString(36)}`;
-  // Übernommene Fenster und Ablagen, Wechsel, womöglich geänderte Option: Stummschalten über
-  // alle Fenster, auch wenn der Import mittendrin scheitert
+  // Danach über alle Fenster stummschalten, auch wenn der Import scheitert
   setMuteHint(null);
   const cfg = await getConfig();
   const { backup, pinnedLater } = await getBackup();
@@ -491,8 +429,7 @@ async function importExchange(text, mode, confirmed) {
   const mergedLive = new Map();
   let adoptedIds = [];
 
-  // Neuer Workspace, Tabs zunächst nur in der Sicherung. Die ID aus der Datei bleibt,
-  // solange sie hier frei ist, damit ein späterer Import ihn wiedererkennt.
+  // Neuer Workspace, Tabs zunächst nur in der Sicherung, die ID der Datei wenn frei
   const addWs = (imp) => {
     let id = imp.id && !taken.has(imp.id) ? imp.id : newId();
     while (taken.has(id)) id = newId();
@@ -510,9 +447,7 @@ async function importExchange(text, mode, confirmed) {
     adoptedIds = [...adopt.keys()].map((i) => ids[i]);
     await setLocal({ backup, workspaces: cfg.workspaces, ...(plan.pinnedAdd.length ? { pinnedLater: nextPinned } : {}) });
     await buildMenus();
-    // Zeigt ein übernommenes Hauptfenster einen alten Workspace oder ist seine Ablage
-    // übernommen, gehören dessen Tabs danach zum neuen. Für „Rückgängig“ zählt der Stand des
-    // alten von vorher (#342, #385).
+    // Für „Rückgängig“ gilt bei übernommenen Fenstern der Stand des alten Workspace von vorher (#342, #385)
     const s = await sess();
     const adoptedWins = new Set([...adopt.values()].map((w) => w.id));
     const saved = new Map();
@@ -522,8 +457,7 @@ async function importExchange(text, mode, confirmed) {
     }
     const gone = planGone(all, adopt);
     await adoptWindows(data, ids, adopt, gone, stamp);
-    // Erst die übrigen Fenster zu einem neuen Workspace wechseln, den noch kein übernommenes
-    // Fenster zeigt, dann die alten löschen. Eine alte leere Ablage wird geschlossen.
+    // Die übrigen Fenster wechseln zu einem neuen Workspace, den noch keines zeigt
     const shown = [...adopt].filter(([, w]) => showsAdopted(w, gone)).map(([i]) => ids[i]);
     const target = ids.find((id) => !shown.includes(id)) ?? ids[0];
     const taken = [...adopt.values()];
@@ -559,11 +493,10 @@ async function importExchange(text, mode, confirmed) {
       res.merged++;
       const b = (backup[m.target.ws.id] ??= { stash: [], shown: [] });
       const existing = savedOf(b);
-      // Workspaces mit Fenster: vor dem Anlegen in later vormerken, damit feedLater() sie
-      // abgesichert nachlegt und ein Neustart oder Neuladen keinen Rest verliert (#234).
+      // Mit Fenster: in later vormerken, feedLater() legt sie abgesichert nach (#234)
       if (m.target.live) {
         b.later = [...(b.later || []), ...importEntries(m.add, stamp, { from: m.imp.tabs, existing, join: true })];
-        mergedLive.set(m.target.ws.id, (mergedLive.get(m.target.ws.id) || 0) + m.add.length);
+        mergedLive.set(m.target.ws.id, m.add.length);
       } else {
         b.stash = [...(b.stash || []), ...importEntries(m.add, stamp, { from: m.imp.tabs, existing })];
       }

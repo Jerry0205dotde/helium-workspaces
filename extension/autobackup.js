@@ -1,13 +1,6 @@
-// Hintergrundlogik: automatische Sicherung als Datei
-//
-// Workspaces und Sicherung liegen nur im Speicher der Erweiterung im Profil. Wird die
-// Erweiterung entfernt oder geht das Profil kaputt, sind sie weg. Deshalb schreibt die
-// Erweiterung regelmäßig einen Export in einen eigenen Ordner außerhalb von Downloads
-// und Browserprofil und behält davon die letzten AUTO_KEEP. Erweiterungen selbst können nur in
-// Downloads schreiben, deshalb schreibt native-host.sh, den install.sh als
-// Native-Messaging-Host anmeldet (#221). Jedes Profil bekommt einen eigenen Unterordner, benannt
-// nach seinem Schlüssel aus ensureToken: Profile und Browser überschreiben sich so nicht
-// gegenseitig (#215). Darin gibt es AUTO_KEEP feste Dateinamen, die reihum überschrieben werden.
+// Hintergrundlogik: automatische Sicherung als Datei. Damit Workspaces ein entferntes Profil
+// überleben, schreibt native-host.sh regelmäßig einen Export außerhalb von Downloads und Profil
+// (#221), je Profil in einen Ordner nach seinem Schlüssel (#215), reihum AUTO_KEEP Dateien.
 
 // Option „Automatisch sichern“: alle so viele Tage, 0 = nie. Ohne eigene Wahl täglich, sobald
 // native-host.sh einmal geantwortet hat, ohne ihn ginge jede Sicherung schief.
@@ -46,14 +39,9 @@ async function setAutoBackup(days) {
   return autoBackupIfDue();
 }
 
-// Fällig, wenn seit der letzten Sicherung die eingestellten Tage vergangen sind. Eine halbe
-// Stunde Spielraum, weil der Wecker nicht auf die Sekunde genau klingelt: So rutscht die
-// tägliche Sicherung nicht jeden Tag eine Stunde später. Scheitert sie, probiert es der
-// Wecker nach einer Stunde wieder.
-// Gibt { done } zurück, ein Promise auf das Ende des Schreibens. In einem Objekt, damit
-// serial() nicht darauf wartet: Wechsel sollen nicht auf native-host.sh warten. Der Export
-// selbst entsteht innerhalb von serial(), damit er einen stimmigen Stand zeigt.
-// force sichert auch, wenn noch nichts fällig ist (siehe autoBackupNow).
+// Fällig nach den eingestellten Tagen (eine halbe Stunde Spielraum für den Wecker); scheitert
+// sie, nach einer Stunde wieder. force: auch, wenn nichts fällig ist („Jetzt sichern“).
+// Ergibt { done }, damit serial() nicht auf native-host.sh wartet; der Export entsteht darin.
 let autoWriting = null;
 async function autoBackupIfDue(force = false) {
   const days = await getAutoBackup();
@@ -71,21 +59,9 @@ async function autoBackupIfDue(force = false) {
   return { done: autoWriting };
 }
 
-// „Jetzt sichern“ neben der Fehlermeldung im Popup. Sonst käme nach einer gescheiterten
-// Sicherung die nächste erst nach dem eingestellten Abstand, bei wöchentlicher also nach
-// einer Woche.
-const autoBackupNow = () => autoBackupIfDue(true);
-
-// Die Nachricht an native-host.sh: Nummer der Datei, Unterordner des Profils und der Export
-// gzip-komprimiert in Base64, so braucht der Host keinen JSON-Parser. Das Datum steht in der
-// Datei (exported). Chromium nimmt Nachrichten an den Host nur bis 64 MiB an (#245). Base64
-// allein brächte einen Export ab 48 MiB darüber, die Importgrenze liegt aber bei 50 MiB.
-// Komprimiert bleibt auch ein Export an der Grenze darunter, selbst aus zufälligen Zeichen.
-// Das Feld heißt gzip statt data wie zuvor: Ein älterer native-host.sh lehnt die Nachricht so
-// ab, statt die komprimierten Bytes als Sicherung zu schreiben.
-// Überschreitet der Bestand eine Importgrenze (z. B. durch normal geöffnete Tabs), scheitert
-// die Sicherung mit klarer Meldung, statt vorhandene Sicherungen mit einer unimportierbaren
-// Datei zu überschreiben.
+// Die Nachricht an native-host.sh: Dateinummer, Profilordner und der Export gzip-komprimiert in
+// Base64 (Chromium nimmt höchstens 64 MiB an, #245; ein älterer Host lehnt das Feld gzip ab).
+// Über einer Importgrenze scheitert sie mit klarer Meldung, statt Sicherungen zu überschreiben.
 async function autoBackupMessage(slot) {
   const data = await exportAll();
   const err = exchangeLimitError(data);

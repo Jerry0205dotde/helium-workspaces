@@ -1,9 +1,5 @@
-// Austauschformat für Export und Import. Enthält nur, was auch auf einem anderen Gerät
-// oder in einem frischen Profil Sinn ergibt: die Workspaces in ihrer Reihenfolge mit Name,
-// Farbe, Emoji, Tabs und Tab-Gruppen, die angehefteten Tabs und die Einstellungen
-// „Ablagen stummschalten“, „Ablagen entladen nach“ (Minuten) und „Automatisch sichern“
-// (Tage). Fenster-, Tab- und Gruppen-IDs und der geräteeigene KWin-Schlüssel gehören
-// nicht dazu.
+// Austauschformat für Export und Import: nur, was auch auf einem anderen Gerät Sinn ergibt (keine
+// Fenster-, Tab- oder Gruppen-IDs, kein KWin-Schlüssel).
 //
 // {
 //   "format": "helium-workspaces",
@@ -18,10 +14,8 @@
 //   }]
 // }
 //
-// Die Workspace-ID dient nur dazu, beim erneuten Import denselben Workspace
-// wiederzuerkennen. Die Gruppen-IDs gelten nur innerhalb ihres Workspace.
-// "settings" ist optional (ältere Dateien haben es nicht), ebenso jede Einstellung darin.
-// Ein ungültiger Wert lehnt die Datei nicht ab, er wird nur nicht übernommen.
+// Die Workspace-ID erkennt beim erneuten Import denselben Workspace, Gruppen-IDs gelten je
+// Workspace. "settings" und jede Einstellung darin sind optional, ungültige werden übergangen.
 
 const EXCHANGE_FORMAT = 'helium-workspaces';
 const EXCHANGE_VERSION = 1;
@@ -31,8 +25,7 @@ const EXCHANGE_LIMITS = { workspaces: 500, tabs: 20000, url: 2 * 1024 * 1024, te
 
 const formatExchange = (data) => JSON.stringify(data, null, 2) + '\n';
 
-// UTF-8 braucht je UTF-16-Einheit mindestens 1 und höchstens 3 Bytes (Ersatzpaare: 2 → 4).
-// Erst im Grenzbereich wird tatsächlich kodiert.
+// UTF-8 braucht je UTF-16-Einheit 1 bis 3 Bytes: erst im Grenzbereich kodieren
 function exceedsBytes(text, max = EXCHANGE_LIMITS.bytes) {
   if (text.length > max) return true;
   if (text.length * 3 <= max) return false;
@@ -46,37 +39,29 @@ function clipText(s, max = EXCHANGE_LIMITS.text) {
   return s.slice(0, end);
 }
 
-// Prüft, ob ein Export innerhalb aller Importgrenzen bleibt: Anzahl der Workspaces, gesamte
-// Tabs samt angehefteten und Größe der JSON-Datei. Ergibt die Begründung oder null.
+// Prüft, ob ein Export alle Importgrenzen einhält (Workspaces, Tabs samt angehefteten, Größe).
+// Ergibt die Begründung oder null.
 function exchangeLimitError(data, text) {
-  if (data.workspaces.length > EXCHANGE_LIMITS.workspaces) {
-    return tr('limitWorkspaces', EXCHANGE_LIMITS.workspaces, data.workspaces.length);
-  }
+  if (data.workspaces.length > EXCHANGE_LIMITS.workspaces) return tr('limitWorkspaces', EXCHANGE_LIMITS.workspaces, data.workspaces.length);
   const tabs = data.pinned.length + data.workspaces.reduce((n, w) => n + w.tabs.length, 0);
-  if (tabs > EXCHANGE_LIMITS.tabs) {
-    return tr('limitTabs', EXCHANGE_LIMITS.tabs, tabs);
-  }
+  if (tabs > EXCHANGE_LIMITS.tabs) return tr('limitTabs', EXCHANGE_LIMITS.tabs, tabs);
+  const size = () => tr('limitSize', EXCHANGE_LIMITS.bytes / (1024 * 1024));
   if (text === undefined) {
-    // Jedes Zeichen aus Adresse und Titel steht mindestens als ein Byte im JSON. Überschreitet
-    // schon diese Summe die Grenze, braucht JSON.stringify den langen Text gar nicht anzulegen.
+    // Jedes Zeichen aus Adresse und Titel ist mindestens ein Byte: Ist schon die Summe zu groß,
+    // braucht es den Text gar nicht
     let raw = 0;
     for (const p of data.pinned) raw += p.url.length + p.title.length;
     for (const w of data.workspaces) {
       for (const t of w.tabs) raw += t.url.length + t.title.length;
       for (const g of w.groups) raw += g.title.length;
     }
-    if (raw > EXCHANGE_LIMITS.bytes) return tr('limitSize', EXCHANGE_LIMITS.bytes / (1024 * 1024));
+    if (raw > EXCHANGE_LIMITS.bytes) return size();
     text = formatExchange(data);
   }
-  if (exceedsBytes(text)) {
-    return tr('limitSize', EXCHANGE_LIMITS.bytes / (1024 * 1024));
-  }
-  return null;
+  return exceedsBytes(text) ? size() : null;
 }
 
-// Seiten dieser Erweiterung (Ablage, Popup, diese Seite) gehören nicht in den Austausch.
-// Verglichen wird der Host der geparsten Adresse, damit Schreibweisen wie ./stash.html
-// oder Großbuchstaben nicht an der Prüfung vorbeikommen.
+// Seiten dieser Erweiterung gehören nicht in den Austausch (verglichen am Host der geparsten Adresse)
 function isOwnPage(url, extOrigin) {
   try {
     const u = new URL(url);
@@ -119,8 +104,7 @@ function buildExchange(list, pinned, extOrigin, settings) {
   };
 }
 
-// Die gültigen Einstellungen aus der Datei, ungültige und fehlende bleiben weg. Die
-// erlaubten Werte stehen in unload.js und autobackup.js.
+// Die gültigen Einstellungen aus der Datei (erlaubte Werte in unload.js und autobackup.js)
 function parseSettings(s) {
   if (s === null || typeof s !== 'object' || Array.isArray(s)) return {};
   const r = {};
@@ -130,10 +114,9 @@ function parseSettings(s) {
   return r;
 }
 
-// Prüft eine Export-Datei vollständig und wirft bei jedem Fehler, bevor irgendetwas
-// geändert wird. Ergebnis: { exported, settings, pinned: [{url, title}], workspaces: [{ id | null,
-// name, color, emoji, groups, tabs }] }, Tabs im Sicherungsformat. Ihr Gruppenschlüssel g
-// ist "<Workspace-Nr.>:<Gruppen-ID>" und muss beim Übernehmen noch eindeutig gemacht werden.
+// Prüft eine Export-Datei vollständig und wirft bei jedem Fehler. Ergebnis: { exported, settings,
+// pinned, workspaces: [{ id | null, name, color, emoji, groups, tabs }] }, Tabs im Sicherungsformat
+// mit Gruppenschlüssel "<Workspace-Nr.>:<Gruppen-ID>" (beim Übernehmen eindeutig zu machen).
 function parseExchange(text, extOrigin) {
   if (typeof text !== 'string') throw new Error(tr('exNotJson'));
   if (exceedsBytes(text)) throw new Error(tr('fileTooLarge'));
@@ -171,15 +154,9 @@ function parseExchange(text, extOrigin) {
     return v;
   };
 
-  if (!isObj(data) || data.format !== EXCHANGE_FORMAT) {
-    fail('', tr('exNotExport'));
-  }
-  if (!Number.isInteger(data.version) || data.version < 1) {
-    fail('', tr('exBadVersion'));
-  }
-  if (data.version > EXCHANGE_VERSION) {
-    fail('', tr('exNewerVersion', data.version, EXCHANGE_VERSION));
-  }
+  if (!isObj(data) || data.format !== EXCHANGE_FORMAT) fail('', tr('exNotExport'));
+  if (!Number.isInteger(data.version) || data.version < 1) fail('', tr('exBadVersion'));
+  if (data.version > EXCHANGE_VERSION) fail('', tr('exNewerVersion', data.version, EXCHANGE_VERSION));
   const exported = typeof data.exported === 'string' ? data.exported : '';
 
   const pinned = arr(data.pinned, '', 'pinned', true).map((t, i) => {

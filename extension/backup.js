@@ -1,22 +1,20 @@
 // Hintergrundlogik: Sicherung der Tabs aller Workspaces
 
-// Tab-Änderungen werden verzögert gesichert. Wird vorher das letzte Hauptfenster
-// geschlossen, sind seine Tabs nicht mehr abfragbar. Deshalb wird bei jeder Änderung
-// sofort ein Abbild der Hauptfenster (Tabs und ihre Gruppen) aufgefrischt, aus dem
-// onWindowRemoved die fällige Sicherung nachholt.
+// Tab-Änderungen werden verzögert gesichert. Wird vorher das letzte Hauptfenster geschlossen, sind
+// seine Tabs nicht mehr abfragbar: Jede Änderung frischt deshalb sofort ein Abbild der Hauptfenster
+// (Tabs und Gruppen) auf, aus dem onWindowRemoved die fällige Sicherung nachholt.
 const image = new Map(); // Fenster-ID → { win, groups }
-// Fenster, die gerade schließen (Zeitpunkt): ihr Abbild bleibt, wie es war. Wird das
-// Schließen abgebrochen (etwa im Dialog „Seite verlassen?“), gilt das nach 10 s nicht mehr.
+// Fenster, die gerade schließen (Zeitpunkt): ihr Abbild bleibt. Bricht das Schließen ab (etwa
+// „Seite verlassen?“), gilt das nach 10 s nicht mehr.
 const closing = new Map();
 const isClosing = (id) => Date.now() - (closing.get(id) ?? -Infinity) < 10000;
 let changes = 0; // Tab-Änderungen seit dem Start des Service Workers
 let savedChanges = 0; // davon in der Sicherung enthalten
-// Selbst geschlossene Tabs, die die Sicherung noch enthält ({ tabId, windowId, url, at }, at ist
-// der Stand von changes). repairFromBackup ergänzt sie nicht wieder (#150). Die Adresse
-// ist die aus der letzten Sicherung, sonst die aus dem Abbild; fehlt beides, ist sie null.
+// Selbst geschlossene Tabs, die die Sicherung noch enthält ({ tabId, windowId, url, at }, at: Stand
+// von changes). repairFromBackup ergänzt sie nicht wieder (#150). url: aus der letzten Sicherung,
+// sonst aus dem Abbild, sonst null.
 const closedTabs = [];
 let savedUrls = new Map(); // Tab-ID → Adresse in der letzten Sicherung
-
 let knownGroups = []; // letzte Antwort der Gruppenabfrage
 
 // Ohne groups behält ein Fenster die bisher bekannten Gruppen, ergänzt aus knownGroups
@@ -32,10 +30,7 @@ function remember(wins, groups, replace = false) {
 let imaging = false;
 let imageAgain = false;
 async function refreshImage() {
-  if (imaging) {
-    imageAgain = true;
-    return;
-  }
+  if (imaging) return void (imageAgain = true);
   imaging = true;
   try {
     do {
@@ -54,38 +49,28 @@ async function refreshImage() {
   }
 }
 
-// Eine Aktion, die mit snapshot() endet, merkt das vorher in storage.session ('snapshotDue').
-// Endet der Service Worker, bevor die Sicherung geschrieben ist, holt der Abgleich beim
-// Start des nächsten sie nach (#268). Erst eine gelungene Sicherung löscht den Eintrag.
-async function markSnapshotDue() {
-  await chrome.storage.session.set({ snapshotDue: true });
-}
+// Eine Aktion, die mit snapshot() endet, merkt das vorher ('snapshotDue'). Endet der Service Worker
+// vorher, holt der Abgleich die Sicherung nach (#268).
+const markSnapshotDue = () => chrome.storage.session.set({ snapshotDue: true });
 
 // Während eigener Verschiebungen zählt ein Tab-Ereignis nur: moving() stößt danach einmal
-// snapshotSoon() an, statt dass jedes Ereignis das Abbild auffrischt (#299). movingWinChanges
-// hält fest, welche Fenster sich dabei geändert haben, damit scopedSnapshot() keine fremden
-// Änderungen als gesichert markiert.
+// snapshotSoon() an (#299). movingWinChanges: die dabei geänderten Fenster, damit
+// scopedSnapshot() keine fremden Änderungen als gesichert markiert.
 let changedMoving = false;
 const movingWinChanges = new Set();
-// tab: nur die Adresse dieses Tabs hat sich geändert (#347), siehe snapshotSoon
+// tab: nur die Adresse dieses Tabs hat sich geändert (#347)
 function scheduleSnapshot(tab = null, winId = tab?.windowId ?? null) {
   changes++;
-  if (switching) {
-    changedMoving = true;
-    movingWinChanges.add(winId);
-  } else snapshotSoon(tab);
+  if (!switching) return snapshotSoon(tab);
+  changedMoving = true;
+  movingWinChanges.add(winId);
 }
 
-// Eine Seite, die laufend ihre Adresse ändert (Karten, manche Feeds, auch per
-// history.replaceState), frischte sonst bei jedem Ereignis das Abbild auf und sicherte alle
-// 2 s vollständig (#347). Bei einer reinen Adressänderung übernimmt das Abbild deshalb den
-// Tab aus dem Ereignis, ohne die Fenster abzufragen, und die Sicherung wartet höchstens
-// URL_MAX ms. Jede andere Änderung frischt sofort auf, und ihre Frist von 2 s gilt dann auch
-// für die schon wartenden Adressänderungen.
+// Eine Seite, die laufend ihre Adresse ändert (Karten, history.replaceState), frischte sonst bei
+// jedem Ereignis das Abbild auf und sicherte alle 2 s (#347). Bei einer reinen Adressänderung
+// übernimmt das Abbild den Tab aus dem Ereignis, und die Sicherung wartet höchstens URL_MAX.
 const URL_MAX = 15000;
-
-// Kennt das Abbild das Fenster nicht (etwa eine Ablage, oder nach einem Neustart des
-// Service Workers noch gar keins), frischt es auf, höchstens aber alle IMAGE_GAP ms
+// Kennt das Abbild das Fenster nicht, frischt es auf, höchstens alle IMAGE_GAP ms
 const IMAGE_GAP = 2000;
 let imageTimer = null;
 let imageAt = -Infinity;
@@ -103,39 +88,35 @@ function refreshImageNow() {
 }
 
 function imageTab(tab) {
-  if (isClosing(tab.windowId)) return; // sein Abbild bleibt, wie es war
+  if (isClosing(tab.windowId)) return;
   const entry = image.get(tab.windowId);
   const i = entry?.win.tabs.findIndex((t) => t.id === tab.id) ?? -1;
   // Ein neuer Tab, den die laufende Abfrage womöglich noch nicht kennt
   if (i < 0 && entry && imaging) imageAgain = true;
   else if (i < 0) refreshImageSoon();
   else {
-    // Ein neues Fensterobjekt: snapshot() rechnet womöglich noch mit dem bisherigen
+    // Ein neues Fensterobjekt: snapshot() rechnet womöglich noch mit dem bisherigen. Eine laufende
+    // Abfrage kann älter sein als das Ereignis.
     entry.win = { ...entry.win, tabs: entry.win.tabs.with(i, tab) };
-    // Eine laufende Abfrage kann älter sein als das Ereignis und den Tab zurücksetzen
     if (imaging) imageAgain = true;
   }
 }
 
-// Hat die Aktion den Stand inzwischen selbst gesichert, schreibt die verzögerte Sicherung
-// ihn nicht noch einmal
+// Hat die Aktion den Stand inzwischen selbst gesichert, schreibt die verzögerte Sicherung nichts
 function snapshotSoon(tab = null) {
   if (tab) imageTab(tab);
   else refreshImageNow();
   debounce('snapshot', 300, () => changes > savedChanges && snapshot().finally(checkSession), tab ? URL_MAX : 2000);
 }
 
-// Nach moving(fn, true) und dem snapshot() danach (saved: dessen Ergebnis). Hat er gesichert,
-// hat er auch das Abbild aufgefrischt, und die Tab-Ereignisse der Verschiebung sind darin
-// enthalten. Sonst (er sicherte nichts oder warf) holt snapshotSoon() beides nach.
+// Nach moving(fn, true) und dem snapshot() danach (saved: dessen Ergebnis). Hat er nicht gesichert,
+// holt snapshotSoon() Abbild und Sicherung nach.
 function movedSaved(saved) {
-  if (switching || !changedMoving) {
-    if (!switching) movingWinChanges.clear();
-    return;
+  if (!switching && changedMoving) {
+    changedMoving = false;
+    if (!saved || changes > savedChanges) snapshotSoon();
   }
-  changedMoving = false;
-  movingWinChanges.clear();
-  if (!saved || changes > savedChanges) snapshotSoon();
+  if (!switching) movingWinChanges.clear();
 }
 
 function noteClosed(tabId, windowId) {
@@ -145,55 +126,37 @@ function noteClosed(tabId, windowId) {
 
 function serTab(t, groups) {
   const e = { url: urlOf(t) || '', title: t.title || '' };
-  if (typeof t.groupId === 'number' && t.groupId >= 0) {
-    const g = groups.get(t.groupId);
-    e.g = String(t.groupId);
-    e.gt = g?.title || '';
-    e.gc = g?.color || 'grey';
-    e.gx = !!g?.collapsed;
-  }
-  return e;
+  if (!inGroup(t)) return e;
+  const g = groups.get(t.groupId);
+  return Object.assign(e, { g: String(t.groupId), gt: g?.title || '', gc: g?.color || 'grey', gx: !!g?.collapsed });
 }
 
-// Der zuletzt aktive Tab eines Workspace trägt in der Sicherung a: true. lastTab in
-// storage.session übersteht keinen Browserstart; danach zeigt ein Wechsel diesen Tab statt
-// des ersten (#351). Gibt den Tab aus tabs zum markierten Eintrag in entries: dieselbe
+// Der zuletzt aktive Tab eines Workspace trägt in der Sicherung a: true, denn lastTab übersteht
+// keinen Browserstart (#351). Gibt den Tab aus tabs zum markierten Eintrag in entries: dieselbe
 // Adresse, so oft davor wie in entries, sonst ihr erstes Vorkommen.
 function markedTab(entries, tabs) {
   const i = entries.findIndex((e) => e.a);
   if (i < 0) return null;
-  const { url } = entries[i];
-  const same = tabs.filter((t) => urlOf(t) === url);
-  return same[entries.slice(0, i).filter((e) => e.url === url).length] || same[0] || null;
-}
-
-// Der zuletzt aktive unter den Tabs eines Workspace: der aktive in einem Fenster, das ihn
-// zeigt (bevorzugt lastTab), sonst lastTab, sonst der in der bisherigen Sicherung markierte
-function lastActiveOf(tabs, last, old) {
-  return tabs.find((t) => t.id === last && t.active) || tabs.find((t) => t.active) || tabs.find((t) => t.id === last) || markedTab(savedOf(old), tabs);
-}
-
-// Die Tabs eines Workspace für die Sicherung, der zuletzt aktive mit a: true
-function serMarked(tabs, groups, last, old) {
-  const act = lastActiveOf(tabs, last, old);
-  return tabs.map((t) => (t === act ? { ...serTab(t, groups), a: true } : serTab(t, groups)));
+  const same = tabs.filter((t) => urlOf(t) === entries[i].url);
+  return same[entries.slice(0, i).filter((e) => e.url === entries[i].url).length] || same[0] || null;
 }
 
 // Die Sicherung eines Workspace aus seinen Fenstern: sw seine Ablage, showing die Hauptfenster,
-// die ihn zeigen, old seine bisherige Sicherung (für failed, later und den markierten Tab)
+// die ihn zeigen, old die bisherige (für failed, later und den markierten Tab). Zuletzt aktiv ist
+// der aktive in einem Hauptfenster (bevorzugt lastTab), sonst lastTab, sonst der markierte.
 function backupOf(sw, showing, groups, last, old) {
-  const { failed, later } = old || {};
   const shownTabs = showing.flatMap(movableTabsOf);
-  const all = serMarked([...shownTabs, ...(sw ? stashTabsOf(sw) : [])], groups, last, old);
+  const tabs = [...shownTabs, ...(sw ? stashTabsOf(sw) : [])];
+  const act = tabs.find((t) => t.id === last && t.active) || tabs.find((t) => t.active) || tabs.find((t) => t.id === last) || markedTab(savedOf(old), tabs);
+  const all = tabs.map((t) => (t === act ? { ...serTab(t, groups), a: true } : serTab(t, groups)));
   const b = { stash: all.slice(shownTabs.length), shown: all.slice(0, shownTabs.length) };
-  if (failed?.length) b.failed = failed;
-  if (later?.length) b.later = relink(later, savedOf(b));
+  if (old?.failed?.length) b.failed = old.failed;
+  if (old?.later?.length) b.later = relink(old.later, savedOf(b));
   return b;
 }
 
-// Zurückgestellte Einträge (keepLater) übernehmen den Gruppenschlüssel ihrer schon
-// angelegten Geschwister (gs, gleicher Titel und gleiche Farbe) aus saved. Sonst bildeten
-// sie beim nächsten Aufbau aus der Sicherung eine zweite Gruppe neben ihnen.
+// Zurückgestellte Einträge (keepLater) übernehmen den Gruppenschlüssel ihrer schon angelegten
+// Geschwister (gs, gleicher Titel und gleiche Farbe), sonst bildeten sie eine zweite Gruppe
 function relink(later, saved) {
   return later.map((e) => {
     const sib = e.gs && saved.find((x) => x.g && x.gt === e.gt && x.gc === e.gc && e.gs.includes(x.url));
@@ -201,20 +164,18 @@ function relink(later, saved) {
   });
 }
 
-// Angeheftete Tabs aller Hauptfenster, jede Adresse so oft, wie sie in einem einzelnen
-// Fenster höchstens vorkommt: dieselbe Adresse in zwei Fenstern zählt einmal.
+// Angeheftete Tabs aller Hauptfenster, jede Adresse so oft, wie sie in einem einzelnen Fenster
+// höchstens vorkommt
 function pinnedOf(mains, groups) {
   const out = [];
   const most = new Map();
   for (const w of mains) {
     const own = new Map();
     for (const e of w.tabs.filter((t) => t.pinned).map((t) => serTab(t, groups))) {
-      const n = (own.get(e.url) || 0) + 1;
-      own.set(e.url, n);
-      if (n > (most.get(e.url) || 0)) {
-        most.set(e.url, n);
-        out.push(e);
-      }
+      own.set(e.url, (own.get(e.url) || 0) + 1);
+      if (own.get(e.url) <= (most.get(e.url) || 0)) continue;
+      most.set(e.url, own.get(e.url));
+      out.push(e);
     }
   }
   return out;
@@ -222,54 +183,68 @@ function pinnedOf(mains, groups) {
 
 // IDs der Ablage-Fenster aus stashWins als Strings, für tabs.onRemoved (#349). Jeder, der
 // stashWins schreibt, führt sie nach.
-const stashWinIds = kept(async () => new Set(Object.keys((await chrome.storage.local.get('stashWins')).stashWins || {})));
+const stashWinIds = kept(async () => new Set(Object.keys((await get1('local', 'stashWins')) || {})));
 const noteStashWins = (stashWins) => stashWinIds.set(new Set(Object.keys(stashWins || {})));
 
-// Hält stashWins für eine einzelne Ablage aktuell (beim Anlegen, Ersetzen oder Verschieben),
-// bevor der nächste volle Snapshot läuft.
-async function rememberStashWin(windowId, wsId, tabIds) {
-  const { stashWins = {} } = await chrome.storage.local.get('stashWins');
-  const cur = stashWins[windowId];
-  if (cur && cur.ws === wsId && cur.tabs.length === tabIds.length && cur.tabs.every((id, i) => id === tabIds[i])) return;
-  stashWins[windowId] = { ws: wsId, tabs: tabIds };
-  await setLocal({ stashWins });
-  noteStashWins(stashWins);
-}
-
-// Trägt die Ablagen aus scan() in stashWins ein, soweit sie dort fehlen oder andere Tabs haben.
-// Der Abgleich nach einem Start tut das vor dem ersten Snapshot (#372). Fehlt stashWins und gibt
-// es keine Ablage, bleibt es leer: Bis zum ersten Snapshot erkennt repairStashes Ablagen dann
-// noch an ihren Tabs. Scheitert das Speichern, etwa an der vollen Speichergrenze, läuft der
-// Abgleich trotzdem weiter.
-async function noteStashes(stash) {
-  if (!stash.size) return;
-  const { stashWins = {} } = await chrome.storage.local.get('stashWins');
-  let changed = false;
-  for (const [ws, w] of stash) {
-    const tabs = stashTabsOf(w).map((t) => t.id);
-    const cur = stashWins[w.id];
-    if (cur?.ws === ws && cur.tabs.length === tabs.length && cur.tabs.every((id, i) => id === tabs[i])) continue;
-    stashWins[w.id] = { ws, tabs };
-    changed = true;
-  }
-  if (!changed) return;
+// Hält stashWins für die Ablagen list ([Fenster, Workspace, Tab-IDs]) aktuell, bevor der nächste
+// volle Snapshot läuft. quiet: Scheitert das Speichern, nur warnen.
+async function rememberStashWins(list, quiet = false) {
+  const stashWins = (await get1('local', 'stashWins')) || {};
+  const todo = list.filter(([id, ws, tabs]) => {
+    const cur = stashWins[id];
+    return !(cur?.ws === ws && cur.tabs.length === tabs.length && cur.tabs.every((x, i) => x === tabs[i]));
+  });
+  if (!todo.length) return;
+  for (const [id, ws, tabs] of todo) stashWins[id] = { ws, tabs };
   try {
     await setLocal({ stashWins });
     noteStashWins(stashWins);
   } catch (e) {
+    if (!quiet) throw e;
     console.warn('[workspaces] Ablagen nicht vermerkt', e);
   }
 }
+const rememberStashWin = (windowId, wsId, tabIds) => rememberStashWins([[windowId, wsId, tabIds]]);
 
-// Sichert den Inhalt aller Workspaces, falls ein Fenster verloren geht
-// (z. B. wenn das Hauptfenster per X geschlossen wird). gone: das gerade geschlossene
-// letzte Hauptfenster aus dem Abbild ({ win, groups, ws }), das noch mitgesichert wird.
-// Gibt zurück, ob gesichert wurde; scheitert das Speichern, wirft es.
+// Trägt die Ablagen aus scan() ein, nach einem Start vor dem ersten Snapshot (#372). Ohne Ablage
+// bleibt stashWins leer: Bis zum ersten Snapshot erkennt repairStashes sie noch an ihren Tabs.
+async function noteStashes(stash) {
+  if (stash.size) await rememberStashWins([...stash].map(([ws, w]) => [w.id, ws, tabIdsOf(w)]), true);
+}
+
+// Schreibt die Sicherung. Scheitert das, etwa an der vollen Speichergrenze, bleibt sie auf dem
+// alten Stand, und das Popup weist darauf hin, bis wieder eine gelingt.
+async function writeBackup(items) {
+  try {
+    await setLocal(items);
+    noteStashWins(items.stashWins);
+  } catch (e) {
+    const since = (await get1('session', 'backupError'))?.since;
+    await chrome.storage.session.set({ backupError: { since: since ?? Date.now(), message: String(e?.message || e) } });
+    throw e;
+  }
+}
+
+// Nach dem Schreiben: was bis at geändert wurde, ist gesichert. urls: die gesicherten Tabs, keep:
+// welche selbst geschlossenen Tabs nun nicht mehr in der Sicherung stehen
+async function backupWritten(at, keep) {
+  savedChanges = Math.max(savedChanges, at);
+  for (let i = closedTabs.length - 1; i >= 0; i--) if (closedTabs[i].at <= savedChanges && keep(closedTabs[i])) closedTabs.splice(i, 1);
+  // Während des Speicherns geschlossen: die Sicherung enthält ihn mit dieser Adresse
+  for (const c of closedTabs) if (savedUrls.has(c.tabId)) c.url = savedUrls.get(c.tabId);
+  await removeSession(['backupError', 'snapshotDue', 'keepShown']);
+  return true;
+}
+
+const dropGone = (backup, cfg) => {
+  for (const k of Object.keys(backup)) if (!cfg.workspaces.some((w) => w.id === k)) delete backup[k];
+};
+
+// Sichert den Inhalt aller Workspaces. gone: das gerade geschlossene letzte Hauptfenster aus dem
+// Abbild ({ win, groups, ws }). Ergibt, ob gesichert wurde; scheitert das Speichern, wirft es.
+// Solange eine Aktion nicht abgeschlossen ist, sichert es nichts.
 async function snapshot(gone) {
-  // Wechsel, Tab-Transfer, Aufbau einer Ablage, Löschen (deleteWs), Nachlegen (feedInto)
-  // oder nach dem Start (restoreStart) noch nicht abgeschlossen
-  // Vermerke, Konfiguration, Laufzeitzustand, Sicherung, Fenster und Gruppen auf einmal statt
-  // nacheinander (#390)
+  // Alles auf einmal statt nacheinander (#390)
   const at = changes;
   const [local, session, { stash, mains: live }, groupList] = await Promise.all([
     chrome.storage.local.get([...LOCAL_MARKS, 'workspaces', 'lastWs', 'backup']),
@@ -277,9 +252,7 @@ async function snapshot(gone) {
     scan(),
     chrome.tabGroups.query({}),
   ]);
-  if (session.pendingSwitch || local.pendingSwitch || local.pendingStash || local.pendingMove) return false;
-  if (local.pendingDelete || local.pendingFeed || session.pendingStart || local.pendingStart) return false;
-  const { discarding } = local;
+  if (busyMarks({ local, session })) return false;
   const cfg = await getConfig(local);
   const s = await sess(session);
   // Ein schließendes Fenster verliert seine Tabs einzeln: stattdessen sein Abbild sichern
@@ -289,8 +262,7 @@ async function snapshot(gone) {
     mains.push(gone.win);
     s.windowWs[gone.win.id] = gone.ws;
   }
-  // Ohne (zugeordnete) Hauptfenster ist der Zustand im Übergang (Start, Beenden,
-  // neues Fenster): alte Sicherung behalten, reconcile sichert danach.
+  // Ohne (zugeordnete) Hauptfenster ist der Zustand im Übergang: reconcile sichert danach
   if (!mains.length || mains.some((w) => !s.windowWs[w.id])) return false;
   if (!gone) {
     remember(live, groupList, true);
@@ -299,58 +271,32 @@ async function snapshot(gone) {
   }
   const backup = local.backup || {};
   const groups = new Map([...(gone?.groups || []), ...imageGroups, ...groupList.map((g) => [g.id, g])]);
-
   for (const ws of cfg.workspaces) {
     const { sw, showing } = windowsOf(ws.id, s, stash, mains);
-    if (!sw && !showing.length) continue; // nichts Lebendes → alten Stand behalten
-    backup[ws.id] = backupOf(sw, showing, groups, s.lastTab[ws.id], backup[ws.id]);
+    // nichts Lebendes: alten Stand behalten
+    if (sw || showing.length) backup[ws.id] = backupOf(sw, showing, groups, s.lastTab[ws.id], backup[ws.id]);
   }
-  for (const k of Object.keys(backup)) {
-    if (!cfg.workspaces.some((w) => w.id === k)) delete backup[k];
-  }
+  dropGone(backup, cfg);
   // Ablage-Fenster merken, um sie nach einem Neuladen der Erweiterung zu reparieren
-  const stashWins = {};
-  for (const [ws, w] of stash) stashWins[w.id] = { ws, tabs: stashTabsOf(w).map((t) => t.id) };
-
-  const backupWindows = mains.map((w) => ({
-    id: w.id,
-    ws: s.windowWs[w.id],
-    urls: movableTabsOf(w).map(urlOf),
-  }));
-
-  try {
-    await setLocal({ backup, stashWins, backupWindows, backupPinned: pinnedOf(mains, groups) });
-    noteStashWins(stashWins);
-  } catch (e) {
-    // Etwa wegen voller Speichergrenze. Die Sicherung bleibt auf dem alten Stand, das
-    // Popup weist darauf hin, bis wieder eine gelingt.
-    const { backupError } = await chrome.storage.session.get('backupError');
-    await chrome.storage.session.set({ backupError: { since: backupError?.since ?? Date.now(), message: String(e?.message || e) } });
-    throw e;
-  }
-  // stashWins kennt jetzt die IDs nach dem Entladen (discard)
-  if (discarding !== undefined) await chrome.storage.local.remove('discarding');
-  savedChanges = Math.max(savedChanges, at);
+  const stashWins = Object.fromEntries([...stash].map(([ws, w]) => [w.id, { ws, tabs: tabIdsOf(w) }]));
+  const backupWindows = mains.map((w) => ({ id: w.id, ws: s.windowWs[w.id], urls: movableTabsOf(w).map(urlOf) }));
+  await writeBackup({ backup, stashWins, backupWindows, backupPinned: pinnedOf(mains, groups) });
+  // stashWins kennt jetzt die IDs nach dem Entladen
+  if (local.discarding !== undefined) await chrome.storage.local.remove('discarding');
   savedUrls = new Map([...mains, ...stash.values()].flatMap((w) => w.tabs.map((t) => [t.id, urlOf(t) || ''])));
-  for (let i = closedTabs.length - 1; i >= 0; i--) if (closedTabs[i].at <= savedChanges) closedTabs.splice(i, 1);
-  // Während des Speicherns geschlossen: die Sicherung enthält ihn mit dieser Adresse
-  for (const c of closedTabs) if (savedUrls.has(c.tabId)) c.url = savedUrls.get(c.tabId);
-  await removeSession(['backupError', 'snapshotDue', 'keepShown']);
-  return true;
+  return backupWritten(at, () => true);
 }
 
-// Gezielte Sicherung nach einem Wechsel: schreibt nur die beiden betroffenen Workspaces
-// (from und to) aus den bereits abgefragten 2–3 Fenstern neu, ohne windows.getAll. Stehen
-// noch ungesicherte Änderungen aus anderen Fenstern aus, zeigt ein weiteres Hauptfenster einen
-// der beiden Workspaces oder greift eine Schutzbedingung, fällt sie auf snapshot() zurück.
+// Gezielte Sicherung nach einem Wechsel: nur from und to aus den schon abgefragten 2–3 Fenstern,
+// ohne windows.getAll. Stehen ungesicherte Änderungen anderer Fenster aus, zeigt ein weiteres
+// Hauptfenster einen der beiden oder greift eine Schutzbedingung, gilt snapshot().
 async function scopedSnapshot(scope) {
   const { from, to, mainWin, fromStashWin, toStashWin, oldMainId, groups, startAt = changes, at = changes } = scope;
-  const { local, session } = await getMarks();
-  if (session.pendingSwitch || local.pendingSwitch || local.pendingStash || local.pendingMove) return false;
-  if (local.pendingDelete || local.pendingFeed || session.pendingStart || local.pendingStart) return false;
+  const marks = await getMarks();
+  if (busyMarks(marks)) return false;
   const scopedWins = new Set([mainWin?.id, fromStashWin?.id, toStashWin?.id, oldMainId].filter((x) => x !== undefined));
   if (
-    local.discarding !== undefined ||
+    marks.local.discarding !== undefined ||
     !mainWin?.tabs?.length ||
     !groups ||
     isClosing(mainWin.id) ||
@@ -363,73 +309,36 @@ async function scopedSnapshot(scope) {
   if (!s.windowWs[mainWin.id]) return snapshot();
   const mainIds = Object.keys(s.windowWs).map(Number);
   if (mainIds.some((id) => id !== mainWin.id && (s.windowWs[id] === from || s.windowWs[id] === to))) return snapshot();
-
-  if (oldMainId !== undefined && oldMainId !== mainWin.id) image.delete(oldMainId);
-  const groupList = groups;
-  knownGroups = [...knownGroups.filter((g) => g.windowId !== mainWin.id && g.windowId !== oldMainId), ...groupList.filter((g) => g.windowId === mainWin.id)];
-  remember([mainWin], groupList);
+  const swapped = oldMainId !== undefined && oldMainId !== mainWin.id;
+  if (swapped) image.delete(oldMainId);
+  knownGroups = [...knownGroups.filter((g) => g.windowId !== mainWin.id && g.windowId !== oldMainId), ...groups.filter((g) => g.windowId === mainWin.id)];
+  remember([mainWin], groups);
   const [{ backup }, { stashWins, backupWindows }] = await Promise.all([getBackup(), getStashMeta()]);
   if (mainIds.some((id) => id !== mainWin.id && !backupWindows.some((e) => e.id === id))) return snapshot();
-  const groupMap = new Map(groupList.map((g) => [g.id, g]));
-
+  const groupMap = new Map(groups.map((g) => [g.id, g]));
   if (fromStashWin) backup[from] = backupOf(fromStashWin, [], groupMap, s.lastTab[from], backup[from]);
   backup[to] = backupOf(toStashWin || null, [mainWin], groupMap, s.lastTab[to], backup[to]);
-  for (const k of Object.keys(backup)) {
-    if (!cfg.workspaces.some((w) => w.id === k)) delete backup[k];
-  }
-
-  if (oldMainId !== undefined && oldMainId !== mainWin.id) delete stashWins[mainWin.id];
-  if (fromStashWin) stashWins[fromStashWin.id] = { ws: from, tabs: stashTabsOf(fromStashWin).map((t) => t.id) };
-  if (toStashWin) stashWins[toStashWin.id] = { ws: to, tabs: stashTabsOf(toStashWin).map((t) => t.id) };
-
+  dropGone(backup, cfg);
+  if (swapped) delete stashWins[mainWin.id];
+  if (fromStashWin) stashWins[fromStashWin.id] = { ws: from, tabs: tabIdsOf(fromStashWin) };
+  if (toStashWin) stashWins[toStashWin.id] = { ws: to, tabs: tabIdsOf(toStashWin) };
   const wins = backupWindows.filter((e) => e.id !== mainWin.id && e.id !== oldMainId);
   wins.push({ id: mainWin.id, ws: to, urls: movableTabsOf(mainWin).map(urlOf) });
-
-  const item = {
-    backup,
-    stashWins,
-    backupWindows: wins,
-    ...(mainIds.length === 1 ? { backupPinned: pinnedOf([mainWin], groupMap) } : {}),
-  };
-  try {
-    await setLocal(item);
-    noteStashWins(stashWins);
-  } catch (e) {
-    const { backupError } = await chrome.storage.session.get('backupError');
-    await chrome.storage.session.set({ backupError: { since: backupError?.since ?? Date.now(), message: String(e?.message || e) } });
-    throw e;
-  }
-  savedChanges = Math.max(savedChanges, at);
-  for (const w of [mainWin, fromStashWin, toStashWin]) {
-    if (!w) continue;
-    for (const t of w.tabs) savedUrls.set(t.id, urlOf(t) || '');
-  }
-  for (let i = closedTabs.length - 1; i >= 0; i--) {
-    if (closedTabs[i].at <= savedChanges && scopedWins.has(closedTabs[i].windowId)) closedTabs.splice(i, 1);
-  }
-  for (const c of closedTabs) if (savedUrls.has(c.tabId)) c.url = savedUrls.get(c.tabId);
-  await removeSession(['backupError', 'snapshotDue', 'keepShown']);
-  return true;
+  await writeBackup({ backup, stashWins, backupWindows: wins, ...(mainIds.length === 1 ? { backupPinned: pinnedOf([mainWin], groupMap) } : {}) });
+  for (const w of [mainWin, fromStashWin, toStashWin]) for (const t of w?.tabs || []) savedUrls.set(t.id, urlOf(t) || '');
+  return backupWritten(at, (c) => scopedWins.has(c.windowId));
 }
 
 // ---------------------------------------------------------------- Frühere Stände (#189)
 
-// Beim Browserstart, vor dem ersten Snapshot, kommt der gesicherte Stand (Workspaces,
-// Sicherung, angeheftete Tabs) mit Zeitpunkt nach vorn in 'earlier' (storage.local), die
-// letzten EARLIER_KEEP bleiben. Ordnet ein Start falsch zu und überschreibt der nächste
-// Snapshot die Sicherung, holt die Exportseite den Stand davor zurück. Ein Stand, dessen
-// Wiederherstellen dasselbe ergäbe wie der neueste, verdrängt keinen älteren. Verglichen
-// wird deshalb die Export-Form, in der Gruppen-IDs nach einem Neustart nicht abweichen.
+// Beim Browserstart, vor dem ersten Snapshot, kommt der gesicherte Stand mit Zeitpunkt nach vorn
+// in 'earlier', die letzten EARLIER_KEEP bleiben. Ordnet ein Start falsch zu, holt die Exportseite
+// den Stand davor zurück. Ein Stand, der beim Wiederherstellen dasselbe ergäbe wie der neueste
+// (verglichen in der Export-Form, ohne Gruppen-IDs), verdrängt keinen älteren.
 const EARLIER_KEEP = 3;
 
 async function keepEarlier() {
-  const { workspaces, backup, backupPinned, pinnedLater, earlier = [] } = await chrome.storage.local.get([
-    'workspaces',
-    'backup',
-    'backupPinned',
-    'pinnedLater',
-    'earlier',
-  ]);
+  const { workspaces, backup, backupPinned, pinnedLater, earlier = [] } = await chrome.storage.local.get(['workspaces', 'backup', 'backupPinned', 'pinnedLater', 'earlier']);
   if (!Array.isArray(workspaces) || !workspaces.length) return;
   const state = { at: Date.now(), workspaces, backup: backup || {}, backupPinned: [...(backupPinned || []), ...(pinnedLater || [])] };
   const content = (e) => JSON.stringify({ ...earlierExchange(e), exported: null });

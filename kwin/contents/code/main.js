@@ -1,17 +1,12 @@
-// Versteckt die Ablage-Fenster der Workspaces-Erweiterung in Helium, Google Chrome,
-// Chromium und weiteren Browsern aus kwinrc: nicht in Taskleiste, Alt+Tab, Übersicht
-// oder Pager und immer minimiert. Erkannt werden sie am Titel "HWS-Ablage <Schlüssel>"; der geräteeigene
-// Schlüssel steht in kwinrc (von install.sh gesetzt), damit Webseiten sich nicht als
-// Ablage ausgeben können. Verliert ein Fenster die Markierung (z. B. Erweiterung
-// deaktiviert), taucht es wieder in der Taskleiste auf, damit keine Tabs unsichtbar
-// verloren gehen. Ohne Schlüssel (install.sh --uninstall löscht ihn zuerst) holt das
-// Skript alle Ablagen zurück.
+// Versteckt die Ablage-Fenster der Workspaces-Erweiterung (Titel "HWS-Ablage <Schlüssel>", der
+// Schlüssel aus kwinrc, damit Webseiten sich nicht als Ablage ausgeben) in den Browsern aus
+// kwinrc: nicht in Taskleiste, Alt+Tab, Übersicht oder Pager und immer minimiert. Verliert ein
+// Fenster die Markierung oder fehlt der Schlüssel, kommt es zurück in die Taskleiste.
 //
-// Fenstertausch (#306): Verliert genau eine minimierte Ablage die Markierung (Kandidat) und
-// erhält kurz darauf ein sichtbares Fenster desselben Prozesses und Schlüssels die Markierung
-// (Bestätigung), tauscht das Skript beide Fenster an exakt derselben Geometrie, Arbeitsfläche
-// und Aktivität: Das neue Fenster wird unsichtbar (Deckkraft 0) entminimiert, wartet auf den
-// ersten frisch gezeichneten Frame bzw. die passende Größe und ersetzt das alte in einem Zug.
+// Fenstertausch (#306): Verliert genau eine minimierte Ablage die Markierung (Kandidat) und erhält
+// kurz darauf ein sichtbares Fenster desselben Prozesses und Schlüssels sie, tauscht das Skript
+// beide an derselben Geometrie, Arbeitsfläche und Aktivität: Das alte wird unsichtbar entminimiert,
+// wartet auf den ersten frischen Frame bzw. die passende Größe und ersetzt das neue in einem Zug.
 const PREFIX = "HWS-Ablage ";
 // Titel jeder Ablage, auch mit fremdem Schlüssel oder sichtbar gemacht ("HWS-Ablage · <Name>").
 // Nur solche Fenster holt das Skript zurück, nicht jedes mit "HWS-Ablage " im Titel (#188).
@@ -20,10 +15,8 @@ const MARKS = String(readConfig("token", "")).split(",")
     .map(function (s) { return s.trim(); }).filter(Boolean)
     .map(function (token) { return PREFIX + token + " "; });
 const hidden = {};
-// Fensterklasse (X11) bzw. App-ID (Wayland) der Browser, deren Ablagen versteckt werden.
-// install.sh --browsers setzt die Liste in kwinrc, kommagetrennt; ohne Eintrag gilt die
-// Standardliste mit allen Browsern, bei denen install.sh native-host.sh anmeldet. Versteckt
-// wird ohnehin nur ein Fenster mit eingetragenem Schlüssel. Groß-/Kleinschreibung zählt nicht.
+// Fensterklassen (X11) bzw. App-IDs (Wayland) der Browser (install.sh --browsers), ohne Eintrag
+// alle, bei denen install.sh native-host.sh anmeldet
 const BROWSERS = String(readConfig("browsers", "") || "helium,google-chrome,chromium,chromium-browser,google-chrome-beta,google-chrome-unstable,brave-browser,vivaldi-stable,microsoft-edge")
     .toLowerCase().split(",").map(function (s) { return s.trim(); }).filter(Boolean);
 
@@ -67,17 +60,27 @@ function makeTimer(ms, fn) {
     return t;
 }
 
+// Fehler eines Fensters, das gerade verschwindet, sind egal
+function safe(fn) {
+    try { fn(); } catch (e) {}
+}
+
 function stopTimer(t) {
     if (!t) return;
     dropTimer(t);
-    try { t.stop(); } catch (e) {}
+    safe(function () { t.stop(); });
+}
+
+// Taskleiste, Alt+Tab und Pager; lazy: nur, was abweicht
+function setSkip(w, on, lazy) {
+    ["skipTaskbar", "skipSwitcher", "skipPager"].forEach(function (k) {
+        if (!lazy || !w[k] !== !on) w[k] = on;
+    });
 }
 
 function unhide(w) {
     if (!w) return;
-    w.skipTaskbar = false;
-    w.skipSwitcher = false;
-    w.skipPager = false;
+    setSkip(w, false);
     if (w.keepBelow) w.keepBelow = false;
     if (w.opacity === 0) w.opacity = 1;
 }
@@ -89,9 +92,7 @@ function abortCandidate(id, restore) {
     stopTimer(c.timer);
     if (restore) {
         delete hidden[id];
-        try {
-            if (!c.w.deleted) unhide(c.w);
-        } catch (e) {}
+        safe(function () { if (!c.w.deleted) unhide(c.w); });
     }
 }
 
@@ -101,8 +102,7 @@ function abortAllCandidates() {
 }
 
 function startCandidate(w, id, mark) {
-    // Verlieren mehrere Ablagen gleichzeitig ihre Markierung (Erweiterung deaktiviert oder
-    // neu geladen), sofort alle wieder in die Taskleiste holen statt zu warten.
+    // Verlieren mehrere Ablagen zugleich die Markierung (Erweiterung aus), sofort alle zurückholen
     const existing = Object.keys(candidates);
     if (existing.length > 0 && !(existing.length === 1 && existing[0] === id)) {
         abortAllCandidates();
@@ -133,18 +133,13 @@ function findCandidate(mark, pid, excludeId) {
 }
 
 function disconnectSwap(swap) {
-    try {
-        if (swap.onDamaged && swap.W.damaged && typeof swap.W.damaged.disconnect === "function") {
-            swap.W.damaged.disconnect(swap.onDamaged);
-        }
-    } catch (e) {}
-    try {
-        if (swap.onGeom && swap.W.frameGeometryChanged && typeof swap.W.frameGeometryChanged.disconnect === "function") {
-            swap.W.frameGeometryChanged.disconnect(swap.onGeom);
-        }
-    } catch (e) {}
-    swap.onDamaged = null;
-    swap.onGeom = null;
+    [["damaged", "onDamaged"], ["frameGeometryChanged", "onGeom"]].forEach(function (p) {
+        safe(function () {
+            const sig = swap.W[p[0]];
+            if (swap[p[1]] && sig && typeof sig.disconnect === "function") sig.disconnect(swap[p[1]]);
+        });
+        swap[p[1]] = null;
+    });
 }
 
 function geomMatches(w, target) {
@@ -159,41 +154,32 @@ function finishSwap(swap) {
     swap.done = true;
     stopTimer(swap.revealTimer);
     disconnectSwap(swap);
-    try {
-        if (!swap.W.deleted) {
-            swap.W.keepBelow = false;
-            swap.W.opacity = 1;
-            if (swap.wasActive) workspace.activeWindow = swap.W;
-        }
-    } catch (e) {}
-    try {
-        if (!swap.M.deleted) {
-            hidden[swap.mId] = swap.mMark;
-            swap.M.opacity = 0;
-            swap.M.skipTaskbar = true;
-            swap.M.skipSwitcher = true;
-            swap.M.skipPager = true;
-            swap.M.minimized = true;
-            makeTimer(50, function () {
-                try {
-                    if (!swap.M.deleted && swap.M.minimized && swap.M.opacity === 0 &&
-                        (!activeSwap || activeSwap.wId !== swap.mId)) {
-                        swap.M.opacity = 1;
-                    }
-                } catch (e) {}
+    const W = swap.W;
+    const M = swap.M;
+    safe(function () {
+        if (W.deleted) return;
+        W.keepBelow = false;
+        W.opacity = 1;
+        if (swap.wasActive) workspace.activeWindow = W;
+    });
+    safe(function () {
+        if (M.deleted) return;
+        hidden[swap.mId] = swap.mMark;
+        M.opacity = 0;
+        setSkip(M, true);
+        M.minimized = true;
+        makeTimer(50, function () {
+            safe(function () {
+                if (!M.deleted && M.minimized && M.opacity === 0 && (!activeSwap || activeSwap.wId !== swap.mId)) M.opacity = 1;
             });
-        }
-    } catch (e) {}
-    // Erst jetzt: Bis hierhin lösen die Änderungen an M und W (skipTaskbar …) synchron check()
-    // aus, das M sonst als noch nicht minimierte Ablage wieder einblendete
+        });
+    });
+    // Erst jetzt: Bis hierhin lösen die Änderungen an M und W synchron check() aus, das M sonst
+    // als noch nicht minimierte Ablage wieder einblendete
     if (activeSwap === swap) activeSwap = null;
-    // Während des Tauschs übersprungene Titeländerungen nachholen (M zuerst für schnelle Folgewechsel)
-    try {
-        if (!swap.M.deleted) check(swap.M);
-    } catch (e) {}
-    try {
-        if (!swap.W.deleted) check(swap.W);
-    } catch (e) {}
+    // Übersprungene Titeländerungen nachholen, M zuerst für schnelle Folgewechsel
+    safe(function () { if (!M.deleted) check(M); });
+    safe(function () { if (!W.deleted) check(W); });
 }
 
 function commitSwap(cand, M, mMark) {
@@ -205,12 +191,8 @@ function commitSwap(cand, M, mMark) {
     if (activeSwap) finishSwap(activeSwap);
 
     const wasActive = workspace.activeWindow === M;
-    const fg = M.frameGeometry ? {
-        x: M.frameGeometry.x,
-        y: M.frameGeometry.y,
-        width: M.frameGeometry.width,
-        height: M.frameGeometry.height
-    } : null;
+    const g = M.frameGeometry;
+    const fg = g ? { x: g.x, y: g.y, width: g.width, height: g.height } : null;
     const maxMode = M.maximizeMode;
     const sameOutput = M.output === undefined || W.output === undefined || W.output === M.output;
     const sameSize = sameOutput && (!fg || (W.frameGeometry &&
@@ -218,30 +200,15 @@ function commitSwap(cand, M, mMark) {
         Math.abs(W.frameGeometry.height - fg.height) <= 2 &&
         (maxMode === undefined || W.maximizeMode === maxMode)));
 
-    const swap = {
-        W: W,
-        M: M,
-        wId: wId,
-        mId: mId,
-        mMark: mMark,
-        targetGeom: fg,
-        wasActive: wasActive,
-        geomReady: sameSize,
-        done: false,
-        revealTimer: null,
-        onDamaged: null,
-        onGeom: null
-    };
+    const swap = { W: W, M: M, wId: wId, mId: mId, mMark: mMark, targetGeom: fg, wasActive: wasActive, geomReady: sameSize, done: false, revealTimer: null, onDamaged: null, onGeom: null };
     activeSwap = swap;
 
-    try {
+    safe(function () {
         W.opacity = 0;
         W.keepBelow = true;
         if (M.desktops !== undefined) W.desktops = M.desktops;
         if (M.activities !== undefined) W.activities = M.activities;
-        W.skipTaskbar = false;
-        W.skipSwitcher = false;
-        W.skipPager = false;
+        setSkip(W, false);
         W.minimized = false;
         if (maxMode !== undefined && typeof W.setMaximize === "function") {
             if (maxMode === 0) {
@@ -256,7 +223,7 @@ function commitSwap(cand, M, mMark) {
         } else if (fg) {
             W.frameGeometry = fg;
         }
-    } catch (e) {}
+    });
 
     // Ohne damaged-Signal (z. B. minimalistische Testumgebung) sofort einblenden
     if (!W.damaged || typeof W.damaged.connect !== "function") {
@@ -303,20 +270,17 @@ function check(w) {
             }
             if (candidates[id]) abortCandidate(id, false);
             hidden[id] = mark;
-            if (!w.skipTaskbar) w.skipTaskbar = true;
-            if (!w.skipSwitcher) w.skipSwitcher = true;
-            if (!w.skipPager) w.skipPager = true;
+            setSkip(w, true, true);
             if (!w.minimized) w.minimized = true;
         } else if (hidden[id] || (STASH.test(caption) && w.skipTaskbar)) {
-            // Verliert eine versteckte, minimierte Ablage die Markierung komplett (nicht ?shown#),
-            // kurz auf das Gegenstück eines Fenstertauschs warten; bei >1 Kandidaten sofort abbrechen.
+            // Verliert eine versteckte, minimierte Ablage die Markierung ganz (nicht ?shown#), kurz
+            // auf das Gegenstück eines Fenstertauschs warten
             const prevMark = hidden[id];
             if (prevMark && w.minimized && isBrowser(w) && typeof QTimer === "function" && !STASH.test(caption)) {
                 startCandidate(w, id, prevMark);
                 return;
             }
-            // Auch Ablagen eines Browsers, der nicht mehr in der Liste steht, und Ablagen mit
-            // einem Schlüssel, der nicht mehr eingetragen ist (install.sh --remove), kommen zurück
+            // Auch Ablagen eines nicht mehr gelisteten Browsers oder ausgetragenen Schlüssels
             if (candidates[id]) abortCandidate(id, false);
             delete hidden[id];
             unhide(w);

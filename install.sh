@@ -1,46 +1,31 @@
 #!/bin/bash
 # Richtet Helium Workspaces auf diesem Gerät ein: KWin-Skript, Native-Messaging-Host und die
-# Erweiterung selbst. Ein Befehl reicht, ohne git clone und ohne Rückfrage:
+# Erweiterung selbst, ohne git clone und ohne Rückfrage:
 #   curl -fsSL https://github.com/Jerry0205dotde/helium-workspaces/releases/latest/download/install.sh | bash
-# Liegt install.sh nicht neben kwin/ und native-host.sh (so beim Aufruf über curl), holt es das
-# Paket des neuesten Releases und führt dessen install.sh aus. Installiert wird immer nach
-# ${XDG_DATA_HOME:-~/.local/share}/helium-workspaces/app/. Der Ordner, aus dem install.sh läuft,
-# etwa ein Klon des Repositorys, wird danach nicht mehr gebraucht.
-# Den Schlüssel der Erweiterung trägt native-host.sh selbst in kwinrc ein: install.sh meldet ihn bei
-# Helium, Google Chrome, Chromium, Brave, Vivaldi und Edge als Native-Messaging-Host an, und die
-# Erweiterung schickt ihm bei jedem Start ihren Schlüssel. Derselbe Host schreibt die automatischen
-# Sicherungen nach ~/.local/share/helium-workspaces/backups/ und hält KWin-Skript und Host auf
-# dem Stand der Erweiterung (./install.sh --update <Version>). Die Sicherungen bleiben auch
-# nach --uninstall liegen.
-# In Helium installiert install.sh auch die Erweiterung aus dem Chrome Web Store, wenn sie in
-# keinem Profil ist (External Extensions), und stellt in Profilen mit der Erweiterung einmalig
-# „Dort weitermachen, wo ich aufgehört habe“ ein und heftet ihren Button an. Läuft der Browser
-# gerade, wartet ein kleiner Helfer, bis er beendet ist, und ändert es dann.
-# Aufruf: ./install.sh [--browsers Liste] [Schlüssel]. Ein Schlüssel als Argument kommt zu den
-# eingetragenen dazu, ./install.sh --remove <Schlüssel> trägt einen aus. Jeder Browser bzw. jedes
-# Profil mit der Erweiterung hat einen eigenen Schlüssel.
-# --browsers legt kommagetrennt die Fensterklassen (X11) bzw. App-IDs (Wayland) der Browser
-# fest, deren Ablagen versteckt werden, z. B. --browsers helium,brave-browser. Eine leere
-# Liste stellt die Standardliste wieder her, ohne --browsers bleibt die bisherige Einstellung.
-# ./install.sh --uninstall holt versteckte Ablagen zurück in die Taskleiste, entlädt und entfernt
-# dann das KWin-Skript samt seiner Einträge in kwinrc und meldet native-host.sh ab. Die
-# Erweiterung bleibt installiert.
-# ./install.sh --update [Version] holt den neuen Stand und richtet ihn ohne Rückfrage neu ein,
-# Schlüssel und Browserliste bleiben. In einem Klon des Repositorys ohne Version mit git pull,
-# sonst das Paket des Releases (ohne Version das neueste).
-# Steht in einem Profil noch ein Eintrag der Erweiterung mit ihrer alten ID (vor 0.3.0) und
-# demselben Ordner, entfernt install.sh ihn mit python3, sonst lädt der Browser die Erweiterung
-# beim Start nicht. Seine Tastenkürzel übernimmt die feste ID. Läuft der Browser, weist es nur
-# darauf hin.
-# Bevor es etwas ändert, prüft das Skript, ob alle benötigten Programme da sind und KWin erreichbar
-# ist. Für qdbus6 nimmt es auch qdbus-qt6 (Fedora) oder qdbus. ./install.sh --help zeigt diesen Text.
+# Allein aufgerufen (über curl) holt es das Paket des neuesten Releases und führt dessen install.sh
+# aus. Installiert wird nach ${XDG_DATA_HOME:-~/.local/share}/helium-workspaces/app/.
+# native-host.sh meldet install.sh bei Helium, Google Chrome, Chromium, Brave, Vivaldi und Edge an:
+# Die Erweiterung schickt ihm bei jedem Start ihren Schlüssel für kwinrc, er schreibt die
+# automatischen Sicherungen nach ~/.local/share/helium-workspaces/backups/ (bleiben auch nach
+# --uninstall) und hält KWin-Skript und Host auf ihrem Stand (./install.sh --update <Version>).
+# In Helium installiert install.sh die Erweiterung aus dem Chrome Web Store, wenn sie in keinem
+# Profil ist, und stellt in Profilen mit ihr einmalig „Dort weitermachen, wo ich aufgehört habe“
+# ein und heftet ihren Button an (läuft der Browser, sobald er beendet ist).
+# Aufruf: ./install.sh [--browsers Liste] [Schlüssel]. Ein Schlüssel kommt zu den eingetragenen
+# dazu (jedes Profil mit der Erweiterung hat einen eigenen), --remove <Schlüssel> trägt einen aus.
+# --browsers: kommagetrennt die Fensterklassen (X11) bzw. App-IDs (Wayland) der Browser, deren
+# Ablagen versteckt werden, z. B. helium,brave-browser; leer: Standardliste.
+# --uninstall holt versteckte Ablagen zurück, entfernt das KWin-Skript samt Einträgen in kwinrc
+# und meldet native-host.sh ab; die Erweiterung bleibt.
+# --update [Version] holt den neuen Stand (im Klon ohne Version mit git pull) und richtet ihn neu
+# ein, Schlüssel und Browserliste bleiben.
+# Einen alten Eintrag der Erweiterung (ID vor 0.3.0, derselbe Ordner) entfernt es mit python3, sonst
+# lädt der Browser sie nicht. Vorher prüft es Programme und KWin (qdbus6, qdbus-qt6 oder qdbus).
+# ./install.sh --help zeigt diesen Text.
 set -euo pipefail
 DIR="$(cd "$(dirname "$0")" && pwd)"
 
-# Meldungen auf Deutsch, wenn die Sprache der Sitzung Deutsch ist, sonst auf Englisch.
-# Vorrang wie bei gettext: LC_ALL vor LC_MESSAGES vor LANG, davor die Sprachliste in
-# LANGUAGE (setzt Plasma), außer die Locale ist C bzw. POSIX. Aus der Liste zählt die
-# erste Sprache, die es gibt, also Deutsch oder Englisch (auch C bzw. POSIX).
+# Meldungen auf Deutsch oder Englisch, Vorrang wie bei gettext (LANGUAGE, LC_ALL, LC_MESSAGES, LANG)
 LOC="${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}"
 case "$LOC" in C|C.*|POSIX|"") ;; *) LOC="${LANGUAGE:+$LANGUAGE:}$LOC" ;; esac
 DE=""
@@ -54,12 +39,9 @@ done
 # t "deutsch" "english" gibt die Meldung in der Sprache der Sitzung aus
 t() { if [ -n "$DE" ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
 
-# Releases auf GitHub. An jedem hängt helium-workspaces.tar.gz mit install.sh, native-host.sh und
-# kwin/ (tag.yml). HWS_RELEASES nur für die Tests, die damit aus einem Ordner holen.
+# Releases mit helium-workspaces.tar.gz (install.sh, native-host.sh, kwin/); HWS_RELEASES für Tests
 RELEASES="${HWS_RELEASES:-https://github.com/Jerry0205dotde/helium-workspaces/releases}"
-# Das Paket einer Version (ohne: des neuesten Releases) nach $2 entpacken
-# Erst ganz herunterladen, dann entpacken: Ein abgebrochener oder wiederholter Download landet so
-# nie halb im Ordner. Über https nur https, auch bei Weiterleitungen.
+# Das Paket der Version $1 (leer: neuestes) ganz laden, dann nach $2 entpacken; https bleibt https
 fetch_release() {
   local url="$RELEASES/latest/download/helium-workspaces.tar.gz" pkg="$2/.package.tar.gz" ok=0
   local https=()
@@ -77,12 +59,8 @@ fetch_release() {
 # Ist alles da, was ein Release-Paket ausmacht?
 complete_release() { [ -f "$1/install.sh" ] && [ -f "$1/native-host.sh" ] && [ -f "$1/kwin/metadata.json" ]; }
 
-# Ohne kwin/ und native-host.sh daneben läuft install.sh allein, etwa über curl … | bash: Dann
-# das Paket des neuesten Releases holen und dessen install.sh ausführen. Als ein if-Block, den
-# bash erst ganz liest, bevor es ihn ausführt: Bricht der Download über curl mittendrin ab,
-# läuft nichts halb. stdin ist dabei noch der Rest des Skripts, deshalb /dev/null.
-# Über curl … | bash ist $0 nur „bash“ und $DIR der aktuelle Ordner, BASH_SOURCE dann leer: auch
-# dann das Release holen, selbst wenn der aktuelle Ordner zufällig ein Klon ist.
+# Allein (curl … | bash, BASH_SOURCE leer) das neueste Release holen und ausführen. Ein if-Block,
+# den bash ganz liest, bevor er läuft; stdin ist noch der Rest des Skripts, deshalb /dev/null.
 if [ ! -f "${BASH_SOURCE[0]:-}" ] || ! complete_release "$DIR"; then
   for p in tar mktemp; do
     command -v "$p" >/dev/null || { t "Es fehlt $p." "$p is missing." >&2; exit 1; }
@@ -99,15 +77,12 @@ if [ ! -f "${BASH_SOURCE[0]:-}" ] || ! complete_release "$DIR"; then
   exit $?
 fi
 
-# Hierhin installiert install.sh sich selbst, native-host.sh und das KWin-Skript. Der Host läuft
-# von dort, auch wenn der Ordner, aus dem install.sh aufgerufen wurde, später verschwindet.
+# Hierhin installiert install.sh sich, native-host.sh und das KWin-Skript; der Host läuft von dort
 DATA="${XDG_DATA_HOME:-}"
 [[ "$DATA" == /* ]] || DATA="$HOME/.local/share"
 APP="$DATA/helium-workspaces/app"
 
-# Browser, deren Profile install.sh kennt: Ordner unter ~/.config und Name. Die Erweiterung
-# hat dort entpackt die feste ID aus dem Schlüssel in manifest.json, aus dem Chrome Web Store
-# dessen eigene ID (#51).
+# Browser (Ordner unter ~/.config:Name); die Erweiterung hat entpackt EXT_ID, aus dem Store STORE_ID (#51)
 CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
 BROWSER_DIRS=("net.imput.helium:Helium" "google-chrome:Google Chrome" "chromium:Chromium"
   "google-chrome-beta:Google Chrome Beta" "google-chrome-unstable:Google Chrome Dev"
@@ -118,7 +93,7 @@ STORE_ID=lgbjnmadobikjaclledhpooneefdojao
 HOST_NAME=helium_workspaces
 host_manifest() { printf '%s/%s/NativeMessagingHosts/%s.json' "$CONFIG" "${1%%:*}" "$HOST_NAME"; }
 
-# Läuft auf diesem Gerät ein Browser mit diesem Ordner? SingletonLock zeigt auf <Rechner>-<PID>.
+# Läuft hier ein Browser mit diesem Ordner? SingletonLock zeigt auf <Rechner>-<PID>.
 browser_running() {
   local lock pid
   lock="$(readlink "$1/SingletonLock" 2>/dev/null)" || return 1
@@ -127,40 +102,65 @@ browser_running() {
   [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null && RUNNING_PID="$pid"
 }
 all_alive() { local p; for p; do kill -0 "$p" 2>/dev/null || return 1; done; }
+# Ruft "$@" für jedes Profil der Browser auf, mit entry, dir, profile, name und content
+# (Preferences samt Secure Preferences)
+for_profiles() {
+  local entry dir prefs profile name content
+  for entry in "${BROWSER_DIRS[@]}"; do
+    dir="$CONFIG/${entry%%:*}"
+    for prefs in "$dir/Default/Preferences" "$dir"/Profile\ */Preferences; do
+      [ -f "$prefs" ] || continue
+      profile="${prefs%/Preferences}"
+      name="${entry#*:}: ${profile/#"$HOME"/\~}"
+      content="$(<"$prefs")"
+      [ ! -f "$profile/Secure Preferences" ] || content+="$(<"$profile/Secure Preferences")"
+      "$@" || :
+    done
+  done
+}
+# Python mit gemeinsamen Helfern, das Skript auf stdin. Geschrieben wird in eine neue Datei mit
+# denselben Rechten, auf Platte, dann ersetzt.
+PY_LIB="import json, os, sys, tempfile
+def load(f):
+    with open(f, encoding='utf-8') as h:
+        return json.load(h)
+def save(profile, f, prefs):
+    fd, tmp = tempfile.mkstemp(dir=profile, prefix='.' + os.path.basename(f) + '.', suffix='.tmp')
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as h:
+            json.dump(prefs, h, separators=(',', ':'), ensure_ascii=False)
+            h.flush()
+            os.fsync(h.fileno())
+        os.chmod(tmp, os.stat(f).st_mode & 0o7777)
+        os.replace(tmp, f)
+    except BaseException:
+        os.unlink(tmp)
+        raise
+"
+py() { local code; code="$(</dev/stdin)"; python3 -I -c "$PY_LIB$code" "$@" 2>/dev/null; }
 
 # ---- Starteinstellung und angehefteter Button
-# Ohne „Dort weitermachen, wo ich aufgehört habe“ stellt der Browser die Ablage-Fenster beim Start
-# nicht wieder her, die Tabs laden dann aus der Sicherung neu und verlieren ihren Verlauf. In
-# Profilen mit der Erweiterung stellt install.sh das deshalb einmalig ein, wenn dort noch der
-# Standard „Neuer Tab“ gilt (5 oder kein Wert), und heftet ihren Button an. Wer Startseiten (4)
-# gewählt hat oder es später wieder umstellt, behält seine Wahl: Erledigte Profile stehen in
-# $DONE und werden nie wieder angefasst. Unter Linux prüft Chromium die Prüfsummen unter
-# protection.macs nicht (GROUP_NO_ENFORCEMENT in chrome_pref_service_factory.cc), der Wert in
-# Preferences gilt also. Ändern geht nur bei beendetem Browser, er schreibt Preferences sonst
-# beim Beenden zurück. Läuft er, wartet install.sh --watch-prefs im Hintergrund darauf.
+# Ohne „Dort weitermachen, wo ich aufgehört habe“ laden die Tabs der Ablagen nach dem Start neu und
+# verlieren ihren Verlauf. In Profilen mit der Erweiterung stellt install.sh das einmalig ein, wenn
+# noch der Standard „Neuer Tab“ gilt (5 oder kein Wert), und heftet ihren Button an; erledigte
+# Profile ($DONE) fasst es nie wieder an. Unter Linux prüft Chromium protection.macs nicht. Nur bei
+# beendetem Browser, sonst wartet install.sh --watch-prefs im Hintergrund.
 STATE="$DATA/helium-workspaces"
 DONE="$STATE/prefs-done"
 PENDING_FILE="$STATE/prefs-pending"
-# Die Erweiterung aus dem Chrome Web Store, für Helium pro Nutzer eingetragen
-# (chrome::DIR_USER_EXTERNAL_EXTENSIONS, nur mit Chromium-Branding, also nicht in Google Chrome).
-# Unter Linux installiert Chromium sie beim nächsten Start ohne Rückfrage
-# (prompt_for_external_extensions ist dort aus) und aktualisiert sie über den Store. Die Adresse
-# ist Heliums Platzhalter für den Store: Helium ersetzt sie durch seinen Erweiterungs-Proxy
-# (proxy-extension-downloads.patch). Die Adresse von Google selbst beantwortet Helium nur mit
-# noupdate, weil es dort keine prodversion mitschickt (ausprobiert mit Helium 0.22.7.1).
+# Die Erweiterung aus dem Store für Helium pro Nutzer (External Extensions): Chromium installiert
+# sie beim nächsten Start ohne Rückfrage. Die Adresse ist Heliums Platzhalter für seinen Proxy;
+# Googles eigene beantwortet Helium nur mit noupdate (Helium 0.22.7.1).
 EXTERNAL_JSON='{"external_update_url": "https://update-url-to-be-replaced.qjz9zk"}'
 external_file() { printf '%s/%s/External Extensions/%s.json' "$CONFIG" "$1" "$STORE_ID"; }
 
 # Einstellungen eines Profils bei beendetem Browser ändern: $1 Profilordner, dahinter die IDs,
-# deren Button angeheftet wird. Gibt restore aus, wenn es die Starteinstellung geändert hat. Neue
-# Datei mit denselben Rechten, auf Platte, dann ersetzen, und nur, wenn sich etwas ändert.
+# deren Button angeheftet wird. Gibt restore aus, wenn es die Starteinstellung geändert hat.
 patch_prefs() {
-  python3 -I - "$@" 2>/dev/null <<'EOF'
-import json, os, sys, tempfile
+  py "$@" <<'EOF'
 profile, *ids = sys.argv[1:]
 f = os.path.join(profile, 'Preferences')
-with open(f, encoding='utf-8') as h:
-    prefs = json.load(h)
+prefs = load(f)
 before = json.dumps(prefs, sort_keys=True)
 session = prefs.setdefault('session', {})
 restore = session.get('restore_on_startup', 5) == 5
@@ -172,66 +172,42 @@ pinned = pinned if isinstance(pinned, list) else []
 ext['pinned_extensions'] = pinned + [i for i in ids if i not in pinned]
 if json.dumps(prefs, sort_keys=True) == before:
     sys.exit(0)
-fd, tmp = tempfile.mkstemp(dir=profile, prefix='.Preferences.', suffix='.tmp')
-try:
-    with os.fdopen(fd, 'w', encoding='utf-8') as h:
-        json.dump(prefs, h, separators=(',', ':'), ensure_ascii=False)
-        h.flush()
-        os.fsync(h.fileno())
-    os.chmod(tmp, os.stat(f).st_mode & 0o7777)
-    os.replace(tmp, f)
-except BaseException:
-    os.unlink(tmp)
-    raise
+save(profile, f, prefs)
 if restore:
     print('restore')
 EOF
 }
 
-# Geht alle Profile durch und stellt ein, was bei beendetem Browser geht. Danach stehen in
-# PREFS_FIXED die mit geänderter Starteinstellung, in PREFS_WAITING die mit laufendem Browser
-# (dessen PID in WAIT_PIDS). Ohne python3 oder mit unlesbaren Einstellungen bleibt ein Profil,
-# wie es ist, dann gibt es unten den Hinweis.
+# Stellt in allen Profilen ein, was bei beendetem Browser geht. Danach stehen in PREFS_FIXED die
+# mit geänderter Starteinstellung, in PREFS_WAITING die mit laufendem Browser (PIDs in WAIT_PIDS).
 apply_prefs() {
-  local entry dir prefs profile content ids name out
   PREFS_FIXED=() PREFS_WAITING=() WAIT_PIDS=()
   command -v python3 >/dev/null || return 0
-  for entry in "${BROWSER_DIRS[@]}"; do
-    dir="$CONFIG/${entry%%:*}"
-    for prefs in "$dir/Default/Preferences" "$dir"/Profile\ */Preferences; do
-      [ -f "$prefs" ] || continue
-      profile="${prefs%/Preferences}"
-      ! grep -qxF "$profile" "$DONE" 2>/dev/null || continue
-      content="$(<"$prefs")"
-      [ ! -f "$profile/Secure Preferences" ] || content+="$(<"$profile/Secure Preferences")"
-      ids=()
-      [[ "$content" != *"\"$EXT_ID\":{"* ]] || ids+=("$EXT_ID")
-      [[ "$content" != *"\"$STORE_ID\":{"* ]] || ids+=("$STORE_ID")
-      # Eben über External Extensions eingetragen, aber noch nicht installiert: vorab anheften
-      # (nicht, wenn sie dort entfernt wurde)
-      [[ ${#ids[@]} -gt 0 || "$profile" != "$dir/Default" || ! -f "$(external_file "${entry%%:*}")" \
-        || "$content" =~ \"external_uninstalls\":\[[^]]*\"$STORE_ID\" ]] || ids+=("$STORE_ID")
-      [ ${#ids[@]} -gt 0 ] || continue
-      name="${entry#*:}: ${profile/#"$HOME"/\~}"
-      if browser_running "$dir"; then
-        PREFS_WAITING+=("$name"); WAIT_PIDS+=("$RUNNING_PID"); continue
-      fi
-      out="$(patch_prefs "$profile" "${ids[@]}")" || continue
-      mkdir -p "$STATE" && printf '%s\n' "$profile" >> "$DONE"
-      [ "$out" != restore ] || PREFS_FIXED+=("$name")
-    done
-  done
+  for_profiles apply_profile
+}
+apply_profile() {
+  local ids=() out
+  ! grep -qxF "$profile" "$DONE" 2>/dev/null || return 0
+  [[ "$content" != *"\"$EXT_ID\":{"* ]] || ids+=("$EXT_ID")
+  [[ "$content" != *"\"$STORE_ID\":{"* ]] || ids+=("$STORE_ID")
+  # Eben über External Extensions eingetragen, noch nicht installiert (und nicht entfernt): vorab anheften
+  [[ ${#ids[@]} -gt 0 || "$profile" != "$dir/Default" || ! -f "$(external_file "${entry%%:*}")" \
+    || "$content" =~ \"external_uninstalls\":\[[^]]*\"$STORE_ID\" ]] || ids+=("$STORE_ID")
+  [ ${#ids[@]} -gt 0 ] || return 0
+  if browser_running "$dir"; then
+    PREFS_WAITING+=("$name"); WAIT_PIDS+=("$RUNNING_PID"); return 0
+  fi
+  out="$(patch_prefs "$profile" "${ids[@]}")" || return 0
+  mkdir -p "$STATE" && printf '%s\n' "$profile" >> "$DONE"
+  [ "$out" != restore ] || PREFS_FIXED+=("$name")
 }
 
-# install.sh --watch-prefs: im Hintergrund warten, bis ein Browser mit wartendem Profil beendet
-# ist, dann einstellen, bis keins mehr wartet. Läuft nur einmal je Benutzer (flock). Wer es
-# verpasst, etwa weil die Sitzung samt Browser endet: native-host.sh startet es beim nächsten
-# Browserstart wieder, solange $PENDING_FILE da ist.
+# install.sh --watch-prefs: einmal je Benutzer (flock) warten, bis ein Browser mit wartendem Profil
+# endet, dann einstellen. Solange $PENDING_FILE da ist, startet native-host.sh es wieder.
 if [ "${1:-}" = --watch-prefs ]; then
   exec 9>"${XDG_RUNTIME_DIR:-/tmp}/helium-workspaces-prefs.$UID.lock"
   flock -n 9 || exit 0
-  # Kommt der Helfer von einem neuen Schlüssel, ist die Erweiterung eben erst installiert, und der
-  # Browser hat sie womöglich noch nicht in Preferences geschrieben (das dauert bis zu 10 s)
+  # Nach einem neuen Schlüssel steht die Erweiterung womöglich noch nicht in Preferences (bis 10 s)
   grace=1
   while :; do
     [ -f "$PENDING_FILE" ] || exit 0
@@ -272,7 +248,7 @@ while [ $# -gt 0 ]; do
 done
 TOKEN="${TOKENS[0]:-}"
 
-# Fehlt ein Programm, abbrechen, bevor etwas geändert ist. qdbus6 heißt nicht überall so.
+# Fehlt ein Programm, abbrechen, bevor etwas geändert ist
 QDBUS=""
 for q in qdbus6 qdbus-qt6 qdbus; do
   command -v "$q" >/dev/null && { QDBUS="$q"; break; }
@@ -296,7 +272,7 @@ if [ ${#MISSING[@]} -gt 0 ]; then
   exit 1
 fi
 
-# Die eingetragenen Schlüssel stehen kommagetrennt in kwinrc. Ältere Fassungen trugen genau einen ein.
+# Die eingetragenen Schlüssel stehen kommagetrennt in kwinrc
 read_keys() {
   local k
   KEYS=()
@@ -312,10 +288,13 @@ invalid_key() {
     "Invalid key. Copy it in the extension under Export / import → \"Key for install.sh\"." >&2
   exit 1
 }
-# Erreicht qdbus KWin nicht, bricht das Skript hier ab, bevor etwas geändert ist.
-check_kwin() {
-  "$QDBUS" org.kde.KWin /Scripting org.kde.kwin.Scripting.isScriptLoaded helium-workspaces >/dev/null
-}
+# KWin-Skripting über D-Bus: $1 Methode, $2 (falls da) das Skript
+kwin() { "$QDBUS" org.kde.KWin /Scripting "org.kde.kwin.Scripting.$1" ${2:+"$2"}; }
+# Neu geladen übernimmt das Skript Schlüssel und Browserliste
+reload_kwin() { kwin unloadScript helium-workspaces >/dev/null; kwin start >/dev/null; }
+# Erreicht qdbus KWin nicht, bricht das Skript hier ab, bevor etwas geändert ist
+check_kwin() { kwin isScriptLoaded helium-workspaces >/dev/null; }
+kcfg() { kwriteconfig6 --file kwinrc --group "$@"; }
 
 if [ -n "$UPDATE" ]; then
   # Eine Version darf dabei stehen, Schlüssel und Browserliste nicht
@@ -324,8 +303,7 @@ if [ -n "$UPDATE" ]; then
     || { t "--update nimmt keine weiteren Angaben außer einer Version, Schlüssel und Browserliste bleiben wie eingetragen." \
            "--update takes no further arguments except a version, the key and the browser list stay as they are." >&2; exit 1; }
   check_kwin
-  # Bereinigt wie beim Eintragen: Leerzeichen oder leere Einträge, etwa von Hand in kwinrc,
-  # lehnte die geholte Fassung sonst als ungültigen Schlüssel ab (#294)
+  # Bereinigt wie beim Eintragen (#294)
   read_keys
   if [ -z "$UPDATE_VERSION" ] && [ -e "$DIR/.git" ]; then
     git -C "$DIR" pull --ff-only
@@ -338,8 +316,7 @@ if [ -n "$UPDATE" ]; then
         "Download failed ($RELEASES), nothing changed." >&2; exit 1
     fi
   fi
-  # Die eben geholte Fassung von install.sh richtet alles ein, sie kann neuer sein als diese
-  # HWS_NO_EXT: Auch ohne Schlüssel kein Eintrag unter External Extensions, das ist kein Aufruf von Hand
+  # Die geholte Fassung richtet alles ein; HWS_NO_EXT: kein Eintrag unter External Extensions
   HWS_NO_EXT=1 bash "$NEW/install.sh" ${KEYS[0]:+"$(join_keys)"} </dev/null
   if [ -f "$NEW/extension/manifest.json" ]; then
     VERSION="$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "$NEW/extension/manifest.json")"
@@ -364,15 +341,13 @@ if [ -n "$REMOVE" ]; then
   for k in "${KEYS[@]}"; do [ "$k" = "$TOKEN" ] || REST+=("$k"); done
   KEYS=("${REST[@]}")
   if [ ${#KEYS[@]} -gt 0 ]; then
-    kwriteconfig6 --file kwinrc --group Script-helium-workspaces --key token "$(join_keys)"
+    kcfg Script-helium-workspaces --key token "$(join_keys)"
   else
-    kwriteconfig6 --file kwinrc --group Script-helium-workspaces --key token --delete
+    kcfg Script-helium-workspaces --key token --delete
   fi
-  # Neu geladen holt das KWin-Skript die Ablagen mit diesem Schlüssel zurück in die Taskleiste,
-  # auch wenn es in den Systemeinstellungen deaktiviert war, wie bei der Installation
-  kwriteconfig6 --file kwinrc --group Plugins --key helium-workspacesEnabled true
-  "$QDBUS" org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript helium-workspaces >/dev/null
-  "$QDBUS" org.kde.KWin /Scripting org.kde.kwin.Scripting.start >/dev/null
+  # Neu geladen (auch wenn deaktiviert) holt das Skript die Ablagen dieses Schlüssels zurück
+  kcfg Plugins --key helium-workspacesEnabled true
+  reload_kwin
   if [ ${#KEYS[@]} -gt 0 ]; then
     t "Schlüssel ausgetragen. Noch eingetragen: $(join_keys)" "Key removed. Still set up: $(join_keys)"
   else
@@ -386,14 +361,11 @@ if [ -n "$UNINSTALL" ]; then
   [[ ${#TOKENS[@]} -eq 0 && -z "$SET_BROWSERS" ]] \
     || { t "--uninstall nimmt keine weiteren Angaben. Für einen einzelnen Schlüssel ./install.sh --remove <Schlüssel> ausführen." \
            "--uninstall takes no further arguments. To remove a single key, run ./install.sh --remove <key>." >&2; exit 1; }
-  # Erreicht qdbus KWin nicht, bricht das Skript hier ab, bevor etwas entfernt ist.
-  WAS_LOADED="$("$QDBUS" org.kde.KWin /Scripting org.kde.kwin.Scripting.isScriptLoaded helium-workspaces)"
+  WAS_LOADED="$(kwin isScriptLoaded helium-workspaces)"
   INSTALLED=""
   kpackagetool6 --type=KWin/Script -s helium-workspaces >/dev/null 2>&1 && INSTALLED=1
   if [ -n "$INSTALLED" ]; then
-    # Ohne Schlüssel neu geladen holt das KWin-Skript alle versteckten Ablagen zurück in die
-    # Taskleiste. Ältere Fassungen tun das nicht, deshalb zuerst die aus diesem Ordner.
-    # Erst das Paket aktualisieren, bevor Schlüssel oder Einstellungen angefasst werden.
+    # Ohne Schlüssel neu geladen holt das Skript alle Ablagen zurück; zuerst diese Fassung
     kpackagetool6 --type=KWin/Script -u "$DIR/kwin" >/dev/null
     OLD_TOKEN="$(kreadconfig6 --file kwinrc --group Script-helium-workspaces --key token)"
     OLD_ENABLED="$(kreadconfig6 --file kwinrc --group Plugins --key helium-workspacesEnabled)"
@@ -403,42 +375,34 @@ if [ -n "$UNINSTALL" ]; then
     restore_uninstall() {
       [ -n "$ROLLBACK" ] || return 0
       ROLLBACK=""
-      if [ -n "$OLD_TOKEN" ]; then
-        kwriteconfig6 --file kwinrc --group Script-helium-workspaces --key token "$OLD_TOKEN" || true
-      fi
+      [ -z "$OLD_TOKEN" ] || kcfg Script-helium-workspaces --key token "$OLD_TOKEN" || true
       if [ -n "$OLD_ENABLED" ]; then
-        kwriteconfig6 --file kwinrc --group Plugins --key helium-workspacesEnabled "$OLD_ENABLED" || true
+        kcfg Plugins --key helium-workspacesEnabled "$OLD_ENABLED" || true
       else
-        kwriteconfig6 --file kwinrc --group Plugins --key helium-workspacesEnabled --delete || true
+        kcfg Plugins --key helium-workspacesEnabled --delete || true
       fi
-      "$QDBUS" org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript helium-workspaces >/dev/null 2>&1 || true
-      if [ "$WAS_LOADED" = true ]; then
-        "$QDBUS" org.kde.KWin /Scripting org.kde.kwin.Scripting.start >/dev/null 2>&1 || true
-      fi
+      kwin unloadScript helium-workspaces >/dev/null 2>&1 || true
+      [ "$WAS_LOADED" != true ] || kwin start >/dev/null 2>&1 || true
     }
     trap restore_uninstall EXIT
-    kwriteconfig6 --file kwinrc --group Script-helium-workspaces --key token --delete
-    # Auch ein in den Systemeinstellungen deaktiviertes Skript, sonst lädt KWin es nicht
-    kwriteconfig6 --file kwinrc --group Plugins --key helium-workspacesEnabled true
-    # KWin führt das Skript erst kurz nach dem Laden aus, deshalb die Pause.
-    "$QDBUS" org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript helium-workspaces >/dev/null
-    "$QDBUS" org.kde.KWin /Scripting org.kde.kwin.Scripting.start >/dev/null
+    kcfg Script-helium-workspaces --key token --delete
+    # Auch ein deaktiviertes Skript; KWin führt es erst kurz nach dem Laden aus, dann entladen
+    kcfg Plugins --key helium-workspacesEnabled true
+    reload_kwin
     sleep 1
-    # Dann entladen, sonst läuft das Skript bis zum nächsten Start von KWin weiter
-    "$QDBUS" org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript helium-workspaces >/dev/null
+    kwin unloadScript helium-workspaces >/dev/null
     kpackagetool6 --type=KWin/Script -r helium-workspaces >/dev/null
     ROLLBACK=""
     trap - EXIT
   else
-    # Auch ohne Paket noch entladen, falls das Skript noch im laufenden KWin steckt
-    "$QDBUS" org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript helium-workspaces >/dev/null
-    kwriteconfig6 --file kwinrc --group Script-helium-workspaces --key token --delete
+    # Auch ohne Paket entladen, falls es noch im laufenden KWin steckt
+    kwin unloadScript helium-workspaces >/dev/null
+    kcfg Script-helium-workspaces --key token --delete
   fi
-  kwriteconfig6 --file kwinrc --group Plugins --key helium-workspacesEnabled --delete
-  kwriteconfig6 --file kwinrc --group Script-helium-workspaces --key browsers --delete
+  kcfg Plugins --key helium-workspacesEnabled --delete
+  kcfg Script-helium-workspaces --key browsers --delete
   for entry in "${BROWSER_DIRS[@]}"; do rm -f "$(host_manifest "$entry")"; done
-  # Host, KWin-Paket und Merkzettel für die Starteinstellung, die Sicherungen bleiben. Ein
-  # wartender Helfer (--watch-prefs) sieht danach nichts mehr zu tun und beendet sich.
+  # Host, KWin-Paket und Merkzettel; die Sicherungen bleiben, ein wartender Helfer endet
   rm -rf "$APP" "$PENDING_FILE" "$DONE"
   t "KWin-Skript entfernt." "KWin script removed."
   exit 0
@@ -461,19 +425,15 @@ fi
 check_kwin
 
 read_keys
-# Mehrere Schlüssel kommagetrennt, so gibt --update die eingetragenen weiter. Ohne Schlüssel bleiben
-# die eingetragenen, einen neuen schickt die Erweiterung beim Start an native-host.sh.
+# Mehrere Schlüssel kommagetrennt (so gibt --update sie weiter), ohne bleiben die eingetragenen
 if [ -n "$TOKEN" ]; then
   IFS=, read -ra NEW <<< "$TOKEN"
   for k in "${NEW[@]}"; do has_key "$k" || KEYS+=("$k"); done
 fi
 
-# install.sh, native-host.sh und das KWin-Skript nach $APP, von dort läuft der Host. Erst
-# daneben aufbauen, dann tauschen: Ein laufender native-host.sh liest weiter aus der alten
-# Datei, die nach mv nur ihren Namen verliert. Läuft install.sh schon von dort, bleibt alles.
+# Nach $APP: daneben aufbauen, dann tauschen (ein laufender Host liest die alte Datei weiter)
 if [ "$(cd -P "$DIR" && pwd)" != "$(mkdir -p "$APP" && cd -P "$APP" && pwd)" ]; then
-  # Eigene Namen je Lauf, falls zwei install.sh zugleich laufen; scheitert der Tausch, kommt
-  # der alte Stand zurück
+  # Eigene Namen je Lauf; scheitert der Tausch, kommt der alte Stand zurück
   APP_NEW="$(mktemp -d "$APP.new.XXXXXX")"
   APP_OLD="$APP.old.$$"
   cp -R "$DIR/install.sh" "$DIR/native-host.sh" "$DIR/kwin" "$APP_NEW/"
@@ -483,34 +443,29 @@ if [ "$(cd -P "$DIR" && pwd)" != "$(mkdir -p "$APP" && cd -P "$APP" && pwd)" ]; 
   rm -rf "$APP_OLD"
 fi
 
-# Erst nachsehen, ob das Paket da ist, damit ein Fehler beim Aktualisieren sichtbar bleibt,
-# statt in einem Installationsversuch mit irreführender Meldung zu enden
+# Erst nachsehen, ob das Paket da ist, damit ein Fehler beim Aktualisieren sichtbar bleibt
 if kpackagetool6 --type=KWin/Script -s helium-workspaces >/dev/null 2>&1; then
   kpackagetool6 --type=KWin/Script -u "$DIR/kwin" >/dev/null
 else
   kpackagetool6 --type=KWin/Script -i "$DIR/kwin" >/dev/null
 fi
-[ ${#KEYS[@]} -eq 0 ] || kwriteconfig6 --file kwinrc --group Script-helium-workspaces --key token "$(join_keys)"
+[ ${#KEYS[@]} -eq 0 ] || kcfg Script-helium-workspaces --key token "$(join_keys)"
 if [ -n "$SET_BROWSERS" ]; then
   if [ -n "$BROWSERS" ]; then
-    kwriteconfig6 --file kwinrc --group Script-helium-workspaces --key browsers "$BROWSERS"
+    kcfg Script-helium-workspaces --key browsers "$BROWSERS"
   else
-    kwriteconfig6 --file kwinrc --group Script-helium-workspaces --key browsers --delete
+    kcfg Script-helium-workspaces --key browsers --delete
   fi
 fi
-kwriteconfig6 --file kwinrc --group Plugins --key helium-workspacesEnabled true
-# Skript neu laden, damit es Schlüssel und Browserliste übernimmt
-"$QDBUS" org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript helium-workspaces >/dev/null
-"$QDBUS" org.kde.KWin /Scripting org.kde.kwin.Scripting.start >/dev/null
-[ "$("$QDBUS" org.kde.KWin /Scripting org.kde.kwin.Scripting.isScriptLoaded helium-workspaces)" = true ] \
+kcfg Plugins --key helium-workspacesEnabled true
+reload_kwin
+[ "$(kwin isScriptLoaded helium-workspaces)" = true ] \
   || { t "KWin-Skript wurde nicht geladen (Paket und kwinrc wurden bereits aktualisiert)." \
          "KWin script was not loaded (package and kwinrc were already updated)." >&2; exit 1; }
 # Überbleibsel älterer Versionen, die den Schlüssel als Datei abgelegt haben
 rm -f "$DIR/extension/token.js"
 
-# native-host.sh bei jedem Browser anmelden, den es auf diesem Gerät gibt, Helium auch, wenn es
-# installiert, aber noch nie gestartet ist. Der Pfad zeigt nach $APP, ein erneuter Aufruf (auch
-# --update) schreibt ihn neu. Sonderzeichen im Pfad für JSON maskieren.
+# native-host.sh bei jedem vorhandenen Browser anmelden (Helium auch, wenn nur installiert)
 HOST_PATH="$APP/native-host.sh"
 HOST_PATH="${HOST_PATH//\\/\\\\}"
 HOST_PATH="${HOST_PATH//\"/\\\"}"
@@ -522,43 +477,31 @@ for entry in "${BROWSER_DIRS[@]}"; do
     "$HOST_NAME" "$HOST_PATH" "$EXT_ID" "$STORE_ID" > "$manifest"
 done
 
-# Alte Einträge der Erweiterung: Wer vor 0.3.0 (ohne key im Manifest) über „Entpackte Erweiterung
-# laden“ installiert hat, behält nach dem Umstieg auf die feste ID unter extensions.settings einen
-# Eintrag mit der alten ID und demselben Ordner. Beim nächsten Start lädt Chromium dann keinen
-# der beiden, die Ablage-Seiten zeigen ERR_BLOCKED_BY_CLIENT. chrome://extensions zeigt keinen
-# davon, Entfernen geht dort also nicht. Läuft der Browser, schreibt er seine Einstellungen beim
-# Beenden zurück, dann nur ein Hinweis. Sonst entfernt python3 die Einträge samt Prüfsummen und
-# angehefteten Symbolen, ihre Tastenkürzel übernimmt die feste ID. Alles andere bleibt, wie es
-# ist. Chromium speichert den Ordner mit aufgelösten Symlinks.
+# Alte Einträge der Erweiterung (vor 0.3.0 entpackt geladen, alte ID, derselbe Ordner): Mit ihnen
+# lädt Chromium beim Start keinen der beiden (ERR_BLOCKED_BY_CLIENT), chrome://extensions zeigt
+# sie nicht. python3 entfernt sie samt Prüfsummen und Pins, bei laufendem Browser nur ein Hinweis.
+# Chromium speichert den Ordner mit aufgelösten Symlinks.
 EXT_DIR="$(cd -P "$DIR" && pwd)/extension"
 EXT_DIR_JSON="${EXT_DIR//\\/\\\\}"
 EXT_DIR_JSON="\"path\":\"${EXT_DIR_JSON//\"/\\\"}\""
 STALE_REMOVED=()
 STALE_RUNNING=()
 STALE_MANUAL=()
-for entry in "${BROWSER_DIRS[@]}"; do
-  dir="$CONFIG/${entry%%:*}"
-  for prefs in "$dir/Default/Preferences" "$dir"/Profile\ */Preferences; do
-    [ -f "$prefs" ] || continue
-    profile="${prefs%/Preferences}"
-    content="$(<"$prefs")"
-    [ ! -f "$profile/Secure Preferences" ] || content+="$(<"$profile/Secure Preferences")"
-    # Ein Eintrag mit diesem Ordner ist normal, ab zwei ist einer davon alt
-    rest="${content#*"$EXT_DIR_JSON"}"
-    [[ "$rest" != "$content" && "$rest" == *"$EXT_DIR_JSON"* ]] || continue
-    name="${entry#*:}: ${profile/#"$HOME"/\~}"
-    if browser_running "$dir"; then STALE_RUNNING+=("$name"); continue; fi
-    if ! command -v python3 >/dev/null; then STALE_MANUAL+=("$name"); continue; fi
-    # Geht etwas schief, etwa kein gültiges JSON, bleiben die Dateien unverändert, dann nur der Hinweis
-    if ! removed="$(python3 -I - "$profile" "$EXT_DIR" "$EXT_ID" 2>/dev/null <<'PY'
-import json, os, sys, tempfile
+stale_profile() {
+  local rest removed
+  # Ein Eintrag mit diesem Ordner ist normal, ab zwei ist einer davon alt
+  rest="${content#*"$EXT_DIR_JSON"}"
+  [[ "$rest" != "$content" && "$rest" == *"$EXT_DIR_JSON"* ]] || return 0
+  if browser_running "$dir"; then STALE_RUNNING+=("$name"); return 0; fi
+  if ! command -v python3 >/dev/null; then STALE_MANUAL+=("$name"); return 0; fi
+  # Geht etwas schief, etwa kein gültiges JSON, bleiben die Dateien unverändert
+  if ! removed="$(py "$profile" "$EXT_DIR" "$EXT_ID" <<'PY'
 profile, ext_dir, ext_id = sys.argv[1:]
 files = {}
 for name in ('Preferences', 'Secure Preferences'):
     f = os.path.join(profile, name)
     if os.path.isfile(f):
-        with open(f, encoding='utf-8') as h:
-            files[f] = json.load(h)
+        files[f] = load(f)
 def same(p):
     return isinstance(p, str) and os.path.isabs(p) and os.path.realpath(p) == os.path.realpath(ext_dir)
 stale = set()
@@ -579,12 +522,8 @@ for f, prefs in files.items():
             prefs.get('protection', {}).get('macs', {}).get('extensions', {}).get(macs, {}).pop(i, None)
     if isinstance(ext.get('pinned_extensions'), list):
         ext['pinned_extensions'] = [i for i in ext['pinned_extensions'] if i not in stale]
-    # Die Tastenkürzel des alten Eintrags gehen an die feste ID. Chromium vergibt die Kürzel aus
-    # dem Manifest nur beim Installieren oder Aktualisieren und nur, wenn sie frei sind. Beim
-    # Umstieg hatte der alte Eintrag sie noch, die feste ID ging leer aus, etwa bei Alt+W.
-    # Ein Befehl, für den die feste ID schon ein Kürzel hat, behält es. Der Schlüssel der Kürzel
-    # ist eindeutig, belegt ist es also nur durch den alten Eintrag. Medientasten tragen die
-    # ID im Schlüssel. extensions.commands hat keine Prüfsumme unter protection.macs.
+    # Die Tastenkürzel des alten Eintrags gehen an die feste ID (beim Umstieg ging sie leer aus),
+    # außer sie hat für den Befehl schon eines. Medientasten tragen die ID im Schlüssel.
     cmds = ext.get('commands')
     if isinstance(cmds, dict):
         bound = {v.get('command_name') for v in cmds.values() if isinstance(v, dict) and v.get('extension') == ext_id}
@@ -602,27 +541,17 @@ for f, prefs in files.items():
         ext['commands'] = kept
     if json.dumps(prefs, sort_keys=True) != before:
         changed.append((f, prefs))
-# Erst schreiben, wenn alles vorbereitet ist. Neue Datei mit Rechten 0600, auf Platte, dann ersetzen.
+# Erst schreiben, wenn alles vorbereitet ist
 for f, prefs in changed:
-    fd, tmp = tempfile.mkstemp(dir=profile, prefix='.' + os.path.basename(f) + '.', suffix='.tmp')
-    try:
-        with os.fdopen(fd, 'w', encoding='utf-8') as h:
-            json.dump(prefs, h, separators=(',', ':'), ensure_ascii=False)
-            h.flush()
-            os.fsync(h.fileno())
-        os.chmod(tmp, os.stat(f).st_mode & 0o7777)
-        os.replace(tmp, f)
-    except BaseException:
-        os.unlink(tmp)
-        raise
+    save(profile, f, prefs)
 print(' '.join(sorted(stale)))
 PY
 )"; then
-      STALE_MANUAL+=("$name"); continue
-    fi
-    [ -z "$removed" ] || STALE_REMOVED+=("$name ($removed)")
-  done
-done
+    STALE_MANUAL+=("$name"); return 0
+  fi
+  [ -z "$removed" ] || STALE_REMOVED+=("$name ($removed)")
+}
+for_profiles stale_profile
 if [ ${#STALE_REMOVED[@]} -gt 0 ]; then
   printf '\n'
   t "Alte Einträge der Erweiterung entfernt, sie hätten verhindert, dass der Browser sie beim Start lädt:" \
@@ -646,13 +575,10 @@ if [ ${#STALE_RUNNING[@]} -gt 0 ] || [ ${#STALE_MANUAL[@]} -gt 0 ]; then
   printf '\n'
 fi
 
-# Helium bekommt die Erweiterung aus dem Chrome Web Store, wenn sie in keinem Profil ist, sie
-# nicht schon eingetragen ist und niemand sie dort entfernt hat (Chromium merkt sich das unter
-# extensions.external_uninstalls). Gibt es Helium noch gar nicht als Ordner, dann nur, wenn es
-# installiert ist. Nur, wenn es jemand selbst aufruft, nicht mit einem Schlüssel über
-# native-host.sh, der Erweiterung in einem anderen Browser oder --update. Nicht aus einem Klon mit extension/: Wer daraus die entpackte Erweiterung
-# lädt, hätte sie sonst doppelt. Die Datei bleibt auch bei --uninstall liegen: Ohne sie entfernte
-# Helium die Erweiterung beim nächsten Start samt allen Workspaces.
+# Helium bekommt die Erweiterung aus dem Store, wenn sie in keinem Profil ist, nicht eingetragen und
+# nicht entfernt (external_uninstalls). Nur von Hand aufgerufen (nicht mit Schlüssel oder --update)
+# und nicht aus einem Klon mit extension/. Die Datei bleibt auch nach --uninstall: Ohne sie
+# entfernte Helium die Erweiterung samt allen Workspaces.
 EXT_ADDED=""
 helium_dir="$CONFIG/net.imput.helium"
 if [ -z "$TOKEN" ] && [ -z "${HWS_NO_EXT:-}" ] && [ ! -d "$DIR/extension" ] && [ ! -f "$(external_file net.imput.helium)" ] \
@@ -683,17 +609,15 @@ if [ ${#PREFS_FIXED[@]} -gt 0 ]; then
     "Set \"Continue where you left off\":"
   printf '  %s\n' "${PREFS_FIXED[@]}"
 fi
-# Ein neuer Schlüssel kommt von der Erweiterung in einem laufenden Browser, der sie womöglich
-# noch nicht in Preferences geschrieben hat: Dann wartet der Helfer kurz und sieht noch einmal
-# nach (eine nicht leere $PENDING_FILE).
+# Ein neuer Schlüssel kommt aus einem laufenden Browser, der die Erweiterung womöglich noch nicht in
+# Preferences hat: Der Helfer sieht kurz danach noch einmal nach (nicht leere $PENDING_FILE)
 NEW_KEY=""
 if [ -n "$TOKEN" ] && [ ${#PREFS_WAITING[@]} -eq 0 ] && command -v python3 >/dev/null; then
   for entry in "${BROWSER_DIRS[@]}"; do browser_running "$CONFIG/${entry%%:*}" && NEW_KEY=1 && break; done
 fi
 if [ ${#PREFS_WAITING[@]} -gt 0 ] || [ -n "$NEW_KEY" ]; then
   mkdir -p "$STATE" && printf '%s' "$NEW_KEY" > "$PENDING_FILE"
-  # Losgelöst, damit der Helfer weiterläuft, wenn install.sh oder native-host.sh endet. Ohne die
-  # Sperre von native-host.sh (fd 9), sonst hielte er sie, solange er wartet.
+  # Losgelöst, ohne die Sperre von native-host.sh (fd 9)
   if command -v setsid >/dev/null; then
     setsid -f bash "$APP/install.sh" --watch-prefs </dev/null >/dev/null 2>&1 9>&-
   else
@@ -708,30 +632,17 @@ if [ ${#PREFS_WAITING[@]} -gt 0 ]; then
   printf '  %s\n' "${PREFS_WAITING[@]}"
 fi
 
-# session.restore_on_startup ist 1 bei „Dort weitermachen, wo ich aufgehört habe“. Fehlt der
-# Wert, gilt der Standard „Neuer Tab“ (5). Die gleichnamigen Prüfsummen unter protection.macs
-# sind Zeichenketten und passen deshalb nicht auf das Muster. Profile ohne die Erweiterung
-# zählen nicht: Ihre Einstellungen unter extensions.settings stehen je nach Browser in
-# Preferences oder Secure Preferences, unter der festen ID oder der ID aus dem Store. Hinweis
-# nur noch für Profile, die install.sh nicht selbst einstellt: mit gewählten Startseiten, später
-# von Hand umgestellt oder ohne python3.
+# Hinweis für Profile mit der Erweiterung, die install.sh nicht selbst einstellt: restore_on_startup
+# nicht 1 (ohne Wert gilt 5); die gleichnamigen Prüfsummen sind Zeichenketten und passen nicht
 RESTORE_RE='"restore_on_startup":([0-9]+)'
 NOT_RESTORING=()
-for entry in "${BROWSER_DIRS[@]}"; do
-  dir="$CONFIG/${entry%%:*}"
-  for prefs in "$dir/Default/Preferences" "$dir"/Profile\ */Preferences; do
-    [ -f "$prefs" ] || continue
-    profile="${prefs%/Preferences}"
-    name="${entry#*:}: ${profile/#"$HOME"/\~}"
-    content="$(<"$prefs")"
-    secure=""
-    [ ! -f "$profile/Secure Preferences" ] || secure="$(<"$profile/Secure Preferences")"
-    [[ "$content$secure" == *"\"$EXT_ID\":{"* || "$content$secure" == *"\"$STORE_ID\":{"* ]] || continue
-    [[ "$content" =~ $RESTORE_RE && "${BASH_REMATCH[1]}" = 1 ]] && continue
-    [[ " ${PREFS_WAITING[*]} " != *" $name "* ]] || continue
-    NOT_RESTORING+=("$name")
-  done
-done
+restore_profile() {
+  [[ "$content" == *"\"$EXT_ID\":{"* || "$content" == *"\"$STORE_ID\":{"* ]] || return 0
+  [[ "$(<"$profile/Preferences")" =~ $RESTORE_RE && "${BASH_REMATCH[1]}" = 1 ]] && return 0
+  [[ " ${PREFS_WAITING[*]} " != *" $name "* ]] || return 0
+  NOT_RESTORING+=("$name")
+}
+for_profiles restore_profile
 if [ ${#NOT_RESTORING[@]} -gt 0 ]; then
   printf '\n'
   t "Achtung: In diesen Profilen ist die Erweiterung installiert, sie starten aber nicht mit" \

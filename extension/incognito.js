@@ -1,17 +1,7 @@
-// Inkognito (#250): Ob die Erweiterung in Inkognito-Fenstern läuft, entscheidet man unter
-// chrome://extensions mit „Im Inkognitomodus zulassen“, standardmäßig aus. Ist es an, läuft
-// wegen "incognito": "split" im Manifest eine zweite Instanz, die nur die Inkognito-Fenster
-// sieht und dort eigene Workspaces samt Ablagen führt.
-//
-// storage.local und storage.session teilt diese Instanz aber mit der normalen, und
-// storage.local liegt auf der Festplatte. Deshalb ersetzt diese Datei beide in der
-// Inkognito-Instanz durch deren eigene IndexedDB. Die sieht die normale Instanz nicht, und
-// Chromium löscht sie mit dem letzten Inkognito-Fenster: Inkognito-Tabs landen weder in der
-// Sicherung des Profils noch auf der Festplatte und sind weg, wenn Inkognito endet.
-//
-// Jede Inkognito-Sitzung beginnt mit den Workspaces des normalen Profils, ohne deren Tabs, und
-// mit dessen Schlüssel, damit das KWin-Skript auch die Inkognito-Ablagen versteckt. Änderungen
-// daran bleiben in der Inkognito-Sitzung.
+// Inkognito (#250): Mit „Im Inkognitomodus zulassen“ läuft ("incognito": "split") eine zweite
+// Instanz nur für Inkognito-Fenster. Sie teilt storage.* mit der normalen, deshalb ersetzt diese
+// Datei beides durch ihre eigene IndexedDB, die Chromium mit dem letzten Inkognito-Fenster löscht.
+// Jede Sitzung beginnt mit den Workspaces (ohne Tabs) und dem Schlüssel des normalen Profils.
 
 const INCOGNITO = !!chrome.extension?.inIncognitoContext;
 // Kanal, über den der Service Worker die Ablage-Seiten ihren Titel neu lesen lässt (core.js,

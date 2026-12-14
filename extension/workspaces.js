@@ -19,9 +19,7 @@ async function createWs(name) {
   return ws;
 }
 
-// „Workspace n“ mit der kleinsten Nummer ab 2, die noch kein Workspace als Namen hat. Die Anzahl
-// plus eins wäre nach einem Löschen schon vergeben, und Zusammenführen beim Import vereinigt
-// Workspaces mit gleichem Namen (#387)
+// „Workspace n“ mit der kleinsten freien Nummer ab 2 (#387)
 function freeName(workspaces) {
   const names = new Set(workspaces.map((w) => w.name));
   let n = 2;
@@ -52,18 +50,9 @@ async function reorderWs(ids) {
   await saveWorkspaces(next);
 }
 
-// Ein gelöschter Workspace bleibt samt seinen Tabs in 'deleted' (storage.local), bis zum
-// nächsten Löschen, bis „Rückgängig“ oder bis zum Browserstart.
-async function deleteWs(id) {
-  await deleteWorkspaces([id]);
-}
-
-// Löscht mehrere Workspaces in einem Zug, beim Ersetzen per Import alle alten: 'deleted' sammelt
-// sie, damit sich der ganze Vorgang zurücknehmen lässt. Sicherung, Liste und Menüs werden nur
-// einmal geschrieben, nicht für jeden Workspace (#303). Einer bleibt immer übrig.
-// saved: Sicherung je Workspace, die statt seiner Ablage gilt. Beim Ersetzen zeigt ein
-// übernommenes Hauptfenster schon einen neuen Workspace; die Tabs des alten stehen dann
-// nur in seinem Stand von vor der Übernahme, nicht in der übrig gebliebenen Ablage (#342).
+// Löscht mehrere Workspaces in einem Zug ('deleted' sammelt sie für „Rückgängig“), Sicherung, Liste
+// und Menüs einmal geschrieben (#303); einer bleibt immer. saved: Sicherung je Workspace, die
+// statt seiner Ablage gilt, beim Ersetzen per Import für übernommene Fenster (#342).
 async function deleteWorkspaces(ids, saved = new Map()) {
   await resumeSwitch();
   const cfg = await getConfig();
@@ -80,8 +69,7 @@ async function deleteWorkspaces(ids, saved = new Map()) {
     return (cfg.workspaces.slice(0, idx).findLast(keep) || cfg.workspaces.slice(idx).find(keep)).id;
   };
 
-  // Fenster, die einen davon zeigen, vorher wegwechseln
-  // Mehrere Wechsel, danach schließen Ablagen: Stummschalten über alle Fenster, auch bei Abbruch
+  // Fenster, die einen davon zeigen, vorher wegwechseln; danach über alle Fenster stummschalten
   setMuteHint(null);
   const s = await sess();
   for (const [winId, ws] of Object.entries(s.windowWs)) {
@@ -89,8 +77,7 @@ async function deleteWorkspaces(ids, saved = new Map()) {
   }
   const { stash } = await scan();
   const { backup } = await getBackup();
-  // Die Sicherung kann den Ablagen bis zu zwei Sekunden hinterherhinken: ihren Stand vor dem
-  // Schließen sichern. Nicht wiederhergestellte Einträge bleiben dabei erhalten.
+  // Die Sicherung kann bis zu 2 s hinterherhinken: den Stand der Ablagen vor dem Schließen sichern
   const wins = [...gone].map((id) => [id, stash.get(id)]).filter(([, w]) => w);
   const own = [...gone].filter((id) => saved.has(id));
   const fresh = wins.filter(([id]) => !saved.has(id));
@@ -106,12 +93,10 @@ async function deleteWorkspaces(ids, saved = new Map()) {
   const done = [...gone].filter((id) => !stash.has(id));
   let error;
   for (const [id, w] of wins) {
-    // Bis die Ablage geschlossen ist, stehen ihre Gruppen in 'pendingDelete'. Bricht das
-    // Löschen dazwischen ab, legt resumeDelete sie wieder an (#271).
+    // Bis die Ablage zu ist, stehen ihre Gruppen in 'pendingDelete' für resumeDelete (#271)
     const regroup = await ungroupAll(w, (groups) => chrome.storage.local.set({ pendingDelete: { windowId: w.id, groups } }));
     try {
-      // Nur ein schon geschlossenes Fenster gilt als Erfolg. Bliebe die Ablage offen, holte
-      // der nächste Abgleich sie als Workspace „Wiederhergestellt“ zurück.
+      // Nur ein geschlossenes Fenster gilt, sonst holte der Abgleich die Ablage zurück
       await whenIdle(() => chrome.windows.remove(w.id)).catch(async (err) => {
         if (GONE.test(err?.message || '')) return;
         await regroup();
@@ -143,10 +128,9 @@ async function deleteWorkspaces(ids, saved = new Map()) {
   if (error) throw error;
 }
 
-// Wurde das Löschen nach dem Aufheben der Gruppen abgebrochen und steht die Ablage noch,
-// bekommt sie ihre Gruppen zurück. Der Workspace bleibt dann, wie er war.
+// Wurde das Löschen nach dem Aufheben der Gruppen abgebrochen, bekommt die Ablage sie zurück
 async function resumeDelete() {
-  const { pendingDelete: p } = await chrome.storage.local.get('pendingDelete');
+  const p = await get1('local', 'pendingDelete');
   if (!p) return false;
   const w = (await chrome.windows.getAll({ populate: true })).find((x) => x.id === p.windowId);
   if (w) {
@@ -155,17 +139,14 @@ async function resumeDelete() {
     await regroup(w.id, p.groups.map((g) => ({ ...g, tabIds: g.tabIds.filter((id) => here.has(id)) })));
   }
   await chrome.storage.local.remove('pendingDelete');
-  // Solange der Vermerk stand, hat snapshot() nichts gesichert: Der Abgleich holt es nach
   return true;
 }
 
-// Holt die zuletzt gelöschten Workspaces an ihren alten Platz zurück. Ihre Tabs stehen in
-// der Sicherung und öffnen sich beim Wechseln dorthin. Ergibt die ID des ersten.
-// Ein Eintrag mit closed stammt vom Schließen eines von mehreren Fenstern (keepClosedWs): Sein
-// Workspace besteht noch und bekommt nur seine Tabs zurück, solange er leer ist. Seine leere
-// Ablage geht dafür zu, die Tabs stehen dann wie bei einem gelöschten in der Sicherung.
+// Holt die zuletzt gelöschten Workspaces an ihren alten Platz zurück (Tabs aus der Sicherung).
+// Ergibt die ID des ersten. Ein Eintrag mit closed (keepClosedWs) füllt seinen noch bestehenden,
+// leeren Workspace wieder; seine leere Ablage geht dafür zu.
 async function undoDelete() {
-  const { deleted } = await chrome.storage.local.get('deleted');
+  const deleted = await get1('local', 'deleted');
   if (!deleted?.length) return null;
   await resumeSwitch();
   const all = await collectAll();
@@ -179,15 +160,11 @@ async function undoDelete() {
     const pinnedFailed = [];
     for (const d of refill) {
       const i = list.findIndex((x) => x.ws.id === d.ws.id);
-      const failed = backup[d.ws.id]?.failed || [];
-      list[i] = { ...list[i], entries: [...tagGroups(savedOf(d.backup), 'a'), ...tagGroups(failed.filter((e) => !e.p), 'f')] };
+      list[i] = { ...list[i], entries: backupEntries(d.backup, backup[d.ws.id]?.failed || []) };
     }
     for (const d of adding) {
-      const b = d.backup || {};
-      const failed = b.failed || [];
-      const entries = [...tagGroups(savedOf(b), 'a'), ...tagGroups(failed.filter((e) => !e.p), 'f')];
-      list.splice(Math.min(d.index, list.length), 0, { ws: d.ws, entries });
-      pinnedFailed.push(...failed.filter((e) => e.p && e.url));
+      list.splice(Math.min(d.index, list.length), 0, { ws: d.ws, entries: backupEntries(d.backup || {}) });
+      pinnedFailed.push(...(d.backup?.failed || []).filter((e) => e.p && e.url));
     }
     const err = exchangeLimitError(
       buildExchange(list, [...all.pinned, ...pinnedFailed], chrome.runtime.getURL(''), await getSettings()),
@@ -208,8 +185,7 @@ async function undoDelete() {
     if (!failed?.length) delete backup[d.ws.id].failed;
     first = d.ws.id;
   }
-  // Rückwärts: Jeder Eintrag kennt seinen Platz in der Liste, wie sie vor ihm aussah.
-  // Gibt es den Workspace noch (Löschen abgebrochen), bleibt er, wie er ist.
+  // Rückwärts: Jeder Eintrag kennt seinen Platz, wie die Liste vor ihm aussah
   for (const d of adding) {
     cfg.workspaces.splice(Math.min(d.index, cfg.workspaces.length), 0, d.ws);
     backup[d.ws.id] = d.backup;
@@ -221,9 +197,8 @@ async function undoDelete() {
   return first;
 }
 
-// Ob „Rückgängig“ die Tabs eines geschlossenen Fensters noch zurückholen kann: Sein Workspace
-// besteht noch und ist leer, kein Fenster zeigt ihn, und seine Ablage hat keine Tabs. Hat etwa
-// Strg+Shift+T das Fenster samt Workspace zurückgeholt, gibt es nichts mehr zurückzunehmen.
+// Ob „Rückgängig“ die Tabs eines geschlossenen Fensters noch zurückholt: Sein Workspace besteht
+// noch, ist leer, und kein Fenster zeigt ihn
 function closedUndoable(d, cfg, s, stash, mains, backup) {
   if (!cfg.workspaces.some((w) => w.id === d.ws.id)) return false;
   const { sw, showing } = windowsOf(d.ws.id, s, stash, mains);
@@ -235,13 +210,10 @@ function undoable(deleted, cfg, s, stash, mains, backup) {
   return (deleted || []).filter((d) => !d.closed || closedUndoable(d, cfg, s, stash, mains, backup));
 }
 
-// Ein Fenster von mehreren wurde geschlossen, und kein anderes zeigt seinen Workspace: Dessen
-// Tabs sind bewusst weg. Hat seine Ablage keine Tabs, ist der Workspace danach leer. Ihr Stand
-// kommt dann wie beim Löschen in 'deleted', damit „Rückgängig“ im Popup sie bis zum Browserstart
-// zurückholt (#395). Vor snapshot() aufrufen: img ist das Abbild des Fensters, sonst gilt die
-// Sicherung von vor dem Schließen. Neue Tab-Seiten allein lohnen kein Rückgängig, ebenso wenig
-// ein Workspace, dessen Ablage noch zurückgestellte Tabs (later) nachgelegt bekommt. Ein älterer
-// Eintrag dieses Workspace gilt dann nicht mehr, sonst holte „Rückgängig“ einen überholten Stand zurück.
+// Eins von mehreren Fenstern ist zu und kein anderes zeigt seinen Workspace: Ist der danach leer,
+// kommt sein Stand (aus dem Abbild img, vor snapshot() aufrufen) wie beim Löschen in 'deleted' für
+// „Rückgängig“ (#395). Nicht für nur neue Tab-Seiten oder eine Ablage mit later; ein älterer
+// Eintrag des Workspace gilt dann nicht mehr.
 async function keepClosedWs(wsId, img, last, sw) {
   const cfg = await getConfig();
   const ws = cfg.workspaces.find((w) => w.id === wsId);
@@ -253,18 +225,15 @@ async function keepClosedWs(wsId, img, last, sw) {
   await forgetClosedWs([wsId]);
 }
 
-// Verwirft den Eintrag eines geschlossenen Fensters in 'deleted', wenn er zu einem dieser
-// Workspaces gehört, etwa weil Strg+Shift+T das Fenster zurückgeholt hat
+// Verwirft den Eintrag eines geschlossenen Fensters in 'deleted', der zu einem dieser Workspaces gehört
 async function forgetClosedWs(wsIds) {
-  const { deleted } = await chrome.storage.local.get('deleted');
+  const deleted = await get1('local', 'deleted');
   if (deleted?.some((d) => d.closed && wsIds.includes(d.ws.id))) await chrome.storage.local.remove('deleted');
 }
 
 async function clearBackup(wsId, keepLater = false) {
   const { backup } = await getBackup();
-  // Fehlgeschlagene Einträge waren nie in einem Fenster und bleiben für einen erneuten
-  // Versuch. Zurückgestellte gehen mit den Tabs, hinter denen sie angelegt worden wären.
-  // Mit keepLater bleiben sie: Dort ist nicht zu erkennen, ob es die Tabs davor je gab.
+  // failed bleibt für einen erneuten Versuch, later nur mit keepLater
   const { failed, later } = backup[wsId] || {};
   backup[wsId] = { stash: [], shown: [], ...(failed?.length ? { failed } : {}), ...(keepLater && later?.length ? { later } : {}) };
   await setLocal({ backup });

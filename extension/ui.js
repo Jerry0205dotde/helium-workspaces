@@ -1,72 +1,53 @@
-// Gemeinsame Helfer der Seiten (Popup, Export und Import). Braucht i18n.js und label.js.
+// Gemeinsame Helfer für Popup, Export und Import (braucht i18n.js und label.js).
+const $ = (id) => document.getElementById(id);
+const SETUP_CMD = 'curl -fsSL https://github.com/Jerry0205dotde/helium-workspaces/releases/latest/download/install.sh | bash';
+const send = (msg) => chrome.runtime.sendMessage(msg).then((r) => {
+  if (!r?.ok) throw new Error(r?.error || tr('error'));
+  return r.result;
+});
+const errorText = (err) => String(err?.message || err || '').replace(/^Error:\s*/, '');
+const when = (t) => new Date(t).toLocaleString(tr('lang'), { dateStyle: 'short', timeStyle: 'short' });
+const unloadLabel = (m) => (!m ? tr('unloadNever') : m < 60 ? tr('unloadMinutes', m) : m === 60 ? tr('unloadHour') : tr('unloadHours', m / 60));
 
-// Nachricht an die Hintergrundlogik; deren Fehler kommt als Error zurück
-const send = (msg) =>
-  chrome.runtime.sendMessage(msg).then((r) => {
-    if (!r?.ok) throw new Error(r?.error || tr('error'));
-    return r.result;
-  });
-
-function el(tag, cls, text) {
+function h(tag, props, ...children) {
   const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text !== undefined) e.textContent = text;
+  if (typeof props === 'string') { if (props) e.className = props; }
+  else if (props) for (const [k, v] of Object.entries(props)) {
+    if (v == null || v === false) continue;
+    if (k === 'class') { if (v) e.className = v; }
+    else if (k === 'style') for (const [sk, sv] of Object.entries(v)) e.style.setProperty(sk, sv);
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k.includes('-')) e.setAttribute(k, v);
+    else e[k] = v;
+  }
+  // Leere Kinder (auch 0 aus „n && …“) fallen weg
+  for (const c of children.flat()) if (c) e.append(c);
   return e;
 }
 
-// Farbiges Zeichen eines Workspace
-function badge(ws) {
-  const b = el('span', 'badge', wsLabel(ws));
-  b.style.background = ws.color;
+const badge = (ws, extra) => h('span', { class: 'badge', style: { background: ws.color }, ...extra }, wsLabel(ws));
+// Absatz mit anklickbaren Adressen (z. B. Anleitung in autoBackupNoHost)
+const linkedText = (cls, text) => h('p', cls, ...text.split(/(https:\/\/[^\s]*[^\s.,;:)])/).map((s, i) =>
+  (i % 2 ? h('a', { href: s, target: '_blank', rel: 'noopener' }, s) : s)));
+const setBox = (box, nodes) => ((box.hidden = !nodes?.length), box.replaceChildren(...(nodes || [])));
+const showError = (box, text, err, ...extra) => {
+  const d = errorText(err);
+  setBox(box, [h('p', 'msg', text), d && h('p', 'detail', d), ...extra].filter(Boolean));
+};
+const fillSelect = (sel, choices, label, value) => {
+  sel.replaceChildren(...choices.map((v) => h('option', { value: String(v) }, label(v))));
+  sel.value = String(value);
+};
+function bindCopy(b, getText) {
+  b.addEventListener('click', () => navigator.clipboard.writeText(typeof getText === 'function' ? getText() : getText)
+    .then(() => (b.textContent = tr('copied')), () => (b.textContent = tr('copyFailed'))));
   return b;
 }
-
-// Wert der Einstellung „Ablagen entladen nach“ in Minuten
-const unloadLabel = (m) => (!m ? tr('unloadNever') : m < 60 ? tr('unloadMinutes', m) : m === 60 ? tr('unloadHour') : tr('unloadHours', m / 60));
-
-// Fehlermeldung ohne das vorangestellte „Error:“
-const errorText = (err) => String(err?.message || err || '').replace(/^Error:\s*/, '');
-
-// Absatz, in dem Adressen anklickbar sind, etwa der Verweis auf die Anleitung in autoBackupNoHost
-function linkedText(cls, text) {
-  const p = el('p', cls);
-  // split mit Gruppe: Jeder zweite Teil ist eine Adresse
-  for (const [i, part] of text.split(/(https:\/\/[^\s]*[^\s.,;:)])/).entries()) {
-    if (i % 2 === 0) {
-      p.append(part);
-      continue;
-    }
-    const a = el('a', null, part);
-    a.href = part;
-    a.target = '_blank';
-    a.rel = 'noopener';
-    p.append(a);
-  }
-  return p;
-}
-
-// Ein Befehl, der alles einrichtet: install.sh des neuesten Releases holt KWin-Skript und
-// native-host.sh, trägt den Schlüssel ein und stellt den Browser ein. Er läuft aus jedem Ordner.
-const SETUP_CMD = 'curl -fsSL https://github.com/Jerry0205dotde/helium-workspaces/releases/latest/download/install.sh | bash';
-
-// Fertiger Befehl zum Kopieren, install.sh trägt den Schlüssel für das KWin-Skript ein. Das
-// Popup zeigt ihn nur mit angemeldetem native-host.sh, Exportieren / Importieren immer (#357).
-// Ergibt die Antwort auf token: den Schlüssel und ob native-host.sh angemeldet ist.
+// Fertiger Befehl zum Kopieren; Popup zeigt ihn nur mit native-host.sh, Transfer immer (#357)
 function showKey(value, copy) {
-  copy.addEventListener('click', () =>
-    navigator.clipboard.writeText(value.textContent).then(
-      () => (copy.textContent = tr('copied')),
-      () => (copy.textContent = tr('copyFailed')),
-    ));
+  bindCopy(copy, () => value.textContent);
   return send({ type: 'token' }).then(
-    (r) => {
-      value.textContent = `${SETUP_CMD} -s -- ${r.token}`;
-      copy.disabled = false;
-      return r;
-    },
-    (e) => {
-      value.textContent = tr('keyUnavailable', errorText(e));
-      return null;
-    },
+    (r) => ((value.textContent = `${SETUP_CMD} -s -- ${r.token}`), (copy.disabled = false), r),
+    (e) => ((value.textContent = tr('keyUnavailable', errorText(e))), null),
   );
 }

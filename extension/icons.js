@@ -25,23 +25,16 @@ function iconFor(ws) {
   return iconCache.get(key);
 }
 
-// Workspaces und gescheiterte Tabs, aus denen die Symbole entstehen. Bei Aktualisierungen
-// mehrerer Tabs einmal geladen und an setTabIcon übergeben.
+// Workspaces und gescheiterte Tabs für die Symbole, für mehrere Tabs einmal geladen
 async function iconSource() {
   const { workspaces, lastWs } = await getConfig();
   return { workspaces, lastWs, failed: await failedCounts() };
 }
 
-// Was zuletzt je Tab gesetzt wurde (Schlüssel aus Workspace, Farbe, Name, Emoji, Titel und
-// Plakette), damit ein Wechsel nur Tabs neu setzt, die etwas anderes tragen. Chromium behält
-// die Werte, wenn ein Tab das Fenster wechselt, und setzt sie nur beim Laden einer Seite
-// zurück; dann verwirft forgetTabIcon den Eintrag. Nach einem Neustart des Service Workers
-// ist die Map leer, und alles wird neu gesetzt.
+// Was zuletzt je Tab gesetzt wurde, damit ein Wechsel nur abweichende Tabs neu setzt. Chromium
+// setzt die Werte nur beim Laden einer Seite zurück (forgetTabIcon).
 const tabIconSet = new Map();
-
-function forgetTabIcon(tabId) {
-  tabIconSet.delete(tabId);
-}
+const forgetTabIcon = (tabId) => tabIconSet.delete(tabId);
 
 // Ohne tabId gilt die Einstellung für alle Tabs ohne eigene (siehe setGlobalIcon)
 async function setTabIcon(tabId, wsId, src) {
@@ -58,34 +51,27 @@ async function setTabIcon(tabId, wsId, src) {
   const prev = tabIconSet.get(tabId);
   if (prev?.key === key) return;
   const entry = { key, badge };
-  // Vor den Aufrufen eingetragen: Bei zwei Aufrufen kurz hintereinander gilt im Browser wie
-  // hier der spätere
+  // Vor den Aufrufen eingetragen: Bei zwei Aufrufen gilt hier wie im Browser der spätere
   tabIconSet.set(tabId, entry);
   const tab = tabId === undefined ? {} : { tabId };
   const setBadge = !prev || prev.badge !== badge;
-  // Mit Promise lehnt setIcon nicht ab, wenn der Tab inzwischen geschlossen ist, sondern
-  // meldet „Unchecked runtime.lastError: No tab with id“ unter chrome://extensions. Mit
-  // Callback, der lastError liest, bleibt der Fehler still.
+  // setIcon mit Callback, der lastError liest: Mit Promise meldete ein geschlossener Tab
+  // „Unchecked runtime.lastError“ unter chrome://extensions
+  const ok = (p) => p.then(() => true, () => false);
   const ops = [
-    new Promise((done) =>
-      chrome.action.setIcon({ ...tab, imageData: iconFor(ws) }, () => done(!chrome.runtime.lastError)),
-    ),
-    chrome.action.setTitle({ ...tab, title }).then(() => true, () => false),
+    new Promise((done) => chrome.action.setIcon({ ...tab, imageData: iconFor(ws) }, () => done(!chrome.runtime.lastError))),
+    ok(chrome.action.setTitle({ ...tab, title })),
   ];
   if (setBadge) {
-    ops.push(chrome.action.setBadgeText({ ...tab, text: badge }).then(() => true, () => false));
-    if (badge) ops.push(chrome.action.setBadgeBackgroundColor({ ...tab, color: '#dc2626' }).then(() => true, () => false));
+    ops.push(ok(chrome.action.setBadgeText({ ...tab, text: badge })));
+    if (badge) ops.push(ok(chrome.action.setBadgeBackgroundColor({ ...tab, color: '#dc2626' })));
   }
-  const ok = await Promise.all(ops);
   // Nicht gesetzt: beim nächsten Mal erneut versuchen
-  if (ok.includes(false) && tabIconSet.get(tabId) === entry) tabIconSet.delete(tabId);
+  if ((await Promise.all(ops)).includes(false) && tabIconSet.get(tabId) === entry) tabIconSet.delete(tabId);
 }
 
-// Chromium setzt Symbol, Titel und Plakette eines Tabs zurück, sobald er eine Seite
-// übernimmt; die Erweiterung setzt sie erst nach dem Laden neu. Bis dahin gilt die
-// Einstellung ohne tabId: der Workspace des zuletzt fokussierten Fensters (lastWs).
-// Diese Einstellung teilen sich die normale und die Inkognito-Instanz, deshalb setzt sie nur
-// die normale.
+// Bis ein Tab nach dem Laden sein Symbol bekommt, gilt die Einstellung ohne tabId (lastWs). Sie
+// teilen sich normale und Inkognito-Instanz, deshalb setzt sie nur die normale.
 async function setGlobalIcon(src) {
   if (INCOGNITO) return;
   src ??= await iconSource();
@@ -100,10 +86,7 @@ async function updateIcons(windowId, src, hint = null) {
 async function updateWindowIcons(windowId, src, hint = null) {
   const wsId = hint?.wsId ?? (await sess()).windowWs[windowId];
   if (!wsId) return;
-  // Entladene Tabs nicht: Sie laden neu, bevor sie etwas zeigen, und Chromium setzt dabei
-  // Symbol, Titel und Plakette zurück; onUpdated setzt sie nach dem Laden. Sonst setzte jede
-  // Welle beim Nachlegen die schon entladenen noch einmal, die beim Entladen eine neue ID
-  // bekommen (#389). Bis dahin gilt die Einstellung ohne tabId (setGlobalIcon)
+  // Entladene Tabs nicht: Sie laden vorher neu, dann setzt onUpdated sie (#389)
   const tabs = (hint?.tabs ?? (await chrome.tabs.query({ windowId }))).filter((t) => !t.discarded);
   await Promise.all(tabs.map((t) => setTabIcon(t.id, wsId, src)));
 }
