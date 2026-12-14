@@ -308,7 +308,7 @@ const MESSAGES = {
 };
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
-  (async () => MESSAGES[msg.type]?.(msg, sender))().then(
+  (async () => Object.hasOwn(MESSAGES, msg.type) ? MESSAGES[msg.type](msg, sender) : undefined)().then(
     (r) => reply({ ok: true, result: r }),
     (e) => reply({ ok: false, error: String(e) }),
   );

@@ -5,8 +5,8 @@
 //
 // Fenstertausch (#306): Verliert genau eine minimierte Ablage die Markierung (Kandidat) und erhält
 // kurz darauf ein sichtbares Fenster desselben Prozesses und Schlüssels sie, tauscht das Skript
-// beide an derselben Geometrie, Arbeitsfläche und Aktivität: Das alte wird unsichtbar entminimiert,
-// wartet auf den ersten frischen Frame bzw. die passende Größe und ersetzt das neue in einem Zug.
+// beide an derselben Geometrie, Arbeitsfläche und Aktivität: Das neue wird unsichtbar entminimiert,
+// wartet auf den ersten frischen Frame bzw. die passende Größe und ersetzt das alte in einem Zug.
 const PREFIX = "HWS-Ablage ";
 // Titel jeder Ablage, auch mit fremdem Schlüssel oder sichtbar gemacht ("HWS-Ablage · <Name>").
 // Nur solche Fenster holt das Skript zurück, nicht jedes mit "HWS-Ablage " im Titel (#188).

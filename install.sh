@@ -114,7 +114,7 @@ for_profiles() {
       name="${entry#*:}: ${profile/#"$HOME"/\~}"
       content="$(<"$prefs")"
       [ ! -f "$profile/Secure Preferences" ] || content+="$(<"$profile/Secure Preferences")"
-      "$@" || :
+      "$@"
     done
   done
 }

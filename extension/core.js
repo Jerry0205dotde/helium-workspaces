@@ -508,9 +508,6 @@ async function whenIdle(fn, tries = 15) {
 }
 
 const GONE = /no window with id/i; // ein Fenster, das es nicht mehr gibt
-const ignoreGone = (err) => {
-  if (!GONE.test(err?.message || '')) throw err;
-};
 
 // Hebt die Gruppen in w vor dem Schließen auf, sonst behielte Chromium sie als gespeicherte (#218).
 // before bekommt sie vorher (für ein Ende des Workers). Ergebnis: eine Funktion, die sie wieder anlegt.
