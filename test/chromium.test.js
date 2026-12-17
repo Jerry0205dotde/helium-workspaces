@@ -1354,7 +1354,7 @@ test('Echter Chromium: Export meldet Erfolg erst nach dem Speichern, einen verwe
   await b.sw('await chrome.tabs.create({ url: args[0] });', page);
   const inPage = (expression) =>
     b.withPage(page, async (s) => (await b.send('Runtime.evaluate', { expression, returnByValue: true }, s)).result.value);
-  await waitFor(async () => assert.equal(await inPage('document.readyState'), 'complete'));
+  await waitFor(async () => assert.equal(await inPage(`location.href === ${JSON.stringify(page)} && document.readyState === 'complete'`), true));
   // Klick auf Exportieren, dann warten, bis die Seite nicht mehr gesperrt ist
   const exportNow = async () => {
     await waitFor(async () => assert.equal(await inPage("document.getElementById('export').disabled"), false));
