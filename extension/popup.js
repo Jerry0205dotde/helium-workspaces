@@ -34,6 +34,7 @@ const load = async () => {
 function setBusy(text) {
   busy = !!text;
   controlsEl.disabled = busy;
+  if (busy && controlsEl.contains(document.activeElement)) document.activeElement.blur?.();
   controlsEl.setAttribute('aria-busy', String(busy));
   document.body.classList.toggle('busy', busy);
   $('status').textContent = text || '';
