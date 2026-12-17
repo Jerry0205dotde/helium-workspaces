@@ -30,7 +30,7 @@ Jedes normale Fenster zeigt genau einen Workspace. Die Tabs der anderen Workspac
 
 - [Helium](https://github.com/imputnet/helium-linux) unter Linux. Getestet mit Helium 0.22. Google Chrome und Chromium gehen auch, laut Manifest ab Version 139; regelmäßig getestet wird aber nur gegen das aktuelle Chrome Stable. Brave, Vivaldi und Microsoft Edge kennen `install.sh` und das KWin-Skript ebenfalls, getestet sind sie nicht. Andere Browser müssen erst in die Liste des KWin-Skripts, siehe [Google Chrome, Chromium und andere Browser](./docs/how-it-works.de.md#google-chrome-und-chromium).
 - KDE Plasma 6 mit KWin 6, unter Wayland oder X11. Andere Desktops verstecken die Ablage-Fenster nicht.
-- Für `install.sh`: `bash`, `sed`, `tr`, `tar` und `curl` oder `wget` sowie `kpackagetool6`, `kreadconfig6`, `kwriteconfig6` und `qdbus6`. Bei Arch heißen die Pakete `coreutils`, `tar`, `curl`, `kpackage`, `kconfig` und `qt6-tools`. Statt `qdbus6` nimmt `install.sh` auch `qdbus-qt6` (so bei Fedora) oder `qdbus`. Fehlt etwas, nennt `install.sh` die Programme und bricht ab, bevor es etwas ändert. Mit `python3` stellt `install.sh` außerdem den Start des Browsers ein (siehe unten) und entfernt einen alten Eintrag der Erweiterung aus der Zeit vor 0.3.0 (siehe [Probleme beheben](./docs/troubleshooting.de.md#nach-einem-neustart-ist-die-erweiterung-weg-und-ablagen-zeigen-err_blocked_by_client)). `git` braucht es nur für `./install.sh --update` in einem Klon des Repositorys.
+- Für `install.sh`: `bash`, `sed`, `tr`, `tar` und `curl` oder `wget` sowie `kpackagetool6`, `kreadconfig6`, `kwriteconfig6` und `qdbus6`. Bei Arch heißen die Pakete `coreutils`, `tar`, `curl`, `kpackage`, `kconfig` und `qt6-tools`. Statt `qdbus6` nimmt `install.sh` auch `qdbus-qt6` (so bei Fedora) oder `qdbus`. Fehlt etwas, nennt `install.sh` die Programme und bricht ab, bevor es etwas ändert. Mit `python3` stellt `install.sh` außerdem den Start des Browsers ein (siehe unten). `git` braucht es nur für `./install.sh --update` in einem Klon des Repositorys.
 - Eine laufende Plasma-Sitzung. `install.sh` lädt das Skript über den D-Bus dieser Sitzung direkt in KWin. Am sichersten in einem Terminal innerhalb der Sitzung starten.
 - Im Browser unter *Einstellungen → Beim Start* die Option **„Dort weitermachen, wo ich aufgehört habe“**. Mit einer anderen Starteinstellung stellt der Browser die Ablage-Fenster beim Start nicht wieder her. Die Erweiterung baut die Workspaces dann aus ihrer Sicherung neu auf, die Tabs laden dabei aber neu und verlieren ihren Verlauf (siehe [Was erhalten bleibt](./docs/usage.de.md#was-erhalten-bleibt)). `install.sh` stellt die Option in jedem Profil mit der Erweiterung einmalig selbst ein, solange dort noch der Standard „Neuer Tab“ gilt. Wer bestimmte Startseiten gewählt hat, behält sie; solche Profile nennt `install.sh` am Ende.
 
@@ -82,8 +82,6 @@ Die entpackte Erweiterung bekommt keine automatischen Updates. Helium lädt sie 
 1. Im Repository-Ordner `./install.sh --update` ausführen. Das führt `git pull --ff-only` aus und richtet alles ohne Rückfrage neu ein.
 2. In `chrome://extensions` bei „Workspaces für KDE Plasma“ auf **Neu laden** (Kreispfeil) klicken oder Helium neu starten. `install.sh` nennt am Ende die neue Version, das Popup zeigt sie unten rechts.
 
-Wer von Version 0.2.23 oder älter aktualisiert, braucht vorher einen Export: siehe [Umstieg auf die feste Erweiterungs-ID](./docs/updating.de.md#einmalig-umstieg-auf-die-feste-erweiterungs-id-ab-version-030).
-
 Die Erweiterung zum Aktualisieren nicht entfernen und neu hinzufügen. Beim Entfernen löscht Helium alle Workspaces und die Sicherung im Browser. Übrig bleiben die automatischen Sicherungen unter `~/.local/share/helium-workspaces/backups/` und eigene Exporte (siehe [Exportieren und importieren](./docs/usage.de.md#exportieren-und-importieren)).
 
 ## Benutzung
@@ -117,7 +115,7 @@ Rückgängig, Entladen, Export und Import, automatische Sicherung und was einen 
 ## Mehr
 
 - [Probleme beheben](./docs/troubleshooting.de.md): Ablage-Fenster in der Taskleiste, `install.sh` bricht ab, fehlende Tabs
-- [Aktualisieren und deinstallieren](./docs/updating.de.md): Umstieg auf die feste Erweiterungs-ID und alles entfernen, ohne dass Tabs unsichtbar weiterlaufen
+- [Aktualisieren und deinstallieren](./docs/updating.de.md): was beim Neuladen passiert und alles entfernen, ohne dass Tabs unsichtbar weiterlaufen
 - [So funktioniert's](./docs/how-it-works.de.md): Ablage-Fenster, der Schlüssel, Google Chrome, Chromium und andere Browser
 - [Mitmachen](./CONTRIBUTING.de.md): Tests, Versionen und der Aufbau des Codes
 - [Datenschutzerklärung](./PRIVACY.de.md): was die Erweiterung speichert, alles nur auf deinem Rechner

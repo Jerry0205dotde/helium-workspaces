@@ -34,18 +34,9 @@ Ein sichtbares Ablage-Fenster hat einen Titel wie `HWS-Ablage 3f9c… · Uni` un
 
 Zeigt die Workspace-Liste „… Tabs nicht wiederhergestellt“, konnte Helium diese Tabs nicht neu anlegen. **Erneut versuchen** wechselt in den Workspace und legt sie noch einmal an. Fehlen Tabs ohne diesen Hinweis, kurz warten. Die Zuordnung nach dem Start dauert bis zu 20 Sekunden.
 
-## Nach einem Neustart ist die Erweiterung weg und Ablagen zeigen `ERR_BLOCKED_BY_CLIENT`
-
-Zeigt ein Fenster nach dem Start „jchklfejnmfphkbcpnhdejmeoncejjbe ist gesperrt – Diese Seite wurde von Helium blockiert“ und fehlt das Symbol der Erweiterung, hat Helium sie beim Start nicht geladen. Ursache ist ein Eintrag mit der alten ID aus der Zeit vor 0.3.0, der auf denselben Ordner zeigt (siehe [Umstieg auf die feste Erweiterungs-ID](./updating.de.md#einmalig-umstieg-auf-die-feste-erweiterungs-id-ab-version-030)). In `chrome://extensions` taucht keiner der beiden auf.
-
-1. Die Ablage-Fenster mit der Fehlerseite **nicht schließen**, ihre Tabs gehören zu den Workspaces.
-2. Helium beenden.
-3. `./install.sh` im Repository-Ordner ausführen. Es meldet „Alte Einträge der Erweiterung entfernt“. Dafür braucht es `python3`. Läuft Helium noch, ändert es nichts und weist darauf hin.
-4. Helium starten. Die Erweiterung lädt wieder mit Workspaces, Sicherung und Schlüssel, die Ablagen werden wieder versteckt. Tastenkürzel des alten Eintrags wie <kbd>Alt</kbd>+<kbd>W</kbd> hat sie übernommen.
-
 ## <kbd>Alt</kbd>+<kbd>W</kbd> öffnet die Workspace-Liste nicht
 
-Chromium vergibt die Tastenkürzel aus `manifest.json` nur beim Installieren oder Aktualisieren der Erweiterung, und nur, wenn sie frei sind. Beim Umstieg auf die feste ID (ab 0.3.0) hatte der alte Eintrag <kbd>Alt</kbd>+<kbd>W</kbd> und <kbd>Alt</kbd>+<kbd>Q</kbd> noch, die Erweiterung ging deshalb leer aus. Hat eine ältere Fassung von `install.sh` den alten Eintrag entfernt, sind die Kürzel seitdem frei, gehören aber niemandem. Ebenso beim Umstieg auf die Version aus dem Chrome Web Store, solange die entpackte noch installiert ist. Fehlt direkt nach dem Installieren ein Kürzel, weist das Popup einmal darauf hin, **Tastenkürzel festlegen** öffnet `chrome://extensions/shortcuts`.
+Chromium vergibt die Tastenkürzel aus `manifest.json` nur beim Installieren oder Aktualisieren der Erweiterung, und nur, wenn sie frei sind. Beim Umstieg auf die Version aus dem Chrome Web Store, solange die entpackte noch installiert ist, sind <kbd>Alt</kbd>+<kbd>W</kbd> und <kbd>Alt</kbd>+<kbd>Q</kbd> deshalb schon vergeben. Fehlt direkt nach dem Installieren ein Kürzel, weist das Popup einmal darauf hin, **Tastenkürzel festlegen** öffnet `chrome://extensions/shortcuts`.
 
 - Unter `chrome://extensions/shortcuts` bei „Workspaces für KDE Plasma“ die Kürzel selbst festlegen, oder
 - bei der entpackten Erweiterung in `chrome://extensions` bei „Workspaces für KDE Plasma“ auf **Neu laden** klicken. Helium vergibt dabei die freien Kürzel nach, die nicht von Hand geändert wurden.

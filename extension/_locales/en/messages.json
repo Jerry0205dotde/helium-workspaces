@@ -1,854 +1,286 @@
 {
-  "lang": {
-    "message": "en"
-  },
-  "extName": {
-    "message": "Workspaces for KDE Plasma"
-  },
-  "extDescription": {
-    "message": "Workspaces for your tabs: several sets of tabs in the same window, switched without reloading."
-  },
-  "cmdOpen": {
-    "message": "Open the workspace list"
-  },
-  "cmdNext": {
-    "message": "Next workspace"
-  },
-  "cmdPrev": {
-    "message": "Previous workspace"
-  },
-  "cmdLast": {
-    "message": "Last used workspace"
-  },
-  "cmdSwitch": {
-    "message": "Switch to workspace"
-  },
-  "cmdMoveNext": {
-    "message": "Move tab to the next workspace"
-  },
-  "cmdMovePrev": {
-    "message": "Move tab to the previous workspace"
-  },
-  "cmdMove": {
-    "message": "Move tab to workspace"
-  },
-  "tabs_one": {
-    "message": "$1 tab"
-  },
-  "tabs_other": {
-    "message": "$1 tabs"
-  },
-  "workspaces_one": {
-    "message": "$1 workspace"
-  },
-  "workspaces_other": {
-    "message": "$1 workspaces"
-  },
-  "groups_one": {
-    "message": "$1 group"
-  },
-  "groups_other": {
-    "message": "$1 groups"
-  },
-  "tabGroups_one": {
-    "message": "$1 tab group"
-  },
-  "tabGroups_other": {
-    "message": "$1 tab groups"
-  },
-  "pinnedTabs_one": {
-    "message": "$1 pinned tab"
-  },
-  "pinnedTabs_other": {
-    "message": "$1 pinned tabs"
-  },
-  "pinnedTabsDative_one": {
-    "message": "$1 pinned tab"
-  },
-  "pinnedTabsDative_other": {
-    "message": "$1 pinned tabs"
-  },
-  "oldWorkspaces_one": {
-    "message": "$1 old workspace"
-  },
-  "oldWorkspaces_other": {
-    "message": "$1 old workspaces"
-  },
-  "tabsNotRestored_one": {
-    "message": "$1 tab not restored"
-  },
-  "tabsNotRestored_other": {
-    "message": "$1 tabs not restored"
-  },
-  "notRestoredTabs_one": {
-    "message": "$1 tab that was not restored"
-  },
-  "notRestoredTabs_other": {
-    "message": "$1 tabs that were not restored"
-  },
-  "closeTabs_one": {
-    "message": "Close $1 tab?"
-  },
-  "closeTabs_other": {
-    "message": "Close $1 tabs?"
-  },
-  "error": {
-    "message": "Error"
-  },
-  "newWorkspace": {
-    "message": "New workspace"
-  },
-  "openTransfer": {
-    "message": "Export / import"
-  },
-  "settings": {
-    "message": "Settings"
-  },
-  "shortcuts": {
-    "message": "Customize shortcuts"
-  },
-  "shortcutsTitle": {
-    "message": "Opens the browser's keyboard shortcuts page"
-  },
-  "muteStash": {
-    "message": "Mute stashes"
-  },
-  "muteStashTitle": {
-    "message": "Tabs in workspaces that are not shown play no sound"
-  },
-  "unloadAfter": {
-    "message": "Unload stashes after"
-  },
-  "unloadNever": {
-    "message": "never"
-  },
-  "unloadMinutes": {
-    "message": "$1 minutes"
-  },
-  "unloadHour": {
-    "message": "1 hour"
-  },
-  "unloadHours": {
-    "message": "$1 hours"
-  },
-  "keySummary": {
-    "message": "Key for install.sh"
-  },
-  "copy": {
-    "message": "Copy"
-  },
-  "copied": {
-    "message": "Copied"
-  },
-  "copyFailed": {
-    "message": "Failed"
-  },
-  "keyText": {
-    "message": "Normally the extension writes its key by itself. Only needed if the KWin script still does not hide the stash windows: copy the command and run it in a terminal."
-  },
-  "keyUnavailable": {
-    "message": "Not available: $1"
-  },
-  "popupHint": {
-    "message": "[1]–[9] or [↑] [↓] [Enter] switch"
-  },
-  "hintCycle": {
-    "message": "[$1] cycle"
-  },
-  "hintLast": {
-    "message": "[$1] back to the last one"
-  },
-  "hintMove": {
-    "message": "Right-click on a page: move tab"
-  },
-  "versionTitle": {
-    "message": "Version of the extension"
-  },
-  "reload": {
-    "message": "Reload"
-  },
-  "backupFailingSince": {
-    "message": "Backup failing since $1"
-  },
-  "backupFailingHint": {
-    "message": "If a window is lost, all changes since then are missing."
-  },
-  "storageFull": {
-    "message": "Extension storage $1% full"
-  },
-  "storageFullHint": {
-    "message": "Once it is full, it can no longer switch workspaces or reliably save tabs. Close tabs or windows you do not need."
-  },
-  "storageFullUpdate": {
-    "message": "From Chrome 112 on, the storage is ten times larger."
-  },
-  "storageTight": {
-    "message": "This browser gives the extension only $1 MB of storage"
-  },
-  "storageTightHint": {
-    "message": "With very many tabs it can fill up, and then it can no longer switch workspaces or reliably save tabs. From Chrome 112 on it is 10 MB, and this notice goes away."
-  },
-  "storageUsed": {
-    "message": "In use: $1%"
-  },
-  "colorBlue": {
-    "message": "Blue"
-  },
-  "colorRed": {
-    "message": "Red"
-  },
-  "colorGreen": {
-    "message": "Green"
-  },
-  "colorOrange": {
-    "message": "Orange"
-  },
-  "colorPurple": {
-    "message": "Purple"
-  },
-  "colorPink": {
-    "message": "Pink"
-  },
-  "colorTeal": {
-    "message": "Teal"
-  },
-  "colorGray": {
-    "message": "Gray"
-  },
-  "keyN": {
-    "message": "Key $1"
-  },
-  "otherWindow": {
-    "message": "other window"
-  },
-  "muteTitle": {
-    "message": "Mute"
-  },
-  "muteLabel": {
-    "message": "Mute “$1”"
-  },
-  "muting": {
-    "message": "Muting …"
-  },
-  "muteFailed": {
-    "message": "Could not mute the sound."
-  },
-  "unmuteTitle": {
-    "message": "Unmute"
-  },
-  "unmuteLabel": {
-    "message": "Unmute “$1”"
-  },
-  "unmuting": {
-    "message": "Unmuting …"
-  },
-  "unmuteFailed": {
-    "message": "Could not unmute the sound."
-  },
-  "moveTabTitle": {
-    "message": "Move the current tab here"
-  },
-  "moveTabsTitle": {
-    "message": "Move $1 selected tabs here"
-  },
-  "moveTabLabel": {
-    "message": "Move the current tab to “$1”"
-  },
-  "moveTabsLabel": {
-    "message": "Move $1 selected tabs to “$2”"
-  },
-  "movingTab": {
-    "message": "Moving tab …"
-  },
-  "movingTabs": {
-    "message": "Moving tabs …"
-  },
-  "moveTabFailed": {
-    "message": "Could not move the tab."
-  },
-  "moveTabsFailed": {
-    "message": "Could not move the tabs."
-  },
-  "edit": {
-    "message": "Edit"
-  },
-  "editLabel": {
-    "message": "Edit “$1”"
-  },
-  "retry": {
-    "message": "Try again"
-  },
-  "retryTitle": {
-    "message": "Switches to this workspace"
-  },
-  "discard": {
-    "message": "Discard"
-  },
-  "discardTitle": {
-    "message": "Remove the missing tabs from the backup"
-  },
-  "confirm": {
-    "message": "Sure?"
-  },
-  "restoring": {
-    "message": "Restoring tabs …"
-  },
-  "restoreFailed": {
-    "message": "Could not restore the tabs."
-  },
-  "discarding": {
-    "message": "Discarding …"
-  },
-  "discardFailed": {
-    "message": "Could not discard the tabs."
-  },
-  "emojiTitle": {
-    "message": "Emoji (empty = first letter)"
-  },
-  "emojiLabel": {
-    "message": "Emoji, empty for the first letter"
-  },
-  "name": {
-    "message": "Name"
-  },
-  "color": {
-    "message": "Color"
-  },
-  "moveUp": {
-    "message": "Move up"
-  },
-  "moveDown": {
-    "message": "Move down"
-  },
-  "delete": {
-    "message": "Delete"
-  },
-  "deleteLastTitle": {
-    "message": "The last workspace cannot be deleted"
-  },
-  "confirmDelete": {
-    "message": "Really delete?"
-  },
-  "deletedOne": {
-    "message": "Deleted “$1”"
-  },
-  "deletedMany": {
-    "message": "Deleted $1"
-  },
-  "undo": {
-    "message": "Undo"
-  },
-  "undoTitle": {
-    "message": "Brings back what was deleted, tabs included, until the browser restarts"
-  },
-  "undoing": {
-    "message": "Restoring …"
-  },
-  "undoFailed": {
-    "message": "Could not restore the deleted workspaces."
-  },
-  "forgetDeleted": {
-    "message": "Hide; afterwards the deletion can no longer be undone"
-  },
-  "closedOne": {
-    "message": "Closed the window of “$1”"
-  },
-  "undoClosedTitle": {
-    "message": "Brings the tabs of the closed window back to its workspace, until the browser restarts"
-  },
-  "undoClosedFailed": {
-    "message": "Could not restore the tabs of the closed window."
-  },
-  "forgetClosed": {
-    "message": "Hide; the tabs of the window can no longer be brought back afterwards"
-  },
-  "forgetFailed": {
-    "message": "Could not hide the notice."
-  },
-  "saving": {
-    "message": "Saving …"
-  },
-  "saveFailed": {
-    "message": "Could not save the change."
-  },
-  "settingFailed": {
-    "message": "Could not save the setting."
-  },
-  "deleting": {
-    "message": "Deleting workspace …"
-  },
-  "deleteFailed": {
-    "message": "Could not delete the workspace."
-  },
-  "reordering": {
-    "message": "Saving order …"
-  },
-  "reorderFailed": {
-    "message": "Could not change the order."
-  },
-  "switching": {
-    "message": "Switching workspace …"
-  },
-  "switchFailed": {
-    "message": "Could not switch the workspace."
-  },
-  "creating": {
-    "message": "Creating workspace …"
-  },
-  "createFailed": {
-    "message": "Could not create the workspace."
-  },
-  "opening": {
-    "message": "Opening …"
-  },
-  "openTransferFailed": {
-    "message": "Could not open export and import."
-  },
-  "loading": {
-    "message": "Loading …"
-  },
-  "loadFailed": {
-    "message": "Could not load the workspaces."
-  },
-  "transferTitle": {
-    "message": "Export and import workspaces"
-  },
-  "exportHeading": {
-    "message": "Export"
-  },
-  "exportText": {
-    "message": "Saves all workspaces with name, color, emoji, order, tabs and tab groups, the pinned tabs and the settings as a JSON file. Window IDs and the device key are left out."
-  },
-  "exportPlainText": {
-    "message": "The file contains the full addresses and titles of all tabs in plain text, including any access tokens or sharing and password reset links in them. Passing it on or syncing the Downloads folder passes those on too."
-  },
-  "exportButton": {
-    "message": "Save as file"
-  },
-  "importHeading": {
-    "message": "Import"
-  },
-  "importText": {
-    "message": "The file is checked completely first. Nothing changes until you confirm below."
-  },
-  "modesLegend": {
-    "message": "What should happen?"
-  },
-  "mergeName": {
-    "message": "Merge"
-  },
-  "mergeText": {
-    "message": "existing workspaces and tabs stay, nothing is closed."
-  },
-  "replaceName": {
-    "message": "Replace"
-  },
-  "replaceText": {
-    "message": "the existing workspaces are deleted and replaced by the ones from the file."
-  },
-  "importButton": {
-    "message": "Import"
-  },
-  "exporting": {
-    "message": "Exporting …"
-  },
-  "exportDone": {
-    "message": "Exported $1 with $2."
-  },
-  "exportDonePinned": {
-    "message": "Exported $1 with $2 and $3."
-  },
-  "exportFailed": {
-    "message": "Export failed: $1"
-  },
-  "exportStarted": {
-    "message": "Export started, waiting for the file to be saved …"
-  },
-  "exportCanceled": {
-    "message": "Saving was canceled, no file was created."
-  },
-  "exportInterrupted": {
-    "message": "The file was not saved ($1)."
-  },
-  "exportNotImportable": {
-    "message": "This file cannot be imported again as it is."
-  },
-  "fileValid": {
-    "message": "The file is valid: $1."
-  },
-  "fileValidDate": {
-    "message": "The file is valid: $1 (exported on $2)."
-  },
-  "pinnedPlan": {
-    "message": "Pinned tabs: $1 new"
-  },
-  "pinnedPlanSkip": {
-    "message": "Pinned tabs: $1 new, $2 already there"
-  },
-  "mergeById": {
-    "message": "same workspace"
-  },
-  "mergeByName": {
-    "message": "same name"
-  },
-  "mergeNew": {
-    "message": "“$1” is created ($2)."
-  },
-  "mergeNothing": {
-    "message": "“$1” ($2): all $3 already there, nothing to do."
-  },
-  "mergeAdd": {
-    "message": "“$1” ($2): $3 new."
-  },
-  "mergeAddSkip": {
-    "message": "“$1” ($2): $3 new, $4 already there."
-  },
-  "replaceDelete": {
-    "message": "Deletes $1 ($2) and closes $3."
-  },
-  "replaceDiscard": {
-    "message": "Discards $1."
-  },
-  "replaceCreate": {
-    "message": "Creates $1 from the file."
-  },
-  "replaceKeep": {
-    "message": "Keeps $1 in windows that match workspaces in the file open, with their history."
-  },
-  "replacePinned": {
-    "message": "Pinned tabs stay open, missing ones from the file are added."
-  },
-  "replaceUndo": {
-    "message": "Until the browser restarts, you can undo this in the popup."
-  },
-  "quoted": {
-    "message": "“$1”"
-  },
-  "checkingFile": {
-    "message": "Checking file …"
-  },
-  "fileTooLarge": {
-    "message": "The file is too large."
-  },
-  "fileRejected": {
-    "message": "This file cannot be imported. Nothing was changed."
-  },
-  "checkingCurrent": {
-    "message": "Checking current state …"
-  },
-  "confirmReplaceTabs": {
-    "message": "Close $1 and replace?"
-  },
-  "confirmReplace": {
-    "message": "Really replace?"
-  },
-  "importing": {
-    "message": "Importing …"
-  },
-  "resCreated": {
-    "message": "$1 created"
-  },
-  "resMerged": {
-    "message": "$1 extended"
-  },
-  "resAdded": {
-    "message": "$1 imported"
-  },
-  "resSkipped": {
-    "message": "$1 duplicates skipped"
-  },
-  "resPinned": {
-    "message": "$1 added"
-  },
-  "settingsPlan": {
-    "message": "Applies the settings: $1."
-  },
-  "settingsSame": {
-    "message": "The settings in the file already apply here."
-  },
-  "settingValue": {
-    "message": "$1: $2"
-  },
-  "settingOn": {
-    "message": "on"
-  },
-  "settingOff": {
-    "message": "off"
-  },
-  "resSettings": {
-    "message": "$1 applied"
-  },
-  "settings_one": {
-    "message": "$1 setting"
-  },
-  "settings_other": {
-    "message": "$1 settings"
-  },
-  "resRemoved": {
-    "message": "$1 with $2 removed"
-  },
-  "resKept": {
-    "message": "$1 kept open"
-  },
-  "importDone": {
-    "message": "Import complete: $1."
-  },
-  "importDoneFailed": {
-    "message": "Import complete: $1. $2 could not be opened, the popup lists them as “not restored”."
-  },
-  "importFailed": {
-    "message": "Import failed."
-  },
-  "stashHeading": {
-    "message": "Workspace stash"
-  },
-  "stashText": {
-    "message": "This hidden window belongs to the “Workspaces for KDE Plasma” extension. It holds the tabs of a workspace that is not shown right now. Please do not close it – use the workspace button in the toolbar to switch."
-  },
-  "defaultWorkspace": {
-    "message": "Default"
-  },
-  "recoveredWorkspace": {
-    "message": "Recovered"
-  },
-  "iconTitle": {
-    "message": "Workspace: $1"
-  },
-  "iconTitleMissing": {
-    "message": "Workspace: $1 – $2"
-  },
-  "iconTitleStorageFull": {
-    "message": "Extension storage almost full, tabs will soon no longer be saved"
-  },
-  "menuLink": {
-    "message": "Open link in workspace"
-  },
-  "menuMove": {
-    "message": "Move tab to workspace"
-  },
-  "menuMoveMarked": {
-    "message": "Move $1 selected tabs to workspace"
-  },
-  "menuTabMove": {
-    "message": "Move to workspace"
-  },
-  "menuGroup": {
-    "message": "Move group to workspace"
-  },
-  "unloadInvalid": {
-    "message": "Invalid time for unloading."
-  },
-  "importModeUnknown": {
-    "message": "Unknown kind of import."
-  },
-  "importReplaceUnconfirmed": {
-    "message": "Replacing closes tabs and has to be confirmed."
-  },
-  "exNotJson": {
-    "message": "The file is not valid JSON."
-  },
-  "exNotText": {
-    "message": "“$1” is missing or not text."
-  },
-  "exTooLong": {
-    "message": "“$1” is too long."
-  },
-  "exNotList": {
-    "message": "“$1” is missing or not a list."
-  },
-  "exBadUrl": {
-    "message": "“$1” is not a valid address."
-  },
-  "exJavascript": {
-    "message": "javascript: addresses are not imported."
-  },
-  "exOwnPage": {
-    "message": "Pages of the extension itself do not belong in the file."
-  },
-  "exNotExport": {
-    "message": "This is not an export file of Workspaces for KDE Plasma."
-  },
-  "exBadVersion": {
-    "message": "The version number of the format is missing or invalid."
-  },
-  "exNewerVersion": {
-    "message": "The file has format version $1, this extension only knows version $2."
-  },
-  "exNotObject": {
-    "message": "Entry is not an object."
-  },
-  "exNoWorkspaces": {
-    "message": "The file contains no workspaces."
-  },
-  "exTooManyWorkspaces": {
-    "message": "The file contains too many workspaces."
-  },
-  "exTooManyTabs": {
-    "message": "The file contains too many tabs."
-  },
-  "limitWorkspaces": {
-    "message": "At most $1 workspaces are allowed ($2 exceed the limit)."
-  },
-  "limitTabs": {
-    "message": "At most $1 tabs including pinned tabs are allowed ($2 exceed the limit)."
-  },
-  "limitSize": {
-    "message": "Export files may be at most $1 MiB."
-  },
-  "exBadColor": {
-    "message": "“$1” is not a color of the form #rrggbb."
-  },
-  "exBadId": {
-    "message": "“id” may only contain letters and digits."
-  },
-  "exDupId": {
-    "message": "The ID “$1” occurs more than once."
-  },
-  "exEmptyId": {
-    "message": "“id” is empty."
-  },
-  "exDupGroupId": {
-    "message": "The group ID “$1” occurs more than once."
-  },
-  "exBadGroupColor": {
-    "message": "“$1” is not a group color ($2)."
-  },
-  "exBadCollapsed": {
-    "message": "“collapsed” must be true or false."
-  },
-  "exUnknownGroup": {
-    "message": "Group “$1” is not listed under “groups”."
-  },
-  "exWherePinned": {
-    "message": "Pinned tab $1"
-  },
-  "exWhereWs": {
-    "message": "Workspace $1"
-  },
-  "exWhereWsNamed": {
-    "message": "Workspace $1 (“$2”)"
-  },
-  "exWhereGroup": {
-    "message": "$1, group $2"
-  },
-  "exWhereTab": {
-    "message": "$1, tab $2"
-  },
-  "workspaceName": {
-    "message": "Workspace"
-  },
-  "workspaceN": {
-    "message": "Workspace $1"
-  },
-  "autoHeading": {
-    "message": "Automatic backup"
-  },
-  "autoText": {
-    "message": "Regularly saves an export to $1 and keeps the last $2. The folder is outside of Downloads and the browser profile, each profile has its own. This way the workspaces survive even if the extension is removed or the profile breaks. This needs install.sh to be set up."
-  },
-  "autoPlainText": {
-    "message": "The backups also contain all addresses and titles in plain text, including access tokens and password reset links. Syncing or passing on the folder passes those on too."
-  },
-  "autoLabel": {
-    "message": "Frequency"
-  },
-  "autoNever": {
-    "message": "never"
-  },
-  "autoDaily": {
-    "message": "daily"
-  },
-  "autoWeekly": {
-    "message": "weekly"
-  },
-  "autoLast": {
-    "message": "Last on $1: $2"
-  },
-  "autoLastAt": {
-    "message": "Last on $1."
-  },
-  "autoFailed": {
-    "message": "Automatic backup on $1 failed"
-  },
-  "autoFailedHint": {
-    "message": "Details under Export / Import. The next backup will try again."
-  },
-  "autoBackupInvalid": {
-    "message": "Unknown interval for the automatic backup."
-  },
-  "autoBackupIncognito": {
-    "message": "Incognito workspaces are not backed up automatically, so incognito tabs never end up on disk. Export saves them on request."
-  },
-  "autoBackupNoHost": {
-    "message": "The helper program for the backup (native-host.sh) is not set up. See https://github.com/Jerry0205dotde/helium-workspaces#installation for how to set it up."
-  },
-  "autoBackupWriteFailed": {
-    "message": "The backup could not be written: $1"
-  },
-  "autoBackupHostFailed": {
-    "message": "native-host.sh rejected the backup ($1). Fix: run curl -fsSL https://github.com/Jerry0205dotde/helium-workspaces/releases/latest/download/install.sh | bash in a terminal."
-  },
-  "autoBackupTimeout": {
-    "message": "native-host.sh does not respond."
-  },
-  "setupHint": {
-    "message": "Stash windows and automatic backup are not set up yet"
-  },
-  "setupHintHow": {
-    "message": "Copy this command once and run it in a terminal. It sets everything up, there is nothing else to do afterwards:"
-  },
-  "setupHintHide": {
-    "message": "Don’t show this again"
-  },
-  "shortcutHint": {
-    "message": "These keyboard shortcuts are not set, usually because another extension already uses them: $1"
-  },
-  "shortcutHintSetup": {
-    "message": "Set shortcuts"
-  },
-  "shortcutHintHide": {
-    "message": "Not now"
-  },
-  "openShortcutsFailed": {
-    "message": "Could not open the keyboard shortcuts."
-  },
-  "backupNow": {
-    "message": "Back up now"
-  },
-  "backingUp": {
-    "message": "Backing up …"
-  },
-  "backupNowFailed": {
-    "message": "Could not start the backup."
-  },
-  "earlierText": {
-    "message": "Or choose an earlier state. On every browser start the extension keeps the state from before, the last three remain."
-  },
-  "earlierButton": {
-    "message": "Choose"
-  },
-  "earlierSummary": {
-    "message": "State from $1: $2."
-  },
-  "checkingEarlier": {
-    "message": "Checking earlier state …"
-  },
-  "earlierRejected": {
-    "message": "This state cannot be restored. Nothing was changed."
-  },
-  "earlierGone": {
-    "message": "This state no longer exists."
-  },
-  "kwinNotLoaded": {
-    "message": "The KWin script is not running"
-  },
-  "kwinKeyUnknown": {
-    "message": "The KWin script does not know this profile's key"
-  },
-  "kwinOutdated": {
-    "message": "The KWin script ($1) is older than the extension ($2)"
-  },
-  "kwinFixHint": {
-    "message": "The automatic repair did not work, so stashes show up in the taskbar and Alt+Tab. Copy this command and run it in a terminal, it sets everything up again:"
-  }
+  "lang": {"message": "en"},
+  "extName": {"message": "Workspaces for KDE Plasma"},
+  "extDescription": {"message": "Workspaces for your tabs: several sets of tabs in the same window, switched without reloading."},
+  "cmdOpen": {"message": "Open the workspace list"},
+  "cmdNext": {"message": "Next workspace"},
+  "cmdPrev": {"message": "Previous workspace"},
+  "cmdLast": {"message": "Last used workspace"},
+  "cmdSwitch": {"message": "Switch to workspace"},
+  "cmdMoveNext": {"message": "Move tab to the next workspace"},
+  "cmdMovePrev": {"message": "Move tab to the previous workspace"},
+  "cmdMove": {"message": "Move tab to workspace"},
+  "tabs_one": {"message": "$1 tab"},
+  "tabs_other": {"message": "$1 tabs"},
+  "workspaces_one": {"message": "$1 workspace"},
+  "workspaces_other": {"message": "$1 workspaces"},
+  "groups_one": {"message": "$1 group"},
+  "groups_other": {"message": "$1 groups"},
+  "tabGroups_one": {"message": "$1 tab group"},
+  "tabGroups_other": {"message": "$1 tab groups"},
+  "pinnedTabs_one": {"message": "$1 pinned tab"},
+  "pinnedTabs_other": {"message": "$1 pinned tabs"},
+  "pinnedTabsDative_one": {"message": "$1 pinned tab"},
+  "pinnedTabsDative_other": {"message": "$1 pinned tabs"},
+  "oldWorkspaces_one": {"message": "$1 old workspace"},
+  "oldWorkspaces_other": {"message": "$1 old workspaces"},
+  "tabsNotRestored_one": {"message": "$1 tab not restored"},
+  "tabsNotRestored_other": {"message": "$1 tabs not restored"},
+  "notRestoredTabs_one": {"message": "$1 tab that was not restored"},
+  "notRestoredTabs_other": {"message": "$1 tabs that were not restored"},
+  "closeTabs_one": {"message": "Close $1 tab?"},
+  "closeTabs_other": {"message": "Close $1 tabs?"},
+  "error": {"message": "Error"},
+  "newWorkspace": {"message": "New workspace"},
+  "openTransfer": {"message": "Export / import"},
+  "settings": {"message": "Settings"},
+  "shortcuts": {"message": "Customize shortcuts"},
+  "shortcutsTitle": {"message": "Opens the browser's keyboard shortcuts page"},
+  "muteStash": {"message": "Mute stashes"},
+  "muteStashTitle": {"message": "Tabs in workspaces that are not shown play no sound"},
+  "unloadAfter": {"message": "Unload stashes after"},
+  "unloadNever": {"message": "never"},
+  "unloadMinutes": {"message": "$1 minutes"},
+  "unloadHour": {"message": "1 hour"},
+  "unloadHours": {"message": "$1 hours"},
+  "keySummary": {"message": "Key for install.sh"},
+  "copy": {"message": "Copy"},
+  "copied": {"message": "Copied"},
+  "copyFailed": {"message": "Failed"},
+  "keyText": {"message": "Normally the extension writes its key by itself. Only needed if the KWin script still does not hide the stash windows: copy the command and run it in a terminal."},
+  "keyUnavailable": {"message": "Not available: $1"},
+  "popupHint": {"message": "[1]–[9] or [↑] [↓] [Enter] switch"},
+  "hintCycle": {"message": "[$1] cycle"},
+  "hintLast": {"message": "[$1] back to the last one"},
+  "hintMove": {"message": "Right-click on a page: move tab"},
+  "versionTitle": {"message": "Version of the extension"},
+  "reload": {"message": "Reload"},
+  "backupFailingSince": {"message": "Backup failing since $1"},
+  "backupFailingHint": {"message": "If a window is lost, all changes since then are missing."},
+  "storageFull": {"message": "Extension storage $1% full"},
+  "storageFullHint": {"message": "Once it is full, it can no longer switch workspaces or reliably save tabs. Close tabs or windows you do not need."},
+  "storageFullUpdate": {"message": "From Chrome 112 on, the storage is ten times larger."},
+  "storageTight": {"message": "This browser gives the extension only $1 MB of storage"},
+  "storageTightHint": {"message": "With very many tabs it can fill up, and then it can no longer switch workspaces or reliably save tabs. From Chrome 112 on it is 10 MB, and this notice goes away."},
+  "storageUsed": {"message": "In use: $1%"},
+  "colorBlue": {"message": "Blue"},
+  "colorRed": {"message": "Red"},
+  "colorGreen": {"message": "Green"},
+  "colorOrange": {"message": "Orange"},
+  "colorPurple": {"message": "Purple"},
+  "colorPink": {"message": "Pink"},
+  "colorTeal": {"message": "Teal"},
+  "colorGray": {"message": "Gray"},
+  "keyN": {"message": "Key $1"},
+  "otherWindow": {"message": "other window"},
+  "muteTitle": {"message": "Mute"},
+  "muteLabel": {"message": "Mute “$1”"},
+  "muting": {"message": "Muting …"},
+  "muteFailed": {"message": "Could not mute the sound."},
+  "unmuteTitle": {"message": "Unmute"},
+  "unmuteLabel": {"message": "Unmute “$1”"},
+  "unmuting": {"message": "Unmuting …"},
+  "unmuteFailed": {"message": "Could not unmute the sound."},
+  "moveTabTitle": {"message": "Move the current tab here"},
+  "moveTabsTitle": {"message": "Move $1 selected tabs here"},
+  "moveTabLabel": {"message": "Move the current tab to “$1”"},
+  "moveTabsLabel": {"message": "Move $1 selected tabs to “$2”"},
+  "movingTab": {"message": "Moving tab …"},
+  "movingTabs": {"message": "Moving tabs …"},
+  "moveTabFailed": {"message": "Could not move the tab."},
+  "moveTabsFailed": {"message": "Could not move the tabs."},
+  "edit": {"message": "Edit"},
+  "editLabel": {"message": "Edit “$1”"},
+  "retry": {"message": "Try again"},
+  "retryTitle": {"message": "Switches to this workspace"},
+  "discard": {"message": "Discard"},
+  "discardTitle": {"message": "Remove the missing tabs from the backup"},
+  "confirm": {"message": "Sure?"},
+  "restoring": {"message": "Restoring tabs …"},
+  "restoreFailed": {"message": "Could not restore the tabs."},
+  "discarding": {"message": "Discarding …"},
+  "discardFailed": {"message": "Could not discard the tabs."},
+  "emojiTitle": {"message": "Emoji (empty = first letter)"},
+  "emojiLabel": {"message": "Emoji, empty for the first letter"},
+  "name": {"message": "Name"},
+  "color": {"message": "Color"},
+  "moveUp": {"message": "Move up"},
+  "moveDown": {"message": "Move down"},
+  "delete": {"message": "Delete"},
+  "deleteLastTitle": {"message": "The last workspace cannot be deleted"},
+  "confirmDelete": {"message": "Really delete?"},
+  "deletedOne": {"message": "Deleted “$1”"},
+  "deletedMany": {"message": "Deleted $1"},
+  "undo": {"message": "Undo"},
+  "undoTitle": {"message": "Brings back what was deleted, tabs included, until the browser restarts"},
+  "undoing": {"message": "Restoring …"},
+  "undoFailed": {"message": "Could not restore the deleted workspaces."},
+  "forgetDeleted": {"message": "Hide; afterwards the deletion can no longer be undone"},
+  "closedOne": {"message": "Closed the window of “$1”"},
+  "undoClosedTitle": {"message": "Brings the tabs of the closed window back to its workspace, until the browser restarts"},
+  "undoClosedFailed": {"message": "Could not restore the tabs of the closed window."},
+  "forgetClosed": {"message": "Hide; the tabs of the window can no longer be brought back afterwards"},
+  "forgetFailed": {"message": "Could not hide the notice."},
+  "saving": {"message": "Saving …"},
+  "saveFailed": {"message": "Could not save the change."},
+  "settingFailed": {"message": "Could not save the setting."},
+  "deleting": {"message": "Deleting workspace …"},
+  "deleteFailed": {"message": "Could not delete the workspace."},
+  "reordering": {"message": "Saving order …"},
+  "reorderFailed": {"message": "Could not change the order."},
+  "switching": {"message": "Switching workspace …"},
+  "switchFailed": {"message": "Could not switch the workspace."},
+  "creating": {"message": "Creating workspace …"},
+  "createFailed": {"message": "Could not create the workspace."},
+  "opening": {"message": "Opening …"},
+  "openTransferFailed": {"message": "Could not open export and import."},
+  "loading": {"message": "Loading …"},
+  "loadFailed": {"message": "Could not load the workspaces."},
+  "transferTitle": {"message": "Export and import workspaces"},
+  "exportHeading": {"message": "Export"},
+  "exportText": {"message": "Saves all workspaces with name, color, emoji, order, tabs and tab groups, the pinned tabs and the settings as a JSON file. Window IDs and the device key are left out."},
+  "exportPlainText": {"message": "The file contains the full addresses and titles of all tabs in plain text, including any access tokens or sharing and password reset links in them. Passing it on or syncing the Downloads folder passes those on too."},
+  "exportButton": {"message": "Save as file"},
+  "importHeading": {"message": "Import"},
+  "importText": {"message": "The file is checked completely first. Nothing changes until you confirm below."},
+  "modesLegend": {"message": "What should happen?"},
+  "mergeName": {"message": "Merge"},
+  "mergeText": {"message": "existing workspaces and tabs stay, nothing is closed."},
+  "replaceName": {"message": "Replace"},
+  "replaceText": {"message": "the existing workspaces are deleted and replaced by the ones from the file."},
+  "importButton": {"message": "Import"},
+  "exporting": {"message": "Exporting …"},
+  "exportDone": {"message": "Exported $1 with $2."},
+  "exportDonePinned": {"message": "Exported $1 with $2 and $3."},
+  "exportFailed": {"message": "Export failed: $1"},
+  "exportStarted": {"message": "Export started, waiting for the file to be saved …"},
+  "exportCanceled": {"message": "Saving was canceled, no file was created."},
+  "exportInterrupted": {"message": "The file was not saved ($1)."},
+  "exportNotImportable": {"message": "This file cannot be imported again as it is."},
+  "fileValid": {"message": "The file is valid: $1."},
+  "fileValidDate": {"message": "The file is valid: $1 (exported on $2)."},
+  "pinnedPlan": {"message": "Pinned tabs: $1 new"},
+  "pinnedPlanSkip": {"message": "Pinned tabs: $1 new, $2 already there"},
+  "mergeById": {"message": "same workspace"},
+  "mergeByName": {"message": "same name"},
+  "mergeNew": {"message": "“$1” is created ($2)."},
+  "mergeNothing": {"message": "“$1” ($2): all $3 already there, nothing to do."},
+  "mergeAdd": {"message": "“$1” ($2): $3 new."},
+  "mergeAddSkip": {"message": "“$1” ($2): $3 new, $4 already there."},
+  "replaceDelete": {"message": "Deletes $1 ($2) and closes $3."},
+  "replaceDiscard": {"message": "Discards $1."},
+  "replaceCreate": {"message": "Creates $1 from the file."},
+  "replaceKeep": {"message": "Keeps $1 in windows that match workspaces in the file open, with their history."},
+  "replacePinned": {"message": "Pinned tabs stay open, missing ones from the file are added."},
+  "replaceUndo": {"message": "Until the browser restarts, you can undo this in the popup."},
+  "quoted": {"message": "“$1”"},
+  "checkingFile": {"message": "Checking file …"},
+  "fileTooLarge": {"message": "The file is too large."},
+  "fileRejected": {"message": "This file cannot be imported. Nothing was changed."},
+  "checkingCurrent": {"message": "Checking current state …"},
+  "confirmReplaceTabs": {"message": "Close $1 and replace?"},
+  "confirmReplace": {"message": "Really replace?"},
+  "importing": {"message": "Importing …"},
+  "resCreated": {"message": "$1 created"},
+  "resMerged": {"message": "$1 extended"},
+  "resAdded": {"message": "$1 imported"},
+  "resSkipped": {"message": "$1 duplicates skipped"},
+  "resPinned": {"message": "$1 added"},
+  "settingsPlan": {"message": "Applies the settings: $1."},
+  "settingsSame": {"message": "The settings in the file already apply here."},
+  "settingValue": {"message": "$1: $2"},
+  "settingOn": {"message": "on"},
+  "settingOff": {"message": "off"},
+  "resSettings": {"message": "$1 applied"},
+  "settings_one": {"message": "$1 setting"},
+  "settings_other": {"message": "$1 settings"},
+  "resRemoved": {"message": "$1 with $2 removed"},
+  "resKept": {"message": "$1 kept open"},
+  "importDone": {"message": "Import complete: $1."},
+  "importDoneFailed": {"message": "Import complete: $1. $2 could not be opened, the popup lists them as “not restored”."},
+  "importFailed": {"message": "Import failed."},
+  "stashHeading": {"message": "Workspace stash"},
+  "stashText": {"message": "This hidden window belongs to the “Workspaces for KDE Plasma” extension. It holds the tabs of a workspace that is not shown right now. Please do not close it – use the workspace button in the toolbar to switch."},
+  "defaultWorkspace": {"message": "Default"},
+  "recoveredWorkspace": {"message": "Recovered"},
+  "iconTitle": {"message": "Workspace: $1"},
+  "iconTitleMissing": {"message": "Workspace: $1 – $2"},
+  "iconTitleStorageFull": {"message": "Extension storage almost full, tabs will soon no longer be saved"},
+  "menuLink": {"message": "Open link in workspace"},
+  "menuMove": {"message": "Move tab to workspace"},
+  "menuMoveMarked": {"message": "Move $1 selected tabs to workspace"},
+  "menuTabMove": {"message": "Move to workspace"},
+  "menuGroup": {"message": "Move group to workspace"},
+  "unloadInvalid": {"message": "Invalid time for unloading."},
+  "importModeUnknown": {"message": "Unknown kind of import."},
+  "importReplaceUnconfirmed": {"message": "Replacing closes tabs and has to be confirmed."},
+  "exNotJson": {"message": "The file is not valid JSON."},
+  "exNotText": {"message": "“$1” is missing or not text."},
+  "exTooLong": {"message": "“$1” is too long."},
+  "exNotList": {"message": "“$1” is missing or not a list."},
+  "exBadUrl": {"message": "“$1” is not a valid address."},
+  "exJavascript": {"message": "javascript: addresses are not imported."},
+  "exOwnPage": {"message": "Pages of the extension itself do not belong in the file."},
+  "exNotExport": {"message": "This is not an export file of Workspaces for KDE Plasma."},
+  "exBadVersion": {"message": "The version number of the format is missing or invalid."},
+  "exNewerVersion": {"message": "The file has format version $1, this extension only knows version $2."},
+  "exNotObject": {"message": "Entry is not an object."},
+  "exNoWorkspaces": {"message": "The file contains no workspaces."},
+  "exTooManyWorkspaces": {"message": "The file contains too many workspaces."},
+  "exTooManyTabs": {"message": "The file contains too many tabs."},
+  "limitWorkspaces": {"message": "At most $1 workspaces are allowed ($2 exceed the limit)."},
+  "limitTabs": {"message": "At most $1 tabs including pinned tabs are allowed ($2 exceed the limit)."},
+  "limitSize": {"message": "Export files may be at most $1 MiB."},
+  "exBadColor": {"message": "“$1” is not a color of the form #rrggbb."},
+  "exBadId": {"message": "“id” may only contain letters and digits."},
+  "exDupId": {"message": "The ID “$1” occurs more than once."},
+  "exEmptyId": {"message": "“id” is empty."},
+  "exDupGroupId": {"message": "The group ID “$1” occurs more than once."},
+  "exBadGroupColor": {"message": "“$1” is not a group color ($2)."},
+  "exBadCollapsed": {"message": "“collapsed” must be true or false."},
+  "exUnknownGroup": {"message": "Group “$1” is not listed under “groups”."},
+  "exWherePinned": {"message": "Pinned tab $1"},
+  "exWhereWs": {"message": "Workspace $1"},
+  "exWhereWsNamed": {"message": "Workspace $1 (“$2”)"},
+  "exWhereGroup": {"message": "$1, group $2"},
+  "exWhereTab": {"message": "$1, tab $2"},
+  "workspaceName": {"message": "Workspace"},
+  "workspaceN": {"message": "Workspace $1"},
+  "autoHeading": {"message": "Automatic backup"},
+  "autoText": {"message": "Regularly saves an export to $1 and keeps the last $2. The folder is outside of Downloads and the browser profile, each profile has its own. This way the workspaces survive even if the extension is removed or the profile breaks. This needs install.sh to be set up."},
+  "autoPlainText": {"message": "The backups also contain all addresses and titles in plain text, including access tokens and password reset links. Syncing or passing on the folder passes those on too."},
+  "autoLabel": {"message": "Frequency"},
+  "autoNever": {"message": "never"},
+  "autoDaily": {"message": "daily"},
+  "autoWeekly": {"message": "weekly"},
+  "autoLast": {"message": "Last on $1: $2"},
+  "autoLastAt": {"message": "Last on $1."},
+  "autoFailed": {"message": "Automatic backup on $1 failed"},
+  "autoFailedHint": {"message": "Details under Export / Import. The next backup will try again."},
+  "autoBackupInvalid": {"message": "Unknown interval for the automatic backup."},
+  "autoBackupIncognito": {"message": "Incognito workspaces are not backed up automatically, so incognito tabs never end up on disk. Export saves them on request."},
+  "autoBackupNoHost": {"message": "The helper program for the backup (native-host.sh) is not set up. See https://github.com/Jerry0205dotde/helium-workspaces#installation for how to set it up."},
+  "autoBackupWriteFailed": {"message": "The backup could not be written: $1"},
+  "autoBackupHostFailed": {"message": "native-host.sh rejected the backup ($1). Fix: run curl -fsSL https://github.com/Jerry0205dotde/helium-workspaces/releases/latest/download/install.sh | bash in a terminal."},
+  "autoBackupTimeout": {"message": "native-host.sh does not respond."},
+  "setupHint": {"message": "Stash windows and automatic backup are not set up yet"},
+  "setupHintHow": {"message": "Copy this command once and run it in a terminal. It sets everything up, there is nothing else to do afterwards:"},
+  "setupHintHide": {"message": "Don’t show this again"},
+  "shortcutHint": {"message": "These keyboard shortcuts are not set, usually because another extension already uses them: $1"},
+  "shortcutHintSetup": {"message": "Set shortcuts"},
+  "shortcutHintHide": {"message": "Not now"},
+  "openShortcutsFailed": {"message": "Could not open the keyboard shortcuts."},
+  "backupNow": {"message": "Back up now"},
+  "backingUp": {"message": "Backing up …"},
+  "backupNowFailed": {"message": "Could not start the backup."},
+  "earlierText": {"message": "Or choose an earlier state. On every browser start the extension keeps the state from before, the last three remain."},
+  "earlierButton": {"message": "Choose"},
+  "earlierSummary": {"message": "State from $1: $2."},
+  "checkingEarlier": {"message": "Checking earlier state …"},
+  "earlierRejected": {"message": "This state cannot be restored. Nothing was changed."},
+  "earlierGone": {"message": "This state no longer exists."},
+  "kwinNotLoaded": {"message": "The KWin script is not running"},
+  "kwinKeyUnknown": {"message": "The KWin script does not know this profile's key"},
+  "kwinOutdated": {"message": "The KWin script ($1) is older than the extension ($2)"},
+  "kwinFixHint": {"message": "The automatic repair did not work, so stashes show up in the taskbar and Alt+Tab. Copy this command and run it in a terminal, it sets everything up again:"}
 }

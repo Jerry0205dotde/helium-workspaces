@@ -1,0 +1,41 @@
+/* Gemeinsame Stile für Popup und Export-/Importseite */
+:root {
+  --bg: #fff;
+  --fg: #1f1f1f;
+  --muted: #6b6b6b;
+  --hover: #f0f0f0;
+  --border: #ddd;
+  --danger: #d33;
+  --on-fill: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #2b2b2b;
+    --fg: #ececec;
+    --muted: #b0b0b0;
+    --hover: #383838;
+    --border: #444;
+    --danger: #ff6b6b;
+    --on-fill: #1a1a1a;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 13px/1.35 system-ui, sans-serif; }
+ul { list-style: none; padding: 0; }
+.btn {
+  border: 1px solid var(--border); background: transparent; color: var(--fg);
+  border-radius: 6px; padding: 4px 9px; cursor: pointer; font: inherit;
+}
+.btn:hover { background: var(--hover); }
+.error, .warning { padding: 8px; border: 1px solid var(--danger); border-radius: 8px; }
+:is(.error, .warning) .msg { font-weight: 600; }
+.error .msg { color: var(--danger); }
+:is(.error, .warning) .detail { color: var(--muted); overflow-wrap: anywhere; }
+.detail a { color: inherit; }
+.key-line, .cmd-line { display: flex; align-items: center; gap: 6px; }
+:is(.key-line, .cmd-line) code { flex: 1; min-width: 0; overflow-wrap: anywhere; user-select: all; }
+.badge { flex: none; display: grid; place-items: center; color: #fff; font-weight: 600; }
+.name, .undo-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meta { color: var(--muted); white-space: nowrap; }
+.setting select { padding: 3px 6px; border: 1px solid var(--border); border-radius: 6px; color: var(--fg); font: inherit; }

@@ -653,134 +653,7 @@ test('Installation findet die Erweiterung auch in Secure Preferences', { skip: !
   assert.deepEqual(listedAfter(r.stdout, FIXED_DE), ['Google Chrome: ~/.config/google-chrome/Default']);
 });
 
-// Wie nach dem Umstieg auf die feste ID (vor 0.3.0 per „Entpackte Erweiterung laden“
-// installiert): neben der Erweiterung ein Eintrag mit der alten ID und demselben Ordner, mit
-// Prüfsummen, angeheftetem Symbol und Tastenkürzel. Alt+W hat der alte Eintrag, die feste ID
-// ging beim Umstieg leer aus. Dazu eine fremde entpackte Erweiterung.
-const OLD_ID = 'jeldohdpfhofdjhhbcagheekejmgllgi';
 const OTHER_ID = 'abcdefghijklmnopabcdefghijklmnop';
-const stalePrefs = (extDir) =>
-  JSON.stringify({
-    extensions: {
-      settings: {
-        [EXT_ID]: { location: 4, path: extDir },
-        [OLD_ID]: { location: 4, path: extDir, creation_flags: 38 },
-        [OTHER_ID]: { location: 4, path: '/anderswo/extension' },
-      },
-      pinned_extensions: [OLD_ID, OTHER_ID, EXT_ID],
-      commands: {
-        'linux:Alt+W': { command_name: '_execute_action', extension: OLD_ID },
-        'linux:Alt+Shift+Up': { command_name: 'prev-workspace', extension: EXT_ID },
-      },
-    },
-    protection: {
-      macs: {
-        extensions: {
-          settings: { [EXT_ID]: 'A', [OLD_ID]: 'B', [OTHER_ID]: 'C' },
-          settings_encrypted_hash: { [EXT_ID]: 'a', [OLD_ID]: 'b', [OTHER_ID]: 'c' },
-        },
-        session: { restore_on_startup: '81940185F7F78D0317AB3741FA4A2839' },
-      },
-    },
-    session: { restore_on_startup: 1 },
-  });
-
-test('Installation entfernt den alten Eintrag der Erweiterung mit demselben Ordner', { skip: !hasPython && 'python3 fehlt' }, () => {
-  const r = run([TOKEN], { profiles: { 'net.imput.helium/Default': stalePrefs(path.join(ROOT, 'extension')) } });
-  assert.equal(r.status, 0, r.stderr);
-  assert.equal(
-    r.stdout,
-    '\nAlte Einträge der Erweiterung entfernt, sie hätten verhindert, dass der Browser sie beim Start lädt:\n' +
-      `  Helium: ~/.config/net.imput.helium/Default (${OLD_ID})\n\n${DONE_DE}`,
-  );
-  const p = JSON.parse(r.profiles['net.imput.helium/Default']);
-  assert.deepEqual(Object.keys(p.extensions.settings), [EXT_ID, OTHER_ID]);
-  assert.deepEqual(p.extensions.pinned_extensions, [OTHER_ID, EXT_ID]);
-  // Alt+W hatte beim Umstieg noch der alte Eintrag, die feste ID übernimmt es
-  assert.deepEqual(p.extensions.commands, {
-    'linux:Alt+W': { command_name: '_execute_action', extension: EXT_ID },
-    'linux:Alt+Shift+Up': { command_name: 'prev-workspace', extension: EXT_ID },
-  });
-  assert.deepEqual(p.protection.macs.extensions, { settings: { [EXT_ID]: 'A', [OTHER_ID]: 'C' }, settings_encrypted_hash: { [EXT_ID]: 'a', [OTHER_ID]: 'c' } });
-  assert.deepEqual(p.session, { restore_on_startup: 1 });
-});
-
-test('Ein Kürzel des alten Eintrags geht nicht an die feste ID, wenn sie für den Befehl schon eins hat', { skip: !hasPython && 'python3 fehlt' }, () => {
-  const p = JSON.parse(stalePrefs(path.join(ROOT, 'extension')));
-  Object.assign(p.extensions.commands, {
-    'linux:Alt+Shift+K': { command_name: 'prev-workspace', extension: OLD_ID, global: false },
-    // Medientasten tragen die ID der Erweiterung im Schlüssel
-    [`linux:MediaNextTrack:${OLD_ID}`]: { command_name: 'next-workspace', extension: OLD_ID, global: false },
-    'linux:Alt+Shift+D': { command_name: 'addSite', extension: OTHER_ID, global: false },
-  });
-  const r = run([TOKEN], { profiles: { 'net.imput.helium/Default': JSON.stringify(p) } });
-  assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(JSON.parse(r.profiles['net.imput.helium/Default']).extensions.commands, {
-    'linux:Alt+W': { command_name: '_execute_action', extension: EXT_ID },
-    'linux:Alt+Shift+Up': { command_name: 'prev-workspace', extension: EXT_ID },
-    [`linux:MediaNextTrack:${EXT_ID}`]: { command_name: 'next-workspace', extension: EXT_ID, global: false },
-    'linux:Alt+Shift+D': { command_name: 'addSite', extension: OTHER_ID, global: false },
-  });
-});
-
-test('Läuft der Browser, bleibt der alte Eintrag und install.sh weist darauf hin', { skip: !hasPython && 'python3 fehlt' }, () => {
-  const before = stalePrefs(path.join(ROOT, 'extension'));
-  const r = run([TOKEN], {
-    profiles: { 'net.imput.helium/Default': before },
-    // Wie Chromium: SingletonLock zeigt auf <Rechner>-<PID> eines laufenden Prozesses
-    setup: (dir) => {
-      fs.symlinkSync(`${os.hostname()}-${process.pid}`, path.join(dir, 'home/.config/net.imput.helium/SingletonLock'));
-      return INSTALL;
-    },
-  });
-  assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /^\nAchtung: In diesen Profilen steht noch ein alter Eintrag der Erweiterung \(alte ID, derselbe Ordner\):\n {2}Helium: ~\/\.config\/net\.imput\.helium\/Default\n/);
-  assert.match(r.stdout, /Abhilfe: den Browser beenden und \.\/install\.sh erneut ausführen, die Schlüssel bleiben\.\n\n/);
-  assert.ok(r.stdout.endsWith(DONE_DE), r.stdout);
-  assert.deepEqual(r.profiles['net.imput.helium/Default'], before);
-});
-
-test('Liegt das Repository hinter einem Symlink, findet install.sh den alten Eintrag trotzdem', { skip: !hasPython && 'python3 fehlt' }, () => {
-  // Chromium speichert den Ordner mit aufgelösten Symlinks, etwa /var/home statt /home
-  const r = run([TOKEN], {
-    profiles: { 'net.imput.helium/Default': stalePrefs(path.join(fs.realpathSync(ROOT), 'extension')) },
-    setup: (dir) => {
-      fs.symlinkSync(ROOT, path.join(dir, 'link'));
-      return path.join(dir, 'link', 'install.sh');
-    },
-  });
-  assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /^\nAlte Einträge der Erweiterung entfernt/);
-  assert.deepEqual(Object.keys(JSON.parse(r.profiles['net.imput.helium/Default']).extensions.settings), [EXT_ID, OTHER_ID]);
-});
-
-test('Ohne die feste ID bleibt der Eintrag mit der alten ID, das Profil ist noch nicht umgestiegen', { skip: !hasPython && 'python3 fehlt' }, () => {
-  const p = JSON.parse(stalePrefs(path.join(ROOT, 'extension')));
-  delete p.extensions.settings[EXT_ID];
-  const before = JSON.stringify(p);
-  const r = run([TOKEN], {
-    profiles: { 'net.imput.helium/Default': before },
-    // Derselbe Eintrag auch in Secure Preferences, so steht der Ordner zweimal in den Dateien
-    setup: (dir) => {
-      fs.writeFileSync(path.join(dir, 'home/.config/net.imput.helium/Default/Secure Preferences'), JSON.stringify({ extensions: { settings: { [OLD_ID]: p.extensions.settings[OLD_ID] } } }));
-      return INSTALL;
-    },
-  });
-  assert.equal(r.status, 0, r.stderr);
-  assert.equal(r.stdout, DONE_DE);
-  assert.deepEqual(r.profiles['net.imput.helium/Default'], before);
-});
-
-test('Ohne alten Eintrag bleiben die Einstellungen unverändert', () => {
-  const ext = path.join(ROOT, 'extension');
-  const p = JSON.parse(stalePrefs(ext));
-  delete p.extensions.settings[OLD_ID];
-  const profiles = { 'net.imput.helium/Default': JSON.stringify(p) };
-  const r = run([TOKEN], { profiles });
-  assert.equal(r.status, 0, r.stderr);
-  assert.equal(r.stdout, DONE_DE);
-  assert.deepEqual(r.profiles, profiles);
-});
 
 test('Installation gibt keinen Hinweis ohne Browserprofile', () => {
   const r = run([TOKEN]);
@@ -818,21 +691,17 @@ const ENABLE_AND_RELOAD = [
 const writeToken = (token) => `kwriteconfig6 --file kwinrc --group Script-helium-workspaces --key token ${token}`;
 const writeBrowsers = (list) => `kwriteconfig6 --file kwinrc --group Script-helium-workspaces --key browsers ${list}`;
 
-// install.sh samt kwin/ und extension/token.js einer älteren Version in einem eigenen Ordner,
-// damit sich prüfen lässt, ob token.js verschwindet
 function copy(dir) {
   const repo = path.join(dir, 'repo');
   fs.mkdirSync(path.join(repo, 'extension'), { recursive: true });
   fs.copyFileSync(INSTALL, path.join(repo, 'install.sh'));
   fs.copyFileSync(path.join(ROOT, 'native-host.sh'), path.join(repo, 'native-host.sh'));
   fs.cpSync(path.join(ROOT, 'kwin'), path.join(repo, 'kwin'), { recursive: true });
-  fs.writeFileSync(path.join(repo, 'extension', 'token.js'), `const TOKEN = '${TOKEN}';\n`);
   return path.join(repo, 'install.sh');
 }
-const tokenFile = (dir) => fs.existsSync(path.join(dir, 'repo', 'extension', 'token.js'));
 
 test('Erstinstallation: installiert das Paket, trägt den Schlüssel ein und lädt das Skript', () => {
-  const r = run([TOKEN], { installed: false, setup: copy, check: tokenFile });
+  const r = run([TOKEN], { installed: false, setup: copy });
   assert.equal(r.status, 0, r.stderr);
   const kwin = path.join(r.dir, 'repo', 'kwin');
   assert.deepEqual(r.calls, [
@@ -843,7 +712,6 @@ test('Erstinstallation: installiert das Paket, trägt den Schlüssel ein und lä
     writeToken(TOKEN),
     ...ENABLE_AND_RELOAD,
   ]);
-  assert.equal(r.checked, false, 'extension/token.js liegt noch da');
   assert.equal(r.stdout, DONE_DE);
 });
 
@@ -861,11 +729,10 @@ test('Erneute Installation ohne Schlüssel behält den eingetragenen', () => {
 });
 
 test('Scheitert das Aktualisieren, bricht install.sh mit der Meldung von kpackagetool6 ab, ohne zu installieren (#163)', () => {
-  const r = run([TOKEN], { updateError: 'Error: Permission denied', setup: copy, check: tokenFile });
+  const r = run([TOKEN], { updateError: 'Error: Permission denied', setup: copy });
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /Error: Permission denied/);
   assert.deepEqual(r.calls, [PROBE, READ_TOKEN, SHOW, `kpackagetool6 --type=KWin/Script -u ${path.join(r.dir, 'repo', 'kwin')}`]);
-  assert.equal(r.checked, true, 'extension/token.js schon entfernt');
 });
 
 test('Installation ändert nichts, wenn KWin nicht erreichbar ist (#235)', () => {
@@ -875,13 +742,13 @@ test('Installation ändert nichts, wenn KWin nicht erreichbar ist (#235)', () =>
       dbus: false,
       profiles: { 'net.imput.helium/Default': prefs(1) },
       setup: copy,
-      check: (dir) => ({ tokenJs: tokenFile(dir), hosts: hostsIn(dir), app: fs.existsSync(appDir(dir)) }),
+      check: (dir) => ({ hosts: hostsIn(dir), app: fs.existsSync(appDir(dir)) }),
     });
     assert.notEqual(r.status, 0, JSON.stringify(args));
     assert.match(r.stderr, /D-Bus/, JSON.stringify(args));
     assert.equal(r.stdout, '', JSON.stringify(args));
     assert.deepEqual(r.calls, [PROBE], JSON.stringify(args));
-    assert.deepEqual(r.checked, { tokenJs: true, hosts: {}, app: false }, JSON.stringify(args));
+    assert.deepEqual(r.checked, { hosts: {}, app: false }, JSON.stringify(args));
   }
 });
 
@@ -890,7 +757,7 @@ test('Bleibt isScriptLoaded nach dem Start false, nennt der Fehler die schon ges
     [{ LANG: 'de_DE.UTF-8' }, /KWin-Skript wurde nicht geladen \(Paket und kwinrc wurden bereits aktualisiert\)\./],
     [{ LANG: 'en_US.UTF-8' }, /KWin script was not loaded \(package and kwinrc were already updated\)\./],
   ]) {
-    const r = run([TOKEN], { installed: false, loaded: false, env, setup: copy, check: tokenFile });
+    const r = run([TOKEN], { installed: false, loaded: false, env, setup: copy });
     assert.equal(r.status, 1);
     assert.match(r.stderr, expected);
     // Vorprüfung lief durch (exit 0 trotz false), erst die abschließende Prüfung scheiterte
@@ -902,7 +769,6 @@ test('Bleibt isScriptLoaded nach dem Start false, nennt der Fehler die schon ges
       writeToken(TOKEN),
       ...ENABLE_AND_RELOAD,
     ]);
-    assert.equal(r.checked, true, 'extension/token.js vor dem Laden entfernt');
   }
 });
 
@@ -1036,21 +902,19 @@ test('Anführungszeichen und Backslash im Pfad des Host bleiben gültiges JSON',
   }
 });
 
-test('Ein ungültiger Schlüssel als Argument ändert nichts, auch nicht token.js', () => {
-  const r = run(['0123456789ABCDEF01234567'], { token: TOKEN, setup: copy, check: tokenFile });
+test('Ein ungültiger Schlüssel als Argument ändert nichts', () => {
+  const r = run(['0123456789ABCDEF01234567'], { token: TOKEN, setup: copy });
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /Ungültiger Schlüssel/);
   assert.deepEqual(r.calls, []);
-  assert.equal(r.checked, true, 'extension/token.js schon entfernt');
 });
 
 test('Mehrere Schlüssel als einzelne Argumente werden vor Änderungen mit Hinweis auf Kommas abgelehnt (#237)', () => {
   for (const args of [[TOKEN, OTHER], ['nonsense', TOKEN], [TOKEN, 'nonsense'], ['', TOKEN], ['--browsers', 'helium', TOKEN, OTHER]]) {
-    const r = run(args, { setup: copy, check: tokenFile });
+    const r = run(args, { setup: copy });
     assert.notEqual(r.status, 0, JSON.stringify(args));
     assert.match(r.stderr, /Zu viele Angaben\..*Komma/, JSON.stringify(args));
     assert.deepEqual(r.calls, [], JSON.stringify(args));
-    assert.equal(r.checked, true, 'extension/token.js schon entfernt');
   }
 });
 

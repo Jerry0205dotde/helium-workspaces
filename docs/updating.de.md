@@ -8,26 +8,6 @@ Wie Updates ablaufen, steht in der [README](../README.de.md#aktualisieren). Mit 
 
 Beim Neuladen schließt Chromium alle Seiten der Erweiterung, auch die Ablage-Markierungen. Die Ablage-Fenster tauchen dann kurz in der Taskleiste auf, bis die Erweiterung sie nach ein bis zwei Sekunden wieder markiert. Die Tabs bleiben dabei, wo sie sind.
 
-## Einmalig: vor dem Update auf Helium 0.22
-
-Helium ab 0.22 teilt angeheftete Tabs zwischen allen Fenstern. Ältere Versionen der Erweiterung hefteten die Ablage-Markierung an, die Helium dann in jedes Fenster legt; Ablagen und Wechsel funktionieren so nicht mehr. Deshalb zuerst die Erweiterung aktualisieren und unter `chrome://extensions` neu laden, erst danach Helium. Zeigt Helium 0.22 schon in jedem Fenster Ablage-Markierungen (`chrome-extension://…/stash.html#…`) als angeheftete Tabs, diese lösen und schließen, dann die Erweiterung aktualisieren und neu laden. Sind die Workspaces danach durcheinander, den Export oder die neueste automatische Sicherung mit **Ersetzen** importieren.
-
-## Einmalig: Umstieg auf die feste Erweiterungs-ID (ab Version 0.3.0)
-
-Bis Version 0.2.23 hing die ID der Erweiterung vom Pfad ihres Ordners ab. Seit 0.3.0 legt das Feld `key` in `manifest.json` sie fest. Beim ersten Neuladen danach bekommt sie deshalb einmalig die neue ID `jchklfejnmfphkbcpnhdejmeoncejjbe`, und Helium behandelt sie wie eine neu installierte Erweiterung mit leerem Speicher: Workspaces, Sicherung, Einstellungen und Schlüssel fehlen, und Chromium schließt die Ablage-Seiten. Die Tabs bleiben in ihren Fenstern, die alten Ablagen sind danach normale minimierte Fenster. So kommt alles zurück:
-
-1. **Vor dem Update exportieren:** In der Workspace-Liste **Exportieren / Importieren** öffnen und den Export speichern. Fehlt er, geht auch die neueste Datei der automatischen Sicherung aus `Downloads/helium-workspaces/`, die mit dem jüngsten Änderungsdatum.
-2. **Aktualisieren** wie in der [README](../README.de.md#aktualisieren) beschrieben: `./install.sh --update`, dann in `chrome://extensions` auf **Neu laden**. Diesen Umstieg gibt es nur mit der entpackten Erweiterung aus dem Repository-Ordner. Die Workspace-Liste zeigt danach nur „Standard“. Helium bis nach dem Import nicht neu starten, sonst stellt es die alten Ablagen als normale Fenster wieder her, und sie bleiben auch danach sichtbar.
-3. **Importieren mit Ersetzen:** **Exportieren / Importieren** öffnen, die Datei aus Schritt 1 wählen, **Ersetzen** wählen und **Importieren** zweimal anklicken. Fenster, deren Tabs alle zu einem Workspace der Datei gehören, übernimmt die Erweiterung samt Tabs und Verlauf: Das sichtbare Fenster zeigt wieder seinen Workspace, die minimierten werden wieder Ablagen. Was darin fehlt, kommt aus der Datei dazu.
-4. **Neuen Schlüssel eintragen:** **Exportieren / Importieren** öffnen, unter **Schlüssel für install.sh** auf **Kopieren** klicken und den Befehl in einem Terminal ausführen. Bis dahin stehen die Ablage-Fenster in der Taskleiste. `install.sh` nennt danach den alten und den neuen Schlüssel, den alten trägt `~/.local/share/helium-workspaces/app/install.sh --remove <alter Schlüssel>` aus.
-5. **Einstellungen prüfen:** **Ablagen stummschalten**, **Ablagen entladen nach** und **Automatisch sichern** übernimmt der Import aus einer Datei von Version 0.2.22 oder neuer, sonst neu setzen. Selbst festgelegte Tastenkürzel unter `chrome://extensions/shortcuts` neu festlegen. Automatische Sicherungen mit Datum im Namen in `Downloads/helium-workspaces/`, von Versionen vor 0.3.5, räumt die Erweiterung nicht mehr auf, sie lassen sich von Hand löschen.
-
-In den Einstellungen des Profils bleibt danach ein Eintrag mit der alten ID und demselben Ordner. Beim nächsten Start von Helium verhindert er, dass die Erweiterung lädt: Die Ablage-Seiten zeigen „… ist gesperrt“ mit `ERR_BLOCKED_BY_CLIENT`, das Symbol der Erweiterung fehlt. In `chrome://extensions` taucht der Eintrag nicht auf. Deshalb nach dem Import Helium beenden und `./install.sh` im Repository-Ordner ausführen (die Schlüssel bleiben). Es entfernt den alten Eintrag, siehe [Probleme beheben](./troubleshooting.de.md#nach-einem-neustart-ist-die-erweiterung-weg-und-ablagen-zeigen-err_blocked_by_client).
-
-## Einmalig: von einer Version mit `extension/token.js`
-
-Einmalig beim Update von einer Version, in der der Schlüssel noch in `extension/token.js` stand: Nach dem Neuladen legt die Erweiterung einen neuen Schlüssel an, und die Ablage-Fenster sind sichtbar. Nach dem Neuladen deshalb **Exportieren / Importieren** öffnen, unter **Schlüssel für install.sh** auf **Kopieren** klicken und den Befehl in einem Terminal ausführen. Eine alte `extension/token.js` im Repository-Ordner löscht `./install.sh` dort beim nächsten Aufruf.
-
 ## Deinstallieren
 
 Ohne die Erweiterung verlieren die Ablage-Fenster ihre Markierung, ihre Tabs bleiben aber in den Fenstern. Damit keine Tabs unsichtbar weiterlaufen:

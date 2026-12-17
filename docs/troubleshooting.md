@@ -34,18 +34,9 @@ A visible stash window has a title like `HWS-Ablage 3f9c… · Uni`, and its fir
 
 If the workspace list shows "… tabs not restored", Helium could not recreate these tabs. **Try again** switches to the workspace and creates them once more. If tabs are missing without this notice, wait a moment. The assignment after startup takes up to 20 seconds.
 
-## After a restart the extension is gone and stashes show `ERR_BLOCKED_BY_CLIENT`
-
-If a window shows "jchklfejnmfphkbcpnhdejmeoncejjbe is blocked – This page has been blocked by Helium" after the start and the extension's icon is missing, Helium did not load it on start. The cause is an entry with the old ID from before 0.3.0 that points to the same folder (see [Switching to the fixed extension ID](./updating.md#once-switching-to-the-fixed-extension-id-from-version-030)). Neither of the two shows up in `chrome://extensions`.
-
-1. **Do not close** the stash windows with the error page, their tabs belong to the workspaces.
-2. Quit Helium.
-3. Run `./install.sh` in the repository folder. It reports "Removed old entries of the extension". This needs `python3`. If Helium is still running, it changes nothing and says so.
-4. Start Helium. The extension loads again with its workspaces, backup and key, and the stashes are hidden again. It has taken over the old entry's shortcuts such as <kbd>Alt</kbd>+<kbd>W</kbd>.
-
 ## <kbd>Alt</kbd>+<kbd>W</kbd> does not open the workspace list
 
-Chromium assigns the shortcuts from `manifest.json` only when the extension is installed or updated, and only if they are free. When switching to the fixed ID (from 0.3.0), the old entry still had <kbd>Alt</kbd>+<kbd>W</kbd> and <kbd>Alt</kbd>+<kbd>Q</kbd>, so the extension got none. If an older version of `install.sh` removed the old entry, the shortcuts have been free since then but belong to nobody. The same happens when switching to the version from the Chrome Web Store while the unpacked one is still installed. If a shortcut is missing right after installing, the popup points it out once, and **Set shortcuts** opens `chrome://extensions/shortcuts`.
+Chromium assigns the shortcuts from `manifest.json` only when the extension is installed or updated, and only if they are free. When switching to the version from the Chrome Web Store while the unpacked one is still installed, <kbd>Alt</kbd>+<kbd>W</kbd> and <kbd>Alt</kbd>+<kbd>Q</kbd> are therefore already taken. If a shortcut is missing right after installing, the popup points it out once, and **Set shortcuts** opens `chrome://extensions/shortcuts`.
 
 - Set the shortcuts yourself for "Workspaces for KDE Plasma" in `chrome://extensions/shortcuts`, or
 - for the unpacked extension, click **Reload** on "Workspaces for KDE Plasma" in `chrome://extensions`. Helium then assigns the free shortcuts that were not changed by hand.

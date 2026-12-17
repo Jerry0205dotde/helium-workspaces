@@ -249,18 +249,6 @@ test('Jetzt sichern tut nichts, solange die automatische Sicherung aus ist', asy
   assert.deepEqual(backups(b), []);
 });
 
-test('Nach dem Update von einer Fassung, die nach Downloads sicherte, geht die Reihe weiter', async () => {
-  const env = await hosted();
-  const { b, w } = env;
-  // So hinterließ sie den Speicher: Platz 7 als letzter, die ID des Downloads
-  await b.chrome.storage.local.set({ autoBackup: 1, autoBackupAt: b.now - 2 * DAY, autoBackupCount: 7, autoBackupId: 12 });
-  const before = await autoState(w);
-  assert.deepEqual(before.last, { at: b.now - 2 * DAY, file: '' });
-  await ok(w.request({ type: 'autoBackupNow' }));
-  assert.deepEqual(files(b), [slotOf(b, 8)]);
-  assert.equal(b.local.data.autoBackupId, undefined);
-});
-
 test('Ohne eigene Wahl sichert die Erweiterung täglich, sobald native-host.sh antwortet, abgeschaltet bleibt es aus', async () => {
   const env = await hosted();
   const { b } = env;

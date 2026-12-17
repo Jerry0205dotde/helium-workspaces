@@ -1,9 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<link rel="stylesheet" href="popup.css">
-</head>
+<head><meta charset="utf-8"><link rel="stylesheet" href="ui.css"><link rel="stylesheet" href="popup.css"></head>
 <body>
   <div id="error" class="error" role="alert" hidden></div>
   <div id="backup-error" class="error" role="alert" hidden></div>
@@ -22,16 +19,10 @@
       <label class="item setting"><span class="item-text" data-i18n="unloadAfter"></span><select id="unload" data-focus="unload"></select></label>
       <button id="transfer" class="item link" type="button" data-focus="transfer"><span class="item-text" data-i18n="openTransfer"></span><span class="chevron" aria-hidden="true">›</span></button>
       <button id="shortcuts" class="item link" type="button" data-focus="shortcuts" data-i18n-title="shortcutsTitle"><span class="item-text" data-i18n="shortcuts"></span><span class="chevron" aria-hidden="true">›</span></button>
-      <details id="key" class="item key" hidden>
-        <summary data-i18n="keySummary"></summary>
-        <div class="key-line"><code id="key-value"></code><button id="key-copy" class="btn" type="button" disabled data-i18n="copy"></button></div>
-      </details>
+      <details id="key" class="item key" hidden><summary data-i18n="keySummary"></summary><div class="key-line"><code id="key-value"></code><button id="key-copy" class="btn" type="button" disabled data-i18n="copy"></button></div></details>
     </div>
   </fieldset>
   <footer><p id="hint" class="hint"></p><span id="status" role="status"></span><span id="version" class="version" data-i18n-title="versionTitle"></span></footer>
-  <script src="i18n.js"></script>
-  <script src="label.js"></script>
-  <script src="ui.js"></script>
-  <script src="popup.js"></script>
+  <script src="i18n.js"></script><script src="label.js"></script><script src="ui.js"></script><script src="popup.js"></script>
 </body>
 </html>
