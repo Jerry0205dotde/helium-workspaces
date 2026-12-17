@@ -30,7 +30,7 @@ Every normal window shows exactly one workspace. The tabs of the other workspace
 
 - [Helium](https://github.com/imputnet/helium-linux) on Linux. Tested with Helium 0.22. Google Chrome and Chromium work too, from version 139 as set in the manifest; regular tests only cover the current Chrome Stable. `install.sh` and the KWin script also know Brave, Vivaldi and Microsoft Edge, but they are not tested. Other browsers first have to be added to the KWin script's list, see [Google Chrome, Chromium and other browsers](./docs/how-it-works.md#google-chrome-and-chromium).
 - KDE Plasma 6 with KWin 6, on Wayland or X11. Other desktops do not hide the stash windows.
-- For `install.sh`: `bash`, `sed`, `tr`, `tar` and `curl` or `wget` as well as `kpackagetool6`, `kreadconfig6`, `kwriteconfig6` and `qdbus6`. On Arch the packages are called `coreutils`, `tar`, `curl`, `kpackage`, `kconfig` and `qt6-tools`. Instead of `qdbus6`, `install.sh` also accepts `qdbus-qt6` (as on Fedora) or `qdbus`. If anything is missing, `install.sh` lists the programs and stops before it changes anything. With `python3`, `install.sh` also sets up how the browser starts (see below) and removes an old entry of the extension from before 0.3.0 (see [Troubleshooting](./docs/troubleshooting.md#after-a-restart-the-extension-is-gone-and-stashes-show-err_blocked_by_client)). `git` is only needed for `./install.sh --update` in a clone of the repository.
+- For `install.sh`: `bash`, `sed`, `tr`, `tar` and `curl` or `wget` as well as `kpackagetool6`, `kreadconfig6`, `kwriteconfig6` and `qdbus6`. On Arch the packages are called `coreutils`, `tar`, `curl`, `kpackage`, `kconfig` and `qt6-tools`. Instead of `qdbus6`, `install.sh` also accepts `qdbus-qt6` (as on Fedora) or `qdbus`. If anything is missing, `install.sh` lists the programs and stops before it changes anything. With `python3`, `install.sh` also sets up how the browser starts (see below). `git` is only needed for `./install.sh --update` in a clone of the repository.
 - A running Plasma session. `install.sh` loads the script straight into KWin over the D-Bus of that session. The safest way is to run it in a terminal inside the session.
 - In the browser, under *Settings → On startup*, the option **"Continue where you left off"**. With any other startup setting the browser does not restore the stash windows on startup. The extension then rebuilds the workspaces from its backup, but the tabs reload and lose their history (see [What is preserved](./docs/usage.md#what-is-preserved)). `install.sh` sets this option once by itself in every profile with the extension, as long as the default "Open the New Tab page" is still set there. If you chose specific pages, you keep them; `install.sh` lists such profiles at the end.
 
@@ -82,8 +82,6 @@ The unpacked extension gets no automatic updates. Helium loads it straight from 
 1. Run `./install.sh --update` in the repository folder. This runs `git pull --ff-only` and sets up everything again without asking.
 2. In `chrome://extensions`, click **Reload** (the circular arrow) on "Workspaces for KDE Plasma", or restart Helium. At the end `install.sh` names the new version, the popup shows it in the bottom right.
 
-When updating from version 0.2.23 or older, you need an export first: see [switching to the fixed extension ID](./docs/updating.md#once-switching-to-the-fixed-extension-id-from-version-030).
-
 Do not remove and re-add the extension to update it. When it is removed, Helium deletes all workspaces and the backup in the browser. What is left are the automatic backups in `~/.local/share/helium-workspaces/backups/` and your own exports (see [Export and import](./docs/usage.md#export-and-import)).
 
 ## Usage
@@ -117,7 +115,7 @@ Undo, unloading, export and import, automatic backup and what survives a restart
 ## More
 
 - [Troubleshooting](./docs/troubleshooting.md): stash windows in the taskbar, `install.sh` aborts, missing tabs
-- [Updating and uninstalling](./docs/updating.md): switching to the fixed extension ID and removing everything without tabs running on invisibly
+- [Updating and uninstalling](./docs/updating.md): what happens while reloading and removing everything without tabs running on invisibly
 - [How it works](./docs/how-it-works.md): stash windows, the key, Google Chrome, Chromium and other browsers
 - [Contributing](./CONTRIBUTING.md): tests, versions and the structure of the code
 - [Privacy policy](./PRIVACY.md): what the extension stores, all of it only on your computer

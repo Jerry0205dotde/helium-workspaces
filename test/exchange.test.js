@@ -227,6 +227,8 @@ test('Abgelehnte Dateien ändern nichts, weder in der Vorschau noch beim Import'
     ['angeheftete javascript:-Adresse', broken((f) => (f.pinned[0].url = 'JavaScript:alert(1)')), /Angehefteter Tab 1: javascript:-Adressen/],
     ['Seite der Erweiterung', broken((f) => (f.workspaces[0].tabs[0].url = `${b.origin}stash.html#neu1`)), /Tab 1: Seiten der Erweiterung/],
     ['Seite der Erweiterung in anderer Schreibweise', broken((f) => (f.pinned[0].url = `${b.origin.toUpperCase()}x/../popup.html`)), /Seiten der Erweiterung/],
+    ['Seite der Erweiterung mit Zeilenumbruch im Schema', broken((f) => (f.workspaces[0].tabs[0].url = `${b.origin.replace('chrome-', 'chrome-\n')}stash.html#neu1`)), /Tab 1: Seiten der Erweiterung/],
+    ['Seite der Erweiterung mit Steuerzeichen', broken((f) => (f.pinned[0].url = `\u0001${b.origin}popup.html`)), /Seiten der Erweiterung/],
     ['unbekannte Gruppe', broken((f) => (f.workspaces[0].tabs[1].group = 'fehlt')), /Tab 2: Gruppe „fehlt“ ist nicht unter „groups“ aufgeführt/],
     ['doppelte Workspace-ID', broken((f) => (f.workspaces[1].id = 'neu1')), /Workspace 2 \(„Mehr“\): Die ID „neu1“ kommt mehrfach vor/],
   ];

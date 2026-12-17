@@ -62,33 +62,6 @@ test('Helium 0.22: Tab in einen anderen Workspace verschieben, neu laden und neu
   }
 });
 
-test('Umstieg: angeheftete Ablage-Seiten älterer Versionen werden gelöst (#265)', async () => {
-  for (const sharedPins of [false, true]) {
-    const env = await setup(SPEC);
-    const { b } = env;
-    // Wie in älteren Versionen ist die Ablage-Seite angeheftet. In Helium 0.22 hat sie jedes
-    // Fenster dann als Kopie bekommen.
-    for (const w of b.windows) {
-      const page = w.tabs.find((t) => t.url.startsWith(`${b.origin}stash.html`));
-      if (page) await b.chrome.tabs.update(page.id, { pinned: true });
-    }
-    // Neustart mit der neuen Version: Helium 0.22 stellt die Fenster wieder her und legt die
-    // angehefteten Ablage-Seiten entladen in jedes Fenster
-    b.sharedPins = sharedPins;
-    b.restart();
-    await new Promise((r) => setImmediate(r));
-    if (sharedPins) {
-      const marks = (x) => x.tabs.filter((t) => t.url.startsWith(`${b.origin}stash.html`)).length;
-      assert.ok(b.windows.every((x) => marks(x) === 3), 'Testfehler: die Ablage-Seiten sind nicht in jedem Fenster');
-    }
-    await b.startWorker('startup').settle();
-    check(env, ALL);
-    assert.equal(shows(env, b.mains()[0].id), 'A');
-    assert.equal(b.windows.flatMap((w) => w.tabs).filter((t) => t.pinned && t.url.startsWith(b.origin)).length, 0, 'angeheftete Ablage-Seite');
-    await cycle(env);
-  }
-});
-
 test('Helium 0.22: Neuaufbau des Hauptfensters legt die geteilten Pins nicht ein zweites Mal an', async () => {
   const env = await setup(SPEC, { sharedPins: true });
   const { b } = env;
@@ -118,25 +91,6 @@ test('Helium 0.22: Ersetzen nach dem Umstieg auf die feste ID schließt die alte
   assert.deepEqual(own(), before, 'Tabs wurden geschlossen oder neu angelegt');
   check(now, ALL, { allowNewTab: false });
   await cycle(now);
-});
-
-// Wie git pull und Neuladen unter chrome://extensions mit einer älteren Version: Chromium
-// schließt die Seiten der Erweiterung, an Stelle der einzigen, angehefteten Ablage-Seite der
-// leeren Ablage von A lädt es eine angeheftete neue Tab-Seite. Sie verschwindet, sonst käme
-// sie in Helium 0.22 als geteilter Pin in jedes Fenster.
-test('Umstieg: Neuladen ersetzt angeheftete Ablage-Seiten durch nicht angeheftete (#265)', async () => {
-  const env = await setup(SPEC);
-  const { b } = env;
-  for (const w of b.windows) {
-    const page = w.tabs.find((t) => t.url.startsWith(`${b.origin}stash.html`));
-    if (page) await b.chrome.tabs.update(page.id, { pinned: true });
-  }
-  await env.w.settle();
-  await b.reloadExtension().settle();
-  check(env, ALL);
-  assert.equal(b.windows.filter((w) => b.stashOf(w)).length, 3, 'drei Ablagen');
-  assert.deepEqual(b.windows.flatMap((w) => w.tabs).filter((t) => t.pinned).map((t) => t.url), SPEC.pinned.map(url), 'angeheftete Tabs');
-  await cycle(env);
 });
 
 // Etwa über die Tab-Suche: Die Kopie eines angehefteten Tabs in einer Ablage wird aktiv. Das

@@ -952,57 +952,6 @@ test('Echter Chromium: Nach dem Update auf die Fassung mit nativeMessaging träg
   assert.deepEqual(b.errors, [], 'unbehandelte Fehler im Service Worker');
 });
 
-// Die Kürzel, die Chromium der Erweiterung gegeben hat
-const shortcuts = `const all = await chrome.commands.getAll();
-  return Object.fromEntries(['_execute_action', 'last-workspace'].map((n) => [n, all.find((c) => c.name === n).shortcut]));`;
-
-// Nach dem Umstieg auf die feste ID steht der alte Eintrag mit demselben Ordner noch in den
-// Einstellungen. Hat ihn „Entpackte Erweiterung laden“ angelegt (creation_flags 38, über das
-// DevTools-Protokoll kommt ein weiteres Flag dazu, mit dem der Fehler nicht auftritt), lädt
-// Chromium beim nächsten Start keinen der beiden: Ablage-Seiten zeigen ERR_BLOCKED_BY_CLIENT.
-// install.sh entfernt den alten Eintrag bei beendetem Browser, danach startet die Erweiterung
-// mit ihrem Speicher.
-test('Echter Chromium: install.sh entfernt den alten Eintrag, danach lädt der Start die Erweiterung', { skip: !bin && 'CHROME ist nicht gesetzt', timeout: 180000 }, async (t) => {
-  if (spawnSync('python3', ['--version']).status !== 0) return t.skip('python3 fehlt');
-  const h = hostEnv(t, (repo) => {
-    const dir = path.join(repo, 'extension');
-    fs.cpSync(EXT, dir, { recursive: true });
-    const { key, ...old } = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
-    fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(old));
-    return dir;
-  });
-  const { b } = h;
-  const ext = b.ext;
-  const oldId = b.extId;
-  assert.notEqual(oldId, EXT_ID);
-  await b.launch();
-
-  fs.copyFileSync(path.join(EXT, 'manifest.json'), path.join(ext, 'manifest.json'));
-  b.sw('chrome.runtime.reload();').catch(() => {});
-  b.extId = EXT_ID;
-  await b.attachWorker();
-  const token = await h.token();
-  // Alt+W und Alt+Q hat noch der alte Eintrag, die feste ID geht leer aus
-  assert.deepEqual(await b.sw(shortcuts), { _execute_action: '', 'last-workspace': '' });
-  await b.quit();
-
-  const file = path.join(b.profile, 'Default', 'Preferences');
-  const prefs = JSON.parse(fs.readFileSync(file, 'utf8'));
-  assert.ok(prefs.extensions.settings[oldId], 'alter Eintrag fehlt, Testfehler');
-  prefs.extensions.settings[oldId].creation_flags = 38;
-  fs.writeFileSync(file, JSON.stringify(prefs));
-
-  assert.match(h.install(), new RegExp(`Alte Einträge der Erweiterung entfernt[^\\n]*\\n {2}Chromium: \\S+ \\(${oldId}\\)\\n`));
-  const after = JSON.parse(fs.readFileSync(file, 'utf8'));
-  assert.deepEqual(Object.keys(after.extensions.settings).filter((id) => after.extensions.settings[id].location === 4), [EXT_ID]);
-
-  await b.launch();
-  assert.equal(await h.token(), token, 'Speicher der Erweiterung ist nicht mehr da');
-  // Die Kürzel des alten Eintrags hat jetzt die feste ID
-  assert.deepEqual(await b.sw(shortcuts), { _execute_action: 'Alt+W', 'last-workspace': 'Alt+Q' });
-  assert.deepEqual(b.errors, [], 'unbehandelte Fehler im Service Worker');
-});
-
 // Wie in #215: zwei Profile, derselbe Datenordner. Jedes schreibt über native-host.sh in einen
 // eigenen Ordner außerhalb von Downloads (#221), und keines überschreibt die Dateien des anderen.
 test('Echter Chromium: automatische Sicherung über native-host.sh, je Profil ein eigener Ordner (#215)', { skip: !bin && 'CHROME ist nicht gesetzt', timeout: 180000 }, async (t) => {

@@ -203,15 +203,6 @@ test('Eine große Sicherung kommt vollständig an', async (t) => {
   assert.equal(fs.readFileSync(autoFile(data, KEY, 10), 'utf8'), text);
 });
 
-// Eine Erweiterung, die nach dem Update noch nicht neu geladen ist, schickt unkomprimiert
-test('Unkomprimierte Sicherung älterer Fassungen kommt unverändert an', async (t) => {
-  const data = dataDir(t);
-  const text = '{\n  "workspaces": [{ "name": "Ä" }]\n}\n';
-  const r = await host(frame(JSON.stringify({ backup: 5, profile: KEY, data: Buffer.from(text).toString('base64') })), { env: { XDG_DATA_HOME: data } });
-  assert.deepEqual(r.reply, { ok: true, file: autoFile(data, KEY, 5) });
-  assert.equal(fs.readFileSync(autoFile(data, KEY, 5), 'utf8'), text);
-});
-
 test('Umlaute und Anführungszeichen im Pfad: Die Antwort bleibt gültig, die Länge zählt Bytes', async (t) => {
   const data = dataDir(t, 'Datén "ä" \\ x');
   const r = await host(backupMsg(2, KEY, '{}\n'), { env: { XDG_DATA_HOME: data } });
@@ -233,8 +224,7 @@ test('Ungültige Sicherung: nichts wird geschrieben, eine alte Datei bleibt', as
   // Daten, die kein Base64 oder kein gzip sind, oder keine Daten: Die bisherige Datei bleibt unverändert
   await host(backupMsg(1, KEY, 'alt'), { env });
   const file = autoFile(data, KEY, 1);
-  for (const msg of [frame(JSON.stringify({ backup: 1, profile: KEY, data: '' })), frame(`{"backup":1,"profile":"${KEY}","data":"%%%"}`),
-    frame(JSON.stringify({ backup: 1, profile: KEY, gzip: '' })), frame(`{"backup":1,"profile":"${KEY}","gzip":"%%%"}`),
+  for (const msg of [frame(JSON.stringify({ backup: 1, profile: KEY, gzip: '' })), frame(`{"backup":1,"profile":"${KEY}","gzip":"%%%"}`),
     // Abgeschnittenes gzip und unkomprimierte Daten im Feld gzip
     frame(JSON.stringify({ backup: 1, profile: KEY, gzip: b64('neu'.repeat(1000)).slice(0, 28) })),
     frame(JSON.stringify({ backup: 1, profile: KEY, gzip: Buffer.from('neu').toString('base64') })), frame(`{"backup":1,"profile":"${KEY}"}`)]) {
