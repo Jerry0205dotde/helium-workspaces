@@ -16,7 +16,7 @@ Helium ab 0.22 teilt angeheftete Tabs zwischen allen Fenstern. Ältere Versionen
 
 Bis Version 0.2.23 hing die ID der Erweiterung vom Pfad ihres Ordners ab. Seit 0.3.0 legt das Feld `key` in `manifest.json` sie fest. Beim ersten Neuladen danach bekommt sie deshalb einmalig die neue ID `jchklfejnmfphkbcpnhdejmeoncejjbe`, und Helium behandelt sie wie eine neu installierte Erweiterung mit leerem Speicher: Workspaces, Sicherung, Einstellungen und Schlüssel fehlen, und Chromium schließt die Ablage-Seiten. Die Tabs bleiben in ihren Fenstern, die alten Ablagen sind danach normale minimierte Fenster. So kommt alles zurück:
 
-1. **Vor dem Update exportieren:** In der Workspace-Liste **Exportieren / Importieren** öffnen und den Export speichern. Fehlt er, geht auch die neueste Datei der automatischen Sicherung aus `Downloads/helium-workspaces/`, die mit dem jüngsten Änderungsdatum.
+1. **Vor dem Update exportieren:** In den Einstellungen der Workspace-Liste **Exportieren / Importieren** öffnen und den Export speichern. Fehlt er, geht auch die neueste Datei der automatischen Sicherung aus `Downloads/helium-workspaces/`, die mit dem jüngsten Änderungsdatum.
 2. **Aktualisieren** wie in der [README](../README.de.md#aktualisieren) beschrieben: `./install.sh --update`, dann in `chrome://extensions` auf **Neu laden**. Diesen Umstieg gibt es nur mit der entpackten Erweiterung aus dem Repository-Ordner. Die Workspace-Liste zeigt danach nur „Standard“. Helium bis nach dem Import nicht neu starten, sonst stellt es die alten Ablagen als normale Fenster wieder her, und sie bleiben auch danach sichtbar.
 3. **Importieren mit Ersetzen:** **Exportieren / Importieren** öffnen, die Datei aus Schritt 1 wählen, **Ersetzen** wählen und **Importieren** zweimal anklicken. Fenster, deren Tabs alle zu einem Workspace der Datei gehören, übernimmt die Erweiterung samt Tabs und Verlauf: Das sichtbare Fenster zeigt wieder seinen Workspace, die minimierten werden wieder Ablagen. Was darin fehlt, kommt aus der Datei dazu.
 4. **Neuen Schlüssel eintragen:** **Exportieren / Importieren** öffnen, unter **Schlüssel für install.sh** auf **Kopieren** klicken und den Befehl in einem Terminal ausführen. Bis dahin stehen die Ablage-Fenster in der Taskleiste. `install.sh` nennt danach den alten und den neuen Schlüssel, den alten trägt `~/.local/share/helium-workspaces/app/install.sh --remove <alter Schlüssel>` aus.
@@ -32,7 +32,7 @@ Einmalig beim Update von einer Version, in der der Schlüssel noch in `extension
 
 Ohne die Erweiterung verlieren die Ablage-Fenster ihre Markierung, ihre Tabs bleiben aber in den Fenstern. Damit keine Tabs unsichtbar weiterlaufen:
 
-1. **Sichern.** In der Workspace-Liste **Exportieren / Importieren** öffnen und den Export speichern.
+1. **Sichern.** In den Einstellungen der Workspace-Liste **Exportieren / Importieren** öffnen und den Export speichern.
 2. **Alle Workspaces einmal anzeigen.** Einmal durch alle Workspaces wechseln, damit jeder als Fenster existiert. Workspaces, die nur in der Sicherung stehen (zum Beispiel nach einem Start mit neuer Tab-Seite), werden dabei angelegt. Hinweise „Tabs nicht wiederhergestellt“ mit **Erneut versuchen** erledigen.
 3. **KWin-Skript entfernen.**
 

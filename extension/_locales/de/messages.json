@@ -149,18 +149,6 @@
   "keyUnavailable": {
     "message": "Nicht verfügbar: $1"
   },
-  "popupHint": {
-    "message": "[1]–[9] oder [↑] [↓] [Enter] wechseln"
-  },
-  "hintCycle": {
-    "message": "[$1] blättern"
-  },
-  "hintLast": {
-    "message": "[$1] zurück zum letzten"
-  },
-  "hintMove": {
-    "message": "Rechtsklick auf Seite: Tab verschieben"
-  },
   "versionTitle": {
     "message": "Version der Erweiterung"
   },
@@ -850,5 +838,65 @@
   },
   "kwinFixHint": {
     "message": "Die automatische Reparatur hat nicht geklappt, deshalb erscheinen Ablagen in Taskleiste und Alt+Tab. Diesen Befehl kopieren und in einem Terminal ausführen, er richtet alles neu ein:"
+  },
+  "searchPlaceholder": {
+    "message": "Workspaces und Tabs suchen"
+  },
+  "foundTabs": {
+    "message": "Tabs"
+  },
+  "foundNone": {
+    "message": "Kein Workspace und kein Tab gefunden."
+  },
+  "foundMore": {
+    "message": "$1 weitere Treffer. Tippe mehr, um sie einzugrenzen."
+  },
+  "pinnedTab": {
+    "message": "Angeheftet"
+  },
+  "showTabFailed": {
+    "message": "Tab konnte nicht gezeigt werden."
+  },
+  "createNamed": {
+    "message": "Workspace „$1“ anlegen"
+  },
+  "withTabs_one": {
+    "message": "Mit diesem Tab"
+  },
+  "withTabs_other": {
+    "message": "Mit $1 Tabs"
+  },
+  "withTabTitle": {
+    "message": "Neuen Workspace anlegen und den aktuellen Tab dorthin verschieben"
+  },
+  "withTabsTitle": {
+    "message": "Neuen Workspace anlegen und die $1 markierten Tabs dorthin verschieben"
+  },
+  "back": {
+    "message": "Zurück"
+  },
+  "emoji": {
+    "message": "Emoji"
+  },
+  "emojiNone": {
+    "message": "Anfangsbuchstabe statt Emoji"
+  },
+  "keysTitle": {
+    "message": "Tasten"
+  },
+  "keysSwitch": {
+    "message": "direkt zum Workspace"
+  },
+  "keysChoose": {
+    "message": "auswählen und öffnen"
+  },
+  "keysSearch": {
+    "message": "suchen, oder einfach lostippen"
+  },
+  "keysCycle": {
+    "message": "nächster oder vorheriger Workspace"
+  },
+  "keysLast": {
+    "message": "zurück zum zuletzt benutzten"
   }
 }

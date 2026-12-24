@@ -117,7 +117,7 @@ popupTest('Name eingeben und ✎ anklicken speichert und schließt den Editor', 
 popupTest('Emoji eingeben und ins Leere klicken speichert das Emoji', async ({ page, A, ws }) => {
   await page.click(`[data-focus="emoji:${A}"]`);
   await page.type('👨‍👩‍👧 Familie');
-  await page.click('footer .hint');
+  await page.click('footer');
   assert.equal(ws('A').emoji, '👨‍👩‍👧');
 });
 
@@ -259,6 +259,26 @@ test('Im Namensfeld eines neuen Workspace ist der vorgeschlagene Name markiert, 
   }
 });
 
+// Einem gesperrten Knopf nimmt Chromium den Fokus erst beim nächsten Bild
+test('Auch wenn das Anlegen schneller ist als das nächste Bild, landet der Fokus im neuen Namensfeld', { skip }, async () => {
+  const env = await setup({ workspaces: { A: ['a1'] } });
+  const page = await browser.open('popup.html', env);
+  try {
+    const focused = await page.eval(`(async () => {
+      const ws = { ...state.workspaces[0], id: 'neu', name: 'Neu' };
+      const next = { ...state, workspaces: [...state.workspaces, ws] };
+      chrome.runtime.sendMessage = async (m) => ({ ok: true, result: m.type === 'create' ? ws : next });
+      addBtn.focus();
+      addBtn.click();
+      while (busy) await null;
+      return document.activeElement.dataset.focus;
+    })()`);
+    assert.equal(focused, 'name:neu');
+  } finally {
+    await page.close();
+  }
+});
+
 test('Speicher: kein Hinweis bei 10 MB, ein gelber bei 1 MB, eine rote Warnung ab 98 %', { skip }, async () => {
   const env = await setup({ workspaces: { A: ['a1'] } });
   const shown = async () => {
@@ -315,7 +335,15 @@ test('Kontrast hell und dunkel mindestens 4,5:1: Tabzahl in der aktuellen Zeile,
     await page.eval(`(() => { const b = document.createElement('button'); b.className = 'btn danger confirm'; b.id = 'probe'; b.textContent = 'Löschen?'; document.getElementById('list').append(b); })()`);
     for (const scheme of ['light', 'dark']) {
       await page.scheme(scheme);
-      for (const sel of ['li.current .meta', 'li:not(.current) .meta', '#probe']) {
+      // Die Kacheln tragen die Farbe des Workspace, auch helle wie Gelb und Türkis
+      for (const color of ['#3b82f6', '#22c55e', '#f59e0b', '#14b8a6', '#64748b']) {
+        await page.eval(`document.querySelector('li.current').style.setProperty('--ws', '${color}'); document.querySelector('li.current .badge').style.setProperty('--ws', '${color}')`);
+        for (const sel of ['li.current .meta', 'li.current .name', 'li.current .badge']) {
+          const ratio = await page.contrast(sel);
+          assert.ok(ratio >= 4.5, `${scheme} ${color} ${sel}: ${ratio}:1`);
+        }
+      }
+      for (const sel of ['li:not(.current) .meta', '.search kbd', '#add-tab', '#probe']) {
         const ratio = await page.contrast(sel);
         assert.ok(ratio >= 4.5, `${scheme} ${sel}: ${ratio}:1`);
       }
@@ -448,6 +476,7 @@ test('Kopieren liefert den fertigen Befehl für install.sh samt Schlüssel (#111
       window.__copied = null;
       navigator.clipboard.writeText = async (t) => { window.__copied = t; };
     })()`);
+    await page.click('#open-settings');
     await page.click('summary');
     await page.click('#key-copy');
     assert.equal(await page.eval('window.__copied'), `${SETUP_CMD} -s -- ${token}`);
@@ -479,6 +508,7 @@ test('Ohne native-host.sh zeigt das Popup nur den Befehl, der alles einrichtet, 
     // Neuzeichnen nach einer Aktion behält denselben Knoten, sonst sagte ein Screenreader den
     // Hinweis (role="alert") nach jedem Klick neu an (#397)
     await page.eval(`document.getElementById('setup-hint').firstChild.__old = true`);
+    await page.click('#open-settings');
     await page.click('[data-focus="mute-stash"]');
     assert.equal(await page.eval(`document.getElementById('setup-hint').firstChild.__old`), true);
   } finally {
@@ -541,17 +571,17 @@ test('Hinweis auf fehlende Tastenkürzel: Festlegen öffnet die Einstellung, Nic
   }
 });
 
-test('Unten stehen die Tasten, die gerade vergeben sind; Tastenkürzel anpassen öffnet die Einstellung', { skip }, async () => {
+test('Die Einstellungen nennen die Tasten, die gerade vergeben sind; Tastenkürzel anpassen öffnet die Einstellung', { skip }, async () => {
   const env = await setup({ workspaces: { A: ['a1'] } });
-  const kbd = (page) => page.eval(`[...document.querySelectorAll('footer kbd')].map((k) => k.textContent)`);
+  const kbd = (page) => page.eval(`[...document.querySelectorAll('#keys kbd')].map((k) => k.textContent)`);
   let page = await browser.open('popup.html', env);
   try {
-    assert.deepEqual(await kbd(page), ['1', '9', '↑', '↓', 'Enter', 'Alt+Shift+↑/↓', 'Alt+Q']);
-    assert.deepEqual(await page.eval(`[...document.querySelectorAll('footer .hint-line')].map((l) => l.textContent)`),
-      ['1–9 oder ↑ ↓ Enter wechseln', 'Alt+Shift+↑/↓ blättern', 'Alt+Q zurück zum letzten', 'Rechtsklick auf Seite: Tab verschieben']);
+    assert.deepEqual(await kbd(page), ['1', '9', '↑', '↓', 'Enter', '/', 'Alt+Shift+↑/↓', 'Alt+Q']);
+    assert.deepEqual(await page.eval(`[...document.querySelectorAll('#keys dd')].map((l) => l.textContent)`),
+      ['direkt zum Workspace', 'auswählen und öffnen', 'suchen, oder einfach lostippen', 'nächster oder vorheriger Workspace', 'zurück zum zuletzt benutzten']);
     // Zusammengefasst nur bei gleichen Zusatztasten
     await page.eval(`renderHint({ 'prev-workspace': 'Alt+↑', 'next-workspace': 'Alt+Shift+↓' })`);
-    assert.deepEqual(await kbd(page), ['1', '9', '↑', '↓', 'Enter', 'Alt+↑ / Alt+Shift+↓']);
+    assert.deepEqual(await kbd(page), ['1', '9', '↑', '↓', 'Enter', '/', 'Alt+↑ / Alt+Shift+↓']);
   } finally {
     await page.close();
   }
@@ -559,7 +589,8 @@ test('Unten stehen die Tasten, die gerade vergeben sind; Tastenkürzel anpassen 
   env.b.takenShortcuts = new Set(['last-workspace']);
   page = await browser.open('popup.html', env);
   try {
-    assert.deepEqual(await kbd(page), ['1', '9', '↑', '↓', 'Enter', 'Alt+Shift+↑/↓']);
+    assert.deepEqual(await kbd(page), ['1', '9', '↑', '↓', 'Enter', '/', 'Alt+Shift+↑/↓']);
+    await page.click('#open-settings');
     await page.click('[data-focus="shortcuts"]');
     assert.deepEqual(page.sent.map((m) => m.type).filter((t) => !['state', 'token', 'kwinStatus'].includes(t)), ['openShortcuts']);
     assert.ok(env.b.windows.some((w) => w.tabs.some((t) => t.url === 'chrome://extensions/shortcuts')));
@@ -606,6 +637,7 @@ test('Hinweis, wenn das KWin-Skript die Ablagen nicht versteckt und die Reparatu
       // Neuzeichnen nach einer Aktion behält den Hinweis und fragt nicht noch einmal. Er bleibt
       // derselbe Knoten, sonst sagte ein Screenreader die Warnung (role="alert") nach jedem Klick neu an (#397)
       await page.eval(`document.getElementById('kwin-hint').firstChild && (document.getElementById('kwin-hint').firstChild.__old = true)`);
+      await page.click('#open-settings');
       await page.click('[data-focus="mute-stash"]');
       assert.equal(await shownBox(page, 'kwin-hint'), !!text);
       assert.equal(page.sent.filter((m) => m.type === 'kwinStatus').length, 1);
@@ -707,4 +739,250 @@ test('Ziehen setzt die Marke nach der Hälfte des Eintrags, auch über dem Namen
   } finally {
     await page.close();
   }
+});
+
+// Zwei Workspaces mit Titeln, B liegt in einer Ablage. Das Popup steht auf der Liste.
+async function searchPage() {
+  const env = await setup({ workspaces: { Privat: ['a1', 'a2'], Büro: ['b1', 'b2'] } });
+  for (const [name, title] of Object.entries({ a1: 'Übungsblatt', a2: 'Rezept Brot', b1: 'Buchhaltung', b2: 'Kalender' })) {
+    for (const w of env.b.windows) for (const t of w.tabs) if (t.url === url(name)) t.title = title;
+  }
+  const page = await browser.open('popup.html', env);
+  const found = () => page.eval(`[...document.querySelectorAll('#list .name, #found-tabs .name')].map((e) => e.textContent)`);
+  return { env, page, found };
+}
+
+test('Schon vor dem ersten Zustand Getipptes sucht, sobald die Liste da ist', { skip }, async () => {
+  const { page, found } = await searchPage();
+  try {
+    // Wie beim Öffnen: erst der Text, dann der erste Zustand
+    await page.eval("searchEl.value = 'kalender'; state = undefined; searchEl.dispatchEvent(new Event('input')); windowId = undefined; start()");
+    await page.idle();
+    assert.deepEqual(await found(), ['Kalender']);
+  } finally {
+    await page.close();
+  }
+});
+
+test('Lostippen sucht in Workspaces und Tabs aller Workspaces, erst dann werden die Tabs geladen', { skip }, async () => {
+  const { env, page, found } = await searchPage();
+  try {
+    assert.equal(page.sent.some((m) => m.type === 'tabs'), false, 'Öffnen lädt keine Tabs');
+    await page.press('b');
+    assert.equal(await page.focused(), 'search');
+    assert.equal(await page.eval('document.activeElement.value'), 'b');
+    // Wortanfänge zuerst, dann mitten im Wort, dann nur in der Adresse
+    assert.deepEqual(await found(), ['Büro', 'Rezept Brot', 'Buchhaltung', 'Übungsblatt', 'Kalender']);
+    // Ohne Umlaute und mit der Adresse
+    await page.type('ubungs');
+    assert.deepEqual(await found(), ['Übungsblatt']);
+    await page.type('kal b2.test');
+    assert.deepEqual(await found(), ['Kalender']);
+    assert.equal(page.sent.filter((m) => m.type === 'tabs').length, 1, 'einmal geladen');
+    // Esc leert die Suche, statt das Popup zu schließen
+    await page.press('Escape');
+    assert.deepEqual(await found(), ['Privat', 'Büro']);
+    // Die Ziffern an den Zeilen gelten wieder, Lostippen sucht weiter
+    assert.equal(await page.focused(), 'BODY');
+    await page.press('b');
+    assert.equal(await page.focused(), 'search');
+    // Aus einer Ablage: Enter wechselt dorthin und zeigt den Tab
+    await page.type('kalender');
+    await page.press('Enter');
+    assert.equal(await page.closed(), true);
+    const { tab, win, ws } = where(env, 'b2');
+    assert.deepEqual([win.id, ws, tab.active], [env.win, env.ids.Büro, true]);
+  } finally {
+    await page.close();
+  }
+});
+
+test('Suche per Tastatur: / springt ins Feld, ↓ und ↑ durch die Treffer und zurück, Ziffern gehören zur Suche', { skip }, async () => {
+  const { env, page } = await searchPage();
+  try {
+    await page.press('/');
+    assert.equal(await page.focused(), 'search');
+    assert.equal(await page.eval('document.activeElement.value'), '');
+    await page.press('b');
+    await page.press('ArrowDown');
+    assert.equal(await page.focused(), `ws:${env.ids.Büro}`);
+    await page.press('ArrowDown');
+    assert.equal(await page.focused(), `tab:${where(env, 'a2').tab.id}`);
+    await page.press('ArrowUp');
+    await page.press('ArrowUp');
+    assert.equal(await page.focused(), 'search');
+    await page.press('ArrowDown');
+    await page.press('2');
+    assert.equal(await page.eval('document.activeElement.value'), 'b2');
+    assert.equal(page.sent.some((m) => m.type === 'show'), false);
+  } finally {
+    await page.close();
+  }
+});
+
+test('Suche ohne Treffer bietet an, einen Workspace dieses Namens anzulegen', { skip }, async () => {
+  const { env, page, found } = await searchPage();
+  try {
+    await page.press('/');
+    await page.type('Reisen');
+    assert.equal(await page.text('#found-note'), 'Kein Workspace und kein Tab gefunden.');
+    // Enter öffnet nur Treffer und legt nichts an
+    await page.press('Enter');
+    assert.equal(env.b.local.data.workspaces.length, 2);
+    assert.equal(await page.text('#add-named'), 'Workspace „Reisen“ anlegen');
+    await page.press('ArrowDown');
+    assert.equal(await page.focused(), 'add-named');
+    await page.press('Enter');
+    assert.deepEqual(await found(), ['Privat', 'Büro', 'Reisen']);
+    assert.equal(await page.focused(), `ws:${env.b.local.data.workspaces[2].id}`);
+  } finally {
+    await page.close();
+  }
+});
+
+test('Ein offener Editor zählt beim Suchen nicht als Treffer: Enter öffnet den passenden Tab', { skip }, async () => {
+  const { env, page, found } = await searchPage();
+  try {
+    await page.click(`[data-focus="ed:${env.ids.Privat}"]`);
+    await page.click('#search');
+    await page.type('kalender');
+    assert.deepEqual(await found(), ['Privat', 'Kalender']);
+    await page.press('Enter');
+    assert.equal(where(env, 'b2').tab.active, true);
+    assert.equal(page.sent.some((m) => m.type === 'show'), false);
+  } finally {
+    await page.close();
+  }
+});
+
+test('Ein Fehler in den Einstellungen steht in den Einstellungen', { skip }, async () => {
+  const env = await setup({ workspaces: { A: ['a1'] } });
+  const page = await browser.open('popup.html', env);
+  try {
+    page.overrides.muteStash = () => ({ ok: false, error: 'Error: kaputt' });
+    await page.click('#open-settings');
+    await page.click('#mute-stash');
+    await page.idle();
+    assert.ok(await page.eval(`document.querySelector('#error').getBoundingClientRect().height > 0`), 'Fehler nicht zu sehen');
+    assert.match(await page.text('#error'), /kaputt/);
+  } finally {
+    await page.close();
+  }
+});
+
+test('Ist ein gefundener Tab inzwischen geschlossen, meldet das Popup es und sucht neu', { skip }, async () => {
+  const { env, page, found } = await searchPage();
+  try {
+    await page.press('/');
+    await page.type('kalender');
+    await env.b.chrome.tabs.remove(where(env, 'b2').tab.id);
+    await page.press('Enter');
+    assert.equal(await page.closed(), false);
+    assert.match(await page.text('#error'), /Tab konnte nicht gezeigt werden/);
+    await page.idle();
+    assert.deepEqual(await found(), []);
+  } finally {
+    await page.close();
+  }
+});
+
+test('Mit diesem Tab: legt einen Workspace an und verschiebt alle markierten Tabs dorthin', { skip }, async () => {
+  const env = await setup({ workspaces: { A: ['a1', 'a2', 'a3'] } });
+  const { b, win } = env;
+  const at = (u) => b.windows.find((w) => w.id === win).tabs.findIndex((t) => t.url === url(u));
+  await b.chrome.tabs.highlight({ windowId: win, tabs: [at('a1'), at('a3')] });
+  await env.w.settle();
+  const page = await browser.open('popup.html', env);
+  try {
+    assert.equal(await page.text('#add-tab'), 'Mit 2 Tabs');
+    await page.click('#add-tab');
+    assert.equal(await page.closed(), true);
+    const [, fresh] = b.local.data.workspaces;
+    assert.equal(where(env, 'a1').ws, fresh.id);
+    assert.equal(where(env, 'a3').ws, fresh.id);
+    assert.equal(where(env, 'a2').ws, env.ids.A);
+  } finally {
+    await page.close();
+  }
+});
+
+test('Einstellungen haben eine eigene Ansicht, Esc führt zurück zur Liste', { skip }, async () => {
+  const env = await setup({ workspaces: { A: ['a1'] } });
+  const page = await browser.open('popup.html', env);
+  try {
+    await page.click('#open-settings');
+    assert.equal(await shownBox(page, 'main'), false);
+    assert.equal(await page.focused(), 'back');
+    await page.press('Escape');
+    assert.equal(await shownBox(page, 'main'), true);
+    assert.equal(await page.focused(), 'settings');
+    assert.equal(await page.closed(), false);
+  } finally {
+    await page.close();
+  }
+});
+
+// Chromium macht ein Popup höchstens 600 px hoch
+test('Bei vielen Workspaces scrollt nur die Liste, der aktuelle ist in Sicht, Suche und Fuß bleiben stehen', { skip }, async () => {
+  const names = Array.from({ length: 30 }, (_, i) => `W${i}`);
+  const env = await setup({ workspaces: { A: ['a1'] } });
+  env.b.local.data.workspaces.unshift(...names.map((name) => ({ id: name, name, color: '#123456', emoji: '' })));
+  const page = await browser.open('popup.html', env);
+  try {
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 344, height: 600, deviceScaleFactor: 1, mobile: false });
+    const box = await page.eval(`(() => {
+      const r = (s) => document.querySelector(s).getBoundingClientRect();
+      return { height: r('body').height, add: r('#add').bottom, cur: r('li.current').bottom, foot: r('#main footer').top, search: r('#search').top };
+    })()`);
+    assert.equal(box.height, 600);
+    assert.ok(box.add <= 600 && box.search >= 0 && box.cur <= box.foot, JSON.stringify(box));
+    // Weit unten geöffnet, steht der Editor ganz in Sicht, nicht nur sein Namensfeld
+    const low = await page.eval(`(() => {
+      document.querySelector('#main .scroll').scrollTop = 0;
+      const foot = document.querySelector('#main footer').getBoundingClientRect().top;
+      const rows = [...document.querySelectorAll('#list li')].filter((l) => l.getBoundingClientRect().bottom < foot - 60);
+      return rows.at(-1).dataset.id;
+    })()`);
+    await page.click(`[data-focus="ed:${low}"]`);
+    const ed = await page.eval(`[document.querySelector('li.editing').getBoundingClientRect().bottom, document.querySelector('#main footer').getBoundingClientRect().top]`);
+    assert.ok(ed[0] <= ed[1], JSON.stringify(ed));
+  } finally {
+    await page.close();
+  }
+});
+
+test('Lange Namen: Die Knöpfe einer Zeile liegen auch beim Suchen und ab dem zehnten nicht auf dem Namen', { skip }, async () => {
+  const env = await setup({ workspaces: { A: ['a1'] } });
+  const long = 'Bachelorarbeit Literatur und Quellen';
+  env.b.local.data.workspaces.push(...Array.from({ length: 10 }, (_, i) => ({ id: `W${i}`, name: `${long} ${i}`, color: '#123456', emoji: '' })));
+  const page = await browser.open('popup.html', env);
+  const gaps = () => page.eval(`[...document.querySelectorAll('#list .row')].map((r) =>
+    r.querySelector('.actions').getBoundingClientRect().left - r.querySelector('.name').getBoundingClientRect().right)`);
+  try {
+    assert.ok((await gaps()).every((g) => g >= 0), JSON.stringify(await gaps()));
+    await page.press('/');
+    await page.type('bach');
+    assert.equal((await gaps()).length, 10);
+    assert.ok((await gaps()).every((g) => g >= 0), JSON.stringify(await gaps()));
+  } finally {
+    await page.close();
+  }
+});
+
+popupTest('Tasten auf den Knöpfen des Editors wechseln nicht und springen nicht in die Suche', async ({ page, A, ws }) => {
+  await page.click(`[data-focus="pick:${A}:🎓"]`);
+  const at = await page.focused();
+  await page.press('2');
+  await page.press('b');
+  assert.equal(await page.focused(), at);
+  assert.equal(await page.closed(), false);
+  assert.equal(page.sent.some((m) => m.type === 'show'), false);
+});
+
+popupTest('Emoji aus der Auswahl anklicken setzt es, das erste Feld nimmt wieder den Anfangsbuchstaben', async ({ page, A, ws }) => {
+  await page.click(`[data-focus="pick:${A}:🎓"]`);
+  assert.equal(ws('A').emoji, '🎓');
+  assert.equal(await page.focused(), `pick:${A}:🎓`);
+  await page.click(`[data-focus="pick:${A}:"]`);
+  assert.equal(ws('A').emoji, '');
 });

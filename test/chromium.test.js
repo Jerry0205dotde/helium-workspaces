@@ -1484,6 +1484,78 @@ test('Echter Chromium: Titel der Ablage folgt Umbenennen und neuem Schlüssel oh
   assert.deepEqual(b.errors, [], 'unbehandelte Fehler im Service Worker');
 });
 
+// Die Suche im Popup: Ein Treffer in einer Ablage und einer, den nur die Sicherung kennt, stehen
+// nach dem Klick als aktiver Tab im Fenster. Der Klick läuft durch das echte popup.html.
+test('Echter Chromium: Suche im Popup springt zu Tabs aus Ablage und Sicherung', { skip: !bin && 'CHROME ist nicht gesetzt', timeout: 120000 }, async (t) => {
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'hws-search-'));
+  const { server, base } = await startServer();
+  const b = new Chromium(bin, profile, EXT);
+  t.after(async () => {
+    await b.kill();
+    server.closeAllConnections();
+    server.close();
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+  });
+  await b.launch();
+  await waitFor(async () => {
+    const s = await b.sw('return (await chrome.storage.session.get("windowWs")).windowWs;');
+    assert.ok(s && Object.keys(s).length, 'noch kein Hauptfenster zugeordnet');
+  });
+  const { win, B, C } = await b.sw(
+    `const base = args[0];
+     const win = (await scan()).mains[0].id;
+     const A = (await getConfig()).workspaces[0].id;
+     await userAction(() => updateWs(A, { name: 'A' }));
+     const B = (await userAction(() => createWs('B'))).id;
+     const C = (await userAction(() => createWs('C'))).id;
+     await chrome.tabs.create({ windowId: win, url: base + 'a1' });
+     await userAction(() => switchTo(win, B));
+     for (const n of ['b1', 'b2', 'b3']) await chrome.tabs.create({ windowId: win, url: base + n });
+     await userAction(() => switchTo(win, A));
+     // C gibt es nur in der Sicherung, wie nach einem Browserstart
+     await serial(async () => {
+       const { backup } = await getBackup();
+       backup[C] = { shown: ['c1', 'c2', 'b1'].map((n) => ({ url: base + n, title: 'Sicherung ' + n })) };
+       await setLocal({ backup });
+     });
+     return { win, B, C };`,
+    base,
+  );
+  const popup = `chrome-extension://${b.extId}/popup.html`;
+  const find = async (text, ws) => {
+    // Als Tab geöffnet, schließt sich nach dem Klick selbst wie das Popup. Angeheftet, damit der
+    // Wechsel ihn nicht in die Ablage mitnimmt, während er sich schließt
+    await b.sw('await chrome.tabs.create({ windowId: args[0], url: args[1], pinned: true });', win, popup);
+    await waitFor(() => b.withPage(popup, async (s) => {
+      const r = await b.send('Runtime.evaluate', {
+        expression: `(() => {
+          const i = document.querySelector('#search');
+          if (i.value !== ${JSON.stringify(text)}) { i.value = ${JSON.stringify(text)}; i.dispatchEvent(new Event('input', { bubbles: true })); }
+          const hit = document.querySelector('.row.tab .main');
+          if (hit) hit.click();
+          return !!hit;
+        })()`,
+        returnByValue: true,
+      }, s);
+      assert.ok(r.result.value, `kein Treffer für ${text}`);
+    }));
+    await waitFor(async () => {
+      const got = await b.sw(
+        `const [tab] = await chrome.tabs.query({ active: true, windowId: args[0] });
+         return { url: urlOf(tab), ws: (await sess()).windowWs[args[0]] };`,
+        win,
+      );
+      assert.deepEqual(got, { url: base + text, ws });
+    });
+  };
+  await find('b2', B);
+  await find('c2', C);
+  // Der Sprung verliert nichts und verdoppelt nichts
+  const urls = await b.sw('return (await chrome.tabs.query({})).map(urlOf).filter((u) => u.startsWith(args[0])).sort();', base);
+  assert.deepEqual(urls.map((u) => u.slice(base.length)), ['a1', 'b1', 'b1', 'b2', 'b3', 'c1', 'c2']);
+  assert.deepEqual(b.errors, [], 'unbehandelte Fehler im Service Worker');
+});
+
 // Für Inkognito zugelassen (#250): Die Inkognito-Instanz übernimmt die Workspaces des Profils
 // ohne Tabs und wechselt dort mit eigenen Inkognito-Ablagen. Weder ihre Tabs noch ihre
 // Änderungen erreichen den Speicher des Profils, auch nicht nach dem Neuladen der Erweiterung.

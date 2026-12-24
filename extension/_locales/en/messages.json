@@ -149,18 +149,6 @@
   "keyUnavailable": {
     "message": "Not available: $1"
   },
-  "popupHint": {
-    "message": "[1]–[9] or [↑] [↓] [Enter] switch"
-  },
-  "hintCycle": {
-    "message": "[$1] cycle"
-  },
-  "hintLast": {
-    "message": "[$1] back to the last one"
-  },
-  "hintMove": {
-    "message": "Right-click on a page: move tab"
-  },
   "versionTitle": {
     "message": "Version of the extension"
   },
@@ -850,5 +838,65 @@
   },
   "kwinFixHint": {
     "message": "The automatic repair did not work, so stashes show up in the taskbar and Alt+Tab. Copy this command and run it in a terminal, it sets everything up again:"
+  },
+  "searchPlaceholder": {
+    "message": "Search workspaces and tabs"
+  },
+  "foundTabs": {
+    "message": "Tabs"
+  },
+  "foundNone": {
+    "message": "No workspace or tab found."
+  },
+  "foundMore": {
+    "message": "$1 more results. Type more to narrow them down."
+  },
+  "pinnedTab": {
+    "message": "Pinned"
+  },
+  "showTabFailed": {
+    "message": "Could not show the tab."
+  },
+  "createNamed": {
+    "message": "Create workspace “$1”"
+  },
+  "withTabs_one": {
+    "message": "With this tab"
+  },
+  "withTabs_other": {
+    "message": "With $1 tabs"
+  },
+  "withTabTitle": {
+    "message": "Create a new workspace and move the current tab there"
+  },
+  "withTabsTitle": {
+    "message": "Create a new workspace and move the $1 selected tabs there"
+  },
+  "back": {
+    "message": "Back"
+  },
+  "emoji": {
+    "message": "Emoji"
+  },
+  "emojiNone": {
+    "message": "Initial letter instead of an emoji"
+  },
+  "keysTitle": {
+    "message": "Keys"
+  },
+  "keysSwitch": {
+    "message": "go to that workspace"
+  },
+  "keysChoose": {
+    "message": "select and open"
+  },
+  "keysSearch": {
+    "message": "search, or just start typing"
+  },
+  "keysCycle": {
+    "message": "next or previous workspace"
+  },
+  "keysLast": {
+    "message": "back to the last one used"
   }
 }

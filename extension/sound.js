@@ -79,7 +79,7 @@ const audibleOf = (wsId, s, stash, mains) => playingOf(wsId, s, stash, mains).fi
 const silencedOf = (wsId, s, stash, mains, muteStash) =>
   playingOf(wsId, s, stash, mains, !muteStash).filter((t) => t.mutedInfo?.muted);
 
-// Klick auf das Lautsprecher-Zeichen im Popup: bleibt stumm, bis man den Ton über 🔇 im
+// Klick auf das Lautsprecher-Zeichen im Popup: bleibt stumm, bis man den Ton über das durchgestrichene im
 // Popup oder am Tab wieder einschaltet, auch nach dem Zurückholen aus der Ablage
 async function muteWs(wsId) {
   const s = await sess();
@@ -87,7 +87,7 @@ async function muteWs(wsId) {
   await Promise.all(audibleOf(wsId, s, stash, mains).map((t) => chrome.tabs.update(t.id, { muted: true })));
 }
 
-// Klick auf 🔇 im Popup: gibt den stummen Tabs ihren Ton zurück
+// Klick auf das durchgestrichene Lautsprecher-Zeichen im Popup: gibt den stummen Tabs ihren Ton zurück
 async function unmuteWs(wsId) {
   const s = await sess();
   const { stash, mains } = await scan();

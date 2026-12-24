@@ -11,10 +11,13 @@ const kwinHintEl = document.getElementById('kwin-hint');
 const storageEl = document.getElementById('storage-warning');
 const muteStashEl = document.getElementById('mute-stash');
 const undoEl = document.getElementById('undo');
+const addTabEl = document.getElementById('add-tab');
+const mainView = document.getElementById('main');
+const settingsView = document.getElementById('settings');
 
 let windowId;
 let activeTabId;
-let marked = 1; // Anzahl der markierten Tabs, ↪ verschiebt sie alle
+let marked = 1; // Anzahl der markierten Tabs, der Pfeil verschiebt sie alle
 let state;
 let editing = null; // id des Workspace, der gerade bearbeitet wird
 let busy = false; // läuft gerade eine Aktion?
@@ -34,6 +37,9 @@ const COLOR_NAMES = {
   '#64748b': tr('colorGray'),
 };
 
+// Häufige Themen von Workspaces, zusammen mit dem Anfangsbuchstaben zwei Reihen zu acht
+const EMOJI = ['🏠', '💼', '🎓', '💻', '📚', '🛠️', '🎨', '🎵', '🎮', '🛒', '✈️', '💰', '📰', '💬', '⭐'];
+
 // Schaltfläche mit Schlüssel, damit der Fokus das Neuzeichnen übersteht
 function btn(cls, text, focusKey) {
   const b = el('button', cls, text);
@@ -42,8 +48,20 @@ function btn(cls, text, focusKey) {
   return b;
 }
 
+// Schaltfläche nur mit Symbol; der Titel ist auch ihr Name für Screenreader
+function iconBtn(name, focusKey, title, label = title) {
+  const b = btn('icon-btn', undefined, focusKey);
+  b.append(icon(name));
+  b.title = title;
+  b.ariaLabel = label;
+  return b;
+}
+
 async function load() {
   state = await send({ type: 'state', windowId });
+  // Nach einer Aktion stimmen die Tabs der Suche nicht mehr
+  index = null;
+  if (words.length) loadIndex();
   render();
 }
 
@@ -65,7 +83,11 @@ function showError(text, err, stale) {
     retry.addEventListener('click', start);
     errorEl.append(retry);
   }
+  // In der Ansicht, die gerade offen ist, und auch bei gescrollter Liste in Sicht
+  const scroll = document.querySelector('.view:not([hidden]) .scroll');
+  scroll.prepend(errorEl);
   errorEl.hidden = false;
+  scroll.scrollTop = 0;
 }
 
 // Führt eine Aktion aus: sperrt die Bedienung, zeigt Fehler an und lädt danach
@@ -91,7 +113,7 @@ async function run(busyText, failText, fn, { close = false, focus } = {}) {
     return false;
   } finally {
     setBusy(null);
-    restoreFocus(focus);
+    restoreFocus(focus, !!focus);
   }
 }
 
@@ -129,7 +151,7 @@ function renderAutoError() {
     // Von selbst käme die nächste Sicherung erst nach dem eingestellten Abstand
     const now = btn('btn', tr('backupNow'), 'backup-now');
     now.addEventListener('click', () =>
-      run(tr('backingUp'), tr('backupNowFailed'), () => send({ type: 'autoBackupNow' }), { focus: ['backup-now', 'transfer'] }));
+      run(tr('backingUp'), tr('backupNowFailed'), () => send({ type: 'autoBackupNow' }), { focus: ['backup-now', 'settings'] }));
     return [
       el('p', 'msg', tr('autoFailed', at)),
       el('p', null, tr('autoFailedHint')),
@@ -160,10 +182,9 @@ function renderSetupHint() {
   const missing = (nativeHost ?? state.nativeHost) === false;
   const show = missing && !state.setupHintOff;
   fillAlert(setupHintEl, show, () => {
-    const hide = btn('btn', '✕', 'setup-hide');
-    hide.title = hide.ariaLabel = tr('setupHintHide');
+    const hide = iconBtn('close', 'setup-hide', tr('setupHintHide'));
     hide.addEventListener('click', () =>
-      run(tr('saving'), tr('settingFailed'), () => send({ type: 'hideSetupHint' }), { focus: ['transfer'] }));
+      run(tr('saving'), tr('settingFailed'), () => send({ type: 'hideSetupHint' }), { focus: ['settings'] }));
     const head = el('div', 'setup-head');
     head.append(el('p', 'msg', tr('setupHint')), hide);
     return [head, el('p', null, tr('setupHintHow')), cmdLine(SETUP_CMD, 'setup-copy')];
@@ -255,8 +276,7 @@ function renderUndo() {
       if (id) focus.unshift(`ws:${id}`);
     }, { focus });
   });
-  const hide = btn('btn', '✕', 'forget');
-  hide.title = hide.ariaLabel = closed ? tr('forgetClosed') : tr('forgetDeleted');
+  const hide = iconBtn('close', 'forget', closed ? tr('forgetClosed') : tr('forgetDeleted'));
   hide.addEventListener('click', () =>
     run(tr('discarding'), tr('forgetFailed'), () => send({ type: 'forgetDeleted' })));
   const label = el('span', 'undo-text', text);
@@ -275,8 +295,10 @@ function render(focus) {
   renderUndo();
   muteStashEl.checked = state.muteStash;
   renderUnload();
+  renderAddTab();
   listEl.replaceChildren();
-  state.workspaces.forEach((ws, i) => {
+  for (const ws of shownWorkspaces()) {
+    const i = state.workspaces.indexOf(ws);
     const li = el('li');
     li.dataset.id = ws.id;
     if (ws.id === state.current) li.classList.add('current');
@@ -292,55 +314,47 @@ function render(focus) {
       main.setAttribute('aria-keyshortcuts', String(i + 1));
     }
     if (ws.id === state.current) main.setAttribute('aria-current', 'true');
-    const meta = ws.elsewhere ? tr('otherWindow') : plural(ws.count, 'tabs');
-    const icon = badge(ws);
-    icon.ariaHidden = 'true'; // der Name steht daneben
-    main.append(icon, el('span', 'name', ws.name), el('span', 'meta', meta));
+    const meta = el('span', 'meta', ws.elsewhere ? tr('otherWindow') : plural(ws.count, 'tabs'));
+    // Beim Suchen gehören Ziffern ins Suchfeld, mit nur einem Workspace gibt es nichts zu wechseln
+    if (i < 9 && !words.length && state.workspaces.length > 1) meta.dataset.key = i + 1;
+    const sign = badge(ws);
+    sign.ariaHidden = 'true'; // der Name steht daneben
+    main.append(sign, highlighted('name', ws.name), meta);
     main.addEventListener('click', () => switchTo(ws.id));
     row.append(main);
 
-    if (ws.audible) {
-      const snd = btn('icon-btn sound', '🔊', `snd:${ws.id}`);
-      snd.title = tr('muteTitle');
-      snd.ariaLabel = tr('muteLabel', ws.name);
-      snd.addEventListener('click', () =>
-        run(tr('muting'), tr('muteFailed'), () =>
-          send({ type: 'mute', wsId: ws.id }), { focus: [`ws:${ws.id}`] }));
-      row.append(snd);
-    } else if (ws.silenced) {
-      const snd = btn('icon-btn sound', '🔇', `snd:${ws.id}`);
-      snd.title = tr('unmuteTitle');
-      snd.ariaLabel = tr('unmuteLabel', ws.name);
-      snd.addEventListener('click', () =>
-        run(tr('unmuting'), tr('unmuteFailed'), () =>
-          send({ type: 'unmute', wsId: ws.id }), { focus: [`ws:${ws.id}`] }));
-      row.append(snd);
+    const tail = el('div', 'tail');
+    const actions = el('div', 'actions');
+    // Der eigene Workspace hat die Tabs dieses Fensters schon
+    if (ws.id !== state.current && activeTabId) {
+      const many = marked > 1;
+      const mv = iconBtn('move', `mv:${ws.id}`, many ? tr('moveTabsTitle', marked) : tr('moveTabTitle'),
+        many ? tr('moveTabsLabel', marked, ws.name) : tr('moveTabLabel', ws.name));
+      mv.addEventListener('click', () =>
+        run(many ? tr('movingTabs') : tr('movingTab'), many ? tr('moveTabsFailed') : tr('moveTabFailed'), () =>
+          send({ type: 'moveTab', tabId: activeTabId, wsId: ws.id }), { close: true }));
+      actions.append(mv);
     }
-
-    const mv = btn('icon-btn', '↪', `mv:${ws.id}`);
-    const many = marked > 1;
-    mv.title = many ? tr('moveTabsTitle', marked) : tr('moveTabTitle');
-    mv.ariaLabel = many ? tr('moveTabsLabel', marked, ws.name) : tr('moveTabLabel', ws.name);
-    if (ws.id === state.current || !activeTabId) {
-      mv.classList.add('placeholder');
-      mv.disabled = true;
-    }
-    mv.addEventListener('click', () => {
-      run(many ? tr('movingTabs') : tr('movingTab'), many ? tr('moveTabsFailed') : tr('moveTabFailed'), () =>
-        send({ type: 'moveTab', tabId: activeTabId, wsId: ws.id }), { close: true });
-    });
-    row.append(mv);
-    const ed = btn('icon-btn', '✎', `ed:${ws.id}`);
-    ed.title = tr('edit');
-    ed.ariaLabel = tr('editLabel', ws.name);
+    const ed = iconBtn('edit', `ed:${ws.id}`, tr('edit'), tr('editLabel', ws.name));
     ed.ariaExpanded = String(ws.id === editing);
     ed.setAttribute('aria-controls', `editor-${ws.id}`);
     ed.addEventListener('click', () => {
       const open = editing !== ws.id;
       editing = open ? ws.id : null;
       render([open ? `name:${ws.id}` : `ed:${ws.id}`]);
+      showEditor();
     });
-    row.append(ed);
+    actions.append(ed);
+    tail.append(actions);
+    if (ws.audible || ws.silenced) {
+      const on = !!ws.audible;
+      const snd = iconBtn(on ? 'sound' : 'muted', `snd:${ws.id}`, on ? tr('muteTitle') : tr('unmuteTitle'), on ? tr('muteLabel', ws.name) : tr('unmuteLabel', ws.name));
+      snd.addEventListener('click', () =>
+        run(on ? tr('muting') : tr('unmuting'), on ? tr('muteFailed') : tr('unmuteFailed'), () =>
+          send({ type: on ? 'mute' : 'unmute', wsId: ws.id }), { focus: [`ws:${ws.id}`] }));
+      tail.append(snd);
+    }
+    row.append(tail);
 
     li.append(row);
     if (ws.failed) li.append(failedNote(ws));
@@ -378,7 +392,8 @@ function render(focus) {
     });
 
     listEl.append(li);
-  });
+  }
+  renderFound();
   if (!busy) restoreFocus(focus);
 }
 
@@ -431,13 +446,15 @@ function confirmFirst(b, question, act) {
   });
 }
 
-// Setzt den Fokus, wenn er durch Neuzeichnen oder Sperre verloren ging.
-function restoreFocus(keys = [focusKey]) {
-  if (document.activeElement && document.activeElement !== document.body) return;
+// Setzt den Fokus, wenn er durch Neuzeichnen oder Sperre verloren ging. force: auch wenn noch
+// etwas fokussiert ist. Einem gesperrten Knopf nimmt Chromium den Fokus erst beim nächsten Bild;
+// ist eine Aktion schneller fertig, stünde er sonst weiter auf dem Knopf statt am Ziel.
+function restoreFocus(keys = [focusKey], force = false) {
+  if (!force && document.activeElement && document.activeElement !== document.body) return;
   if (!keys.some(Boolean)) return;
   for (const k of keys) {
     const t = k && document.querySelector(`[data-focus="${CSS.escape(k)}"]`);
-    if (t && !t.matches(':disabled')) return t.focus();
+    if (t && !t.matches(':disabled') && t.checkVisibility()) return t.focus();
   }
   // Ziel ist weg (z. B. gelöscht): auf den aktuellen Workspace ausweichen
   const t = listEl.querySelector(`[data-focus="ws:${CSS.escape(state?.current || '')}"]`)
@@ -498,22 +515,37 @@ function editor(ws, index) {
     if (e.key === 'Enter') save({ emoji: firstChar(emojiIn.value) }, () => (editing = null), [`ed:${ws.id}`]);
   });
 
-  const sw = el('div', 'swatches');
+  const sw = el('div', 'palette');
   sw.role = 'group';
   sw.ariaLabel = tr('color');
   for (const c of state.colors) {
     const b = btn('swatch' + (c === ws.color ? ' sel' : ''), undefined, `color:${ws.id}:${c}`);
-    b.style.background = c;
+    b.style.setProperty('--c', c);
     b.title = b.ariaLabel = COLOR_NAMES[c] || c;
     b.ariaPressed = String(c === ws.color);
     b.addEventListener('click', () => save({ color: c }));
     sw.append(b);
   }
 
-  const actions = el('div', 'actions');
+  // Ein paar Emoji zum Anklicken, das erste Feld nimmt wieder den Anfangsbuchstaben. Jedes
+  // andere passt ins Feld neben dem Namen
+  const em = el('div', 'palette');
+  em.role = 'group';
+  em.ariaLabel = tr('emoji');
+  for (const c of ['', ...EMOJI]) {
+    const b = btn(`emoji${c ? '' : ' letter'}${c === ws.emoji ? ' sel' : ''}`, c || wsLabel({ name: ws.name }), `pick:${ws.id}:${c}`);
+    if (!c) b.title = b.ariaLabel = tr('emojiNone');
+    b.ariaPressed = String(c === ws.emoji);
+    b.addEventListener('click', () => save({ emoji: c }));
+    em.append(b);
+  }
+
+  const actions = el('div', 'actions-line');
   const moveBox = el('div', 'line');
-  const up = btn('btn', '↑', `up:${ws.id}`);
-  const down = btn('btn', '↓', `down:${ws.id}`);
+  const up = btn('btn square', undefined, `up:${ws.id}`);
+  const down = btn('btn square', undefined, `down:${ws.id}`);
+  up.append(icon('up'));
+  down.append(icon('down'));
   up.title = up.ariaLabel = tr('moveUp');
   down.title = down.ariaLabel = tr('moveDown');
   up.disabled = index === 0;
@@ -545,12 +577,12 @@ function editor(ws, index) {
     e.preventDefault();
     editing = null;
     // Das Neuzeichnen entfernt ein geändertes Feld, dessen change dann speichert.
-    // Der Fokus soll auch danach auf ✎ landen.
+    // Der Fokus soll auch danach auf dem Stift landen.
     focusKey = `ed:${ws.id}`;
     render([`ed:${ws.id}`]);
   });
 
-  box.append(line, sw, actions);
+  box.append(line, sw, em, actions);
   return box;
 }
 
@@ -576,13 +608,52 @@ addBtn.addEventListener('click', async (e) => {
   const focus = ['add']; // vorne das Namensfeld des neuen Workspace, sobald bekannt
   const ok = await run(tr('creating'), tr('createFailed'), async () => {
     const ws = await send({ type: 'create' });
+    if (words.length) clearSearch();
     editing = ws.id;
     focus.unshift(`name:${ws.id}`);
   }, { focus });
   // Den vorgeschlagenen Namen markieren, damit Tippen ihn ersetzt (#392)
   const input = document.activeElement;
   if (ok && input?.dataset.focus === focus[0]) input.select();
+  showEditor();
 });
+
+// Der Fokus holt nur das Namensfeld in Sicht, bei vielen Workspaces bliebe der Rest unter dem Rand
+function showEditor() {
+  listEl.querySelector('li.editing')?.scrollIntoView({ block: 'nearest' });
+}
+
+// Aus der Suche: Der Name steht schon fest
+addNamedEl.addEventListener('click', (e) => {
+  if (e.detail > 1) return;
+  const focus = ['search'];
+  run(tr('creating'), tr('createFailed'), async () => {
+    const ws = await send({ type: 'create', name: searchEl.value });
+    clearSearch();
+    focus.unshift(`ws:${ws.id}`);
+  }, { focus });
+});
+
+// Neuer Workspace gleich mit dem aktuellen Tab oder allen markierten
+function renderAddTab() {
+  addTabEl.hidden = !activeTabId;
+  addTabEl.querySelector('span').textContent = plural(marked, 'withTabs');
+  addTabEl.title = marked > 1 ? tr('withTabsTitle', marked) : tr('withTabTitle');
+}
+addTabEl.addEventListener('click', () => {
+  const many = marked > 1;
+  run(many ? tr('movingTabs') : tr('movingTab'), many ? tr('moveTabsFailed') : tr('moveTabFailed'), () =>
+    send({ type: 'moveTabNew', tabId: activeTabId }), { close: true });
+});
+
+// Einstellungen und Tasten in einer eigenen Ansicht, damit die Liste den Platz hat
+function showSettings(on) {
+  mainView.hidden = on;
+  settingsView.hidden = !on;
+  document.querySelector(`[data-focus="${on ? 'back' : 'settings'}"]`).focus();
+}
+document.getElementById('open-settings').addEventListener('click', () => showSettings(true));
+document.getElementById('close-settings').addEventListener('click', () => showSettings(false));
 
 // Export und Import laufen in einem eigenen Popup-Fenster, das zu keinem Workspace gehört
 function openTransfer() {
@@ -607,30 +678,26 @@ muteStashEl.addEventListener('change', () => {
     send({ type: 'muteStash', on }), { focus: ['mute-stash'] });
 });
 
-// Zeile mit [Taste] als Tastenzeichen
-function keysLine(text) {
-  const line = el('span', 'hint-line');
-  for (const [i, part] of text.split(/\[([^\]]+)\]/).entries()) line.append(i % 2 ? el('kbd', null, part) : part);
-  return line;
-}
-
 const arrows = (s) => s.replace(/\bUp\b/g, '↑').replace(/\bDown\b/g, '↓').replace(/\bLeft\b/g, '←').replace(/\bRight\b/g, '→');
 
-// Bedienhinweis unten. Die Kürzel für den ganzen Browser so, wie sie gerade vergeben sind:
-// Man kann sie ändern, und eine andere Erweiterung kann sie belegt haben (#338).
-const hintEl = document.getElementById('hint');
+// Tastenübersicht in den Einstellungen. Die Kürzel für den ganzen Browser so, wie sie gerade
+// vergeben sind: Man kann sie ändern, und eine andere Erweiterung kann sie belegt haben (#338).
+const keysEl = document.getElementById('keys');
 function renderHint(keys = {}) {
-  const parts = [tr('popupHint')];
+  const rows = [[['1', '–', '9'], tr('keysSwitch')], [['↑', ' ', '↓', ' ', 'Enter'], tr('keysChoose')], [['/'], tr('keysSearch')]];
   const prev = keys['prev-workspace'];
   const next = keys['next-workspace'];
   if (prev && next) {
     const cut = prev.lastIndexOf('+') + 1;
     const same = cut > 0 && cut === next.lastIndexOf('+') + 1 && prev.slice(0, cut) === next.slice(0, cut);
-    parts.push(tr('hintCycle', same ? `${prev}/${next.slice(cut)}` : `${prev} / ${next}`));
+    rows.push([[same ? `${prev}/${next.slice(cut)}` : `${prev} / ${next}`], tr('keysCycle')]);
   }
-  if (keys['last-workspace']) parts.push(tr('hintLast', keys['last-workspace']));
-  parts.push(tr('hintMove'));
-  hintEl.replaceChildren(...parts.map(keysLine));
+  if (keys['last-workspace']) rows.push([[keys['last-workspace']], tr('keysLast')]);
+  keysEl.replaceChildren(...rows.flatMap(([parts, text]) => {
+    const dt = el('dt');
+    dt.append(...parts.map((p, i) => (i % 2 ? p : el('kbd', null, p))));
+    return [dt, el('dd', null, text)];
+  }));
 }
 renderHint();
 chrome.commands.getAll().then(
@@ -655,31 +722,53 @@ showKey(document.getElementById('key-value'), document.getElementById('key-copy'
 });
 
 document.addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || !state) return;
+  if (!state || e.defaultPrevented) return;
+  if (e.key === 'Escape') {
+    // Erst die Einstellungen oder die Suche verlassen, dann schließt Escape das Popup
+    if (!settingsView.hidden) showSettings(false);
+    else if (searchEl.value) {
+      clearSearch();
+      // Wie beim Öffnen: Die Ziffern an den Zeilen wechseln wieder
+      searchEl.blur();
+    } else return;
+    return e.preventDefault();
+  }
+  if (!settingsView.hidden) return;
+  if ((e.key === 'f' && e.ctrlKey && !e.altKey) || (e.key === '/' && !e.target.matches('input'))) {
+    e.preventDefault();
+    return searchEl.select();
+  }
   if (e.key === 'ArrowUp' || e.key === 'ArrowDown') return moveSelection(e);
   // Strg+1 und Alt+1 sind Browserkürzel, keine Direktwahl
-  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.target.matches('input') || e.target.closest?.('.editor') || e.altKey || e.ctrlKey || e.metaKey) return;
   const n = Number(e.key);
-  if (n >= 1 && n <= 9 && state.workspaces[n - 1]) switchTo(state.workspaces[n - 1].id);
+  if (!words.length && n >= 1 && n <= 9) {
+    if (state.workspaces[n - 1]) switchTo(state.workspaces[n - 1].id);
+    return;
+  }
+  // Lostippen sucht: Der Buchstabe landet schon im Feld. Die Leertaste löst Knöpfe aus
+  if (e.key.length === 1 && e.key !== ' ') searchEl.focus();
 });
 
-// ↑ / ↓ wählt in der Liste den vorherigen oder nächsten Workspace aus, Enter wechselt
-// dorthin. Ohne Auswahl geht es vom aktuellen Workspace aus; am Ende geht es oben
-// weiter. Im Editor bleiben die Pfeiltasten unberührt.
+// ↑ / ↓ wählt in der Liste, beim Suchen auch unter den Tabs, den vorherigen oder nächsten
+// Eintrag aus, Enter öffnet ihn. Ohne Auswahl geht es vom aktuellen Workspace aus, vom Suchfeld
+// zum ersten Treffer; am Ende geht es oben weiter. Im Editor bleiben die Pfeiltasten unberührt.
 function moveSelection(e) {
-  if (busy || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-  const row = e.target.closest?.('.row');
-  if (e.target !== document.body && !row) return;
-  const mains = [...listEl.querySelectorAll('.main')];
+  if (busy || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.target.closest?.('.editor')) return;
+  const mains = [...document.querySelectorAll('#list .main, #found-tabs .main, #add-named:not([hidden])')];
   if (!mains.length) return;
   e.preventDefault();
-  const from = row ? row.querySelector('.main') : listEl.querySelector('li.current .main');
+  const row = e.target.closest?.('.row');
+  const from = row ? row.querySelector('.main') : e.target === addNamedEl ? addNamedEl : words.length ? null : listEl.querySelector('li.current .main');
   const i = mains.indexOf(from);
   const step = e.key === 'ArrowDown' ? 1 : -1;
+  // Vom ersten Treffer zurück ins Suchfeld
+  if (words.length && i === 0 && step < 0) return searchEl.focus();
   const next = i < 0 ? (step > 0 ? 0 : mains.length - 1) : (i + step + mains.length) % mains.length;
   mains[next].focus();
 }
 
+// Danach in Sicht: Der aktuelle Workspace kann bei vielen weiter unten stehen
 function start() {
   return run(tr('loading'), tr('loadFailed'), async () => {
     if (windowId === undefined) {
@@ -691,6 +780,11 @@ function start() {
       activeTabId = tab?.id;
       if (tab) marked = tabs.length;
     }
+  }).then((ok) => {
+    if (!ok) return;
+    // Schon getippt, bevor der erste Zustand da war
+    if (searchEl.value) search();
+    else listEl.querySelector('li.current')?.scrollIntoView({ block: 'nearest' });
   });
 }
 
