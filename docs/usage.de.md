@@ -6,7 +6,10 @@ Die Tastenkürzel und die wichtigsten Aktionen stehen in der [README](../README.
 
 ## Die Workspace-Liste
 
-- Die Liste lässt sich komplett per Tastatur bedienen: <kbd>Tab</kbd> zum Springen, <kbd>↑</kbd> / <kbd>↓</kbd> wählt einen Workspace, <kbd>Enter</kbd> wechselt dorthin, <kbd>1</kbd>–<kbd>9</kbd> wechselt direkt, <kbd>Esc</kbd> schließt den Editor. Umsortieren geht im Editor mit ↑ / ↓.
+- Die Liste lässt sich komplett per Tastatur bedienen: <kbd>Tab</kbd> zum Springen, <kbd>↑</kbd> / <kbd>↓</kbd> wählt einen Workspace, <kbd>Enter</kbd> wechselt dorthin, <kbd>1</kbd>–<kbd>9</kbd> wechselt direkt, <kbd>Esc</kbd> schließt den Editor. Umsortieren geht im Editor mit den Pfeilknöpfen.
+- Lostippen, <kbd>/</kbd> oder <kbd>Strg</kbd>+<kbd>F</kbd> sucht in den Namen der Workspaces und in Titeln und Adressen der Tabs aller Workspaces, auch in solchen, die nach einem Start nur in der Sicherung stehen. <kbd>Enter</kbd> öffnet den ersten Treffer, <kbd>↓</kbd> / <kbd>↑</kbd> wählt andere, <kbd>Esc</kbd> leert die Suche. Ein Tab aus einem anderen Workspace erscheint in diesem Fenster, das dafür dorthin wechselt. Zeigt ihn schon ein anderes Fenster, kommt es nach vorn. Passt nichts, lässt sich gleich ein Workspace mit dem gesuchten Namen anlegen.
+- **Mit diesem Tab** legt einen Workspace an und verschiebt den aktuellen Tab samt den mit ihm markierten gleich dorthin.
+- Einstellungen und eine Übersicht der Tasten öffnet das Reglersymbol oben rechts.
 - Angeheftete Tabs gehören zu allen Workspaces und bleiben immer im Fenster.
 - Tab-Gruppen bleiben beim Wechseln erhalten.
 - Wählst du einen Tab aus einer Ablage, etwa über die Tab-Suche, zeigt das zuletzt benutzte Hauptfenster dessen Workspace mit dem gewählten Tab.
@@ -15,7 +18,7 @@ Die Tastenkürzel und die wichtigsten Aktionen stehen in der [README](../README.
 
 ## Tabs per Tastatur verschieben
 
-Fürs Verschieben schlägt die Erweiterung keine Kürzel vor, weil Chromium höchstens vier pro Erweiterung vorschlägt. Unter `chrome://extensions/shortcuts` lassen sich eigene für **Tab in den nächsten Workspace verschieben**, **Tab in den vorherigen Workspace verschieben** und **Tab verschieben in Workspace 1–9** festlegen. Sie verschieben den aktiven Tab samt den mit ihm markierten, wie ↪ in der Liste; nächster und vorheriger zählen vom Workspace, den das Fenster zeigt, und fangen am Ende der Liste wieder vorne an.
+Fürs Verschieben schlägt die Erweiterung keine Kürzel vor, weil Chromium höchstens vier pro Erweiterung vorschlägt. Unter `chrome://extensions/shortcuts` lassen sich eigene für **Tab in den nächsten Workspace verschieben**, **Tab in den vorherigen Workspace verschieben** und **Tab verschieben in Workspace 1–9** festlegen. Sie verschieben den aktiven Tab samt den mit ihm markierten, wie der Pfeil in der Liste; nächster und vorheriger zählen vom Workspace, den das Fenster zeigt, und fangen am Ende der Liste wieder vorne an.
 
 ## Ablagen entladen
 

@@ -20,7 +20,7 @@ Jedes normale Fenster zeigt genau einen Workspace. Die Tabs der anderen Workspac
 
 ### Grenzen
 
-- Tabs in Ablagen bleiben geladen. Sie brauchen weiter Arbeitsspeicher, und Videos oder Musik laufen im Hintergrund weiter. Mit **Ablagen stummschalten** in der Workspace-Liste sind sie dabei wenigstens stumm. Mit **Ablagen entladen nach** werden sie nach einer gewählten Zeit entladen (siehe [Ablagen entladen](./docs/usage.de.md#ablagen-entladen)).
+- Tabs in Ablagen bleiben geladen. Sie brauchen weiter Arbeitsspeicher, und Videos oder Musik laufen im Hintergrund weiter. Mit **Ablagen stummschalten** in den Einstellungen der Workspace-Liste sind sie dabei wenigstens stumm. Mit **Ablagen entladen nach** werden sie nach einer gewählten Zeit entladen (siehe [Ablagen entladen](./docs/usage.de.md#ablagen-entladen)).
 - Angeheftete Tabs gehören zu allen Workspaces und bleiben immer im Hauptfenster.
 - Mehrere Fenster können denselben Workspace zeigen, etwa nach <kbd>Strg</kbd>+<kbd>N</kbd>.
 - In Inkognito-Fenstern läuft die Erweiterung nur, wenn man sie unter `chrome://extensions` bei ihren Details mit **Im Inkognitomodus zulassen** freigibt. Dann hat jede Inkognito-Sitzung eigene Workspaces: Sie beginnt mit denen des normalen Profils, ohne deren Tabs, und Änderungen bleiben in ihr. Inkognito-Tabs werden nicht gesichert, auch nicht automatisch, und sind mit dem letzten Inkognito-Fenster weg.
@@ -80,7 +80,7 @@ Von Hand geht es mit dem Befehl aus der [Installation](#installation) oder mit `
 Die entpackte Erweiterung bekommt keine automatischen Updates. Helium lädt sie direkt aus dem Repository-Ordner, eine neue Version kommt also erst an, wenn du sie selbst holst:
 
 1. Im Repository-Ordner `./install.sh --update` ausführen. Das führt `git pull --ff-only` aus und richtet alles ohne Rückfrage neu ein.
-2. In `chrome://extensions` bei „Workspaces für KDE Plasma“ auf **Neu laden** (Kreispfeil) klicken oder Helium neu starten. `install.sh` nennt am Ende die neue Version, das Popup zeigt sie unten rechts.
+2. In `chrome://extensions` bei „Workspaces für KDE Plasma“ auf **Neu laden** (Kreispfeil) klicken oder Helium neu starten. `install.sh` nennt am Ende die neue Version, das Popup zeigt sie oben rechts in den Einstellungen.
 
 Wer von Version 0.2.23 oder älter aktualisiert, braucht vorher einen Export: siehe [Umstieg auf die feste Erweiterungs-ID](./docs/updating.de.md#einmalig-umstieg-auf-die-feste-erweiterungs-id-ab-version-030).
 
@@ -90,7 +90,7 @@ Die Erweiterung zum Aktualisieren nicht entfernen und neu hinzufügen. Beim Entf
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/popup-de-dark.png">
-  <img src="docs/popup-de-light.png" width="408" alt="Die Workspace-Liste mit den Workspaces Ich, Uni und Projekte, darunter Neuer Workspace, Exportieren / Importieren, Ablagen stummschalten und Ablagen entladen nach">
+  <img src="docs/popup-de-light.png" width="344" alt="Die Workspace-Liste mit dem Suchfeld oben, den Workspaces Ich, Uni und Projekte und darunter Neuer Workspace und Mit diesem Tab">
 </picture>
 
 | Aktion | So geht's |
@@ -98,19 +98,21 @@ Die Erweiterung zum Aktualisieren nicht entfernen und neu hinzufügen. Beim Entf
 | Workspace-Liste öffnen | Button in der Symbolleiste oder <kbd>Alt</kbd>+<kbd>W</kbd> |
 | Nächster / vorheriger Workspace | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↓</kbd> / <kbd>↑</kbd>, oder in der Liste <kbd>↓</kbd> / <kbd>↑</kbd> und <kbd>Enter</kbd> |
 | Zurück zum zuletzt benutzten Workspace | <kbd>Alt</kbd>+<kbd>Q</kbd>, erneut drücken springt wieder hin (wie Alt+Tab) |
-| Direkt zu Workspace 1–9 | Kürzel unter `chrome://extensions/shortcuts` selbst festlegen, in der Liste führt **Tastenkürzel anpassen** dorthin (Chromium schlägt höchstens vier vor), oder in der Liste <kbd>1</kbd>–<kbd>9</kbd> |
+| Direkt zu Workspace 1–9 | Kürzel unter `chrome://extensions/shortcuts` selbst festlegen, in den Einstellungen der Liste führt **Tastenkürzel anpassen** dorthin (Chromium schlägt höchstens vier vor), oder in der Liste <kbd>1</kbd>–<kbd>9</kbd> |
+| Tab in irgendeinem Workspace finden | in der Liste lostippen oder <kbd>/</kbd> drücken, <kbd>Enter</kbd> öffnet den ersten Treffer, <kbd>↓</kbd> wählt andere |
+| Tab in einen neuen Workspace auslagern | in der Liste → **Mit diesem Tab** |
 | Workspace anlegen, umbenennen, Farbe oder Emoji ändern, löschen | in der Liste |
 | Reihenfolge ändern | in der Liste ziehen |
-| Tab in einen anderen Workspace schieben | Rechtsklick irgendwo auf die Seite, auch auf einen Link, ein Bild oder markierten Text → **Tab in Workspace verschieben**, Rechtsklick auf den Tab in der Tab-Leiste → **In Workspace verschieben** (ab Helium 0.22), oder in der Liste auf ↪ neben dem Ziel. Ganz unten in jedem Kontextmenü der Erweiterung, auch beim Link und bei der Gruppe, legt **＋ Neuer Workspace** einen an und verschiebt den Tab, die Gruppe oder den Link gleich dorthin |
+| Tab in einen anderen Workspace schieben | Rechtsklick irgendwo auf die Seite, auch auf einen Link, ein Bild oder markierten Text → **Tab in Workspace verschieben**, Rechtsklick auf den Tab in der Tab-Leiste → **In Workspace verschieben** (ab Helium 0.22), oder in der Liste auf den Pfeil neben dem Ziel, der beim Überfahren erscheint. Ganz unten in jedem Kontextmenü der Erweiterung, auch beim Link und bei der Gruppe, legt **＋ Neuer Workspace** einen an und verschiebt den Tab, die Gruppe oder den Link gleich dorthin |
 | Tab per Tastatur schieben | Kürzel für **Tab in den nächsten Workspace verschieben**, **Tab in den vorherigen Workspace verschieben** oder **Tab verschieben in Workspace 1–9** unter `chrome://extensions/shortcuts` selbst festlegen, siehe [Benutzung im Detail](./docs/usage.de.md#tabs-per-tastatur-verschieben) |
 | Link in einem anderen Workspace öffnen | Rechtsklick auf den Link → **Link in Workspace öffnen**. Der Tab öffnet sich im Hintergrund in einem Fenster, das den Workspace zeigt, sonst in seiner Ablage |
 | Mehrere Tabs auf einmal schieben | Tabs mit <kbd>Strg</kbd> / <kbd>Shift</kbd> markieren, dann wie oben. Ganz markierte Gruppen behalten Titel und Farbe. |
 | Ganze Tab-Gruppe schieben | in einem Tab der Gruppe Rechtsklick auf die Seite oder in der Tab-Leiste Rechtsklick auf einen ihrer Tabs (ab Helium 0.22) → **Gruppe in Workspace verschieben** |
-| Workspaces exportieren oder importieren | in der Liste → **Exportieren / Importieren** |
-| Ton eines Workspace ausschalten | in der Liste auf 🔊 neben dem Workspace klicken (erscheint, solange darin etwas zu hören ist) |
-| Ton wieder einschalten | in der Liste auf 🔇 neben dem Workspace klicken (erscheint, solange darin etwas stumm läuft, das sonst zu hören wäre) |
-| Nicht gezeigte Workspaces immer stumm | in der Liste **Ablagen stummschalten** einschalten. Beim Zurückholen bekommen die Tabs ihren Ton wieder, von Hand stummgeschaltete bleiben stumm. |
-| Tabs nicht gezeigter Workspaces entladen | in der Liste → **Ablagen entladen nach** |
+| Workspaces exportieren oder importieren | in den Einstellungen der Liste (Reglersymbol oben rechts) → **Exportieren / Importieren** |
+| Ton eines Workspace ausschalten | in der Liste auf den Lautsprecher neben dem Workspace klicken (erscheint, solange darin etwas zu hören ist) |
+| Ton wieder einschalten | in der Liste auf den durchgestrichenen Lautsprecher neben dem Workspace klicken (erscheint, solange darin etwas stumm läuft, das sonst zu hören wäre) |
+| Nicht gezeigte Workspaces immer stumm | in den Einstellungen der Liste **Ablagen stummschalten** einschalten. Beim Zurückholen bekommen die Tabs ihren Ton wieder, von Hand stummgeschaltete bleiben stumm. |
+| Tabs nicht gezeigter Workspaces entladen | in den Einstellungen der Liste → **Ablagen entladen nach** |
 
 Rückgängig, Entladen, Export und Import, automatische Sicherung und was einen Neustart übersteht: [Benutzung im Detail](./docs/usage.de.md).
 

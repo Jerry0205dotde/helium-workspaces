@@ -20,7 +20,7 @@ Every normal window shows exactly one workspace. The tabs of the other workspace
 
 ### Limitations
 
-- Tabs in stashes stay loaded. They keep using memory, and videos or music keep playing in the background. With **Mute stashes** in the workspace list they at least play silently. With **Unload stashes after** they are unloaded after a chosen time (see [Unloading stashes](./docs/usage.md#unloading-stashes)).
+- Tabs in stashes stay loaded. They keep using memory, and videos or music keep playing in the background. With **Mute stashes** in the settings of the workspace list they at least play silently. With **Unload stashes after** they are unloaded after a chosen time (see [Unloading stashes](./docs/usage.md#unloading-stashes)).
 - Pinned tabs belong to all workspaces and always stay in the main window.
 - Several windows can show the same workspace, for example after <kbd>Ctrl</kbd>+<kbd>N</kbd>.
 - The extension only runs in incognito windows if you allow it under `chrome://extensions` in its details with **Allow in Incognito**. Each incognito session then has its own workspaces: it starts with those of the normal profile, without their tabs, and changes stay within it. Incognito tabs are not backed up, not automatically either, and are gone with the last incognito window.
@@ -80,7 +80,7 @@ To do it by hand, run the command from [Installation](#installation) or `~/.loca
 The unpacked extension gets no automatic updates. Helium loads it straight from the repository folder, so a new version only arrives when you fetch it yourself:
 
 1. Run `./install.sh --update` in the repository folder. This runs `git pull --ff-only` and sets up everything again without asking.
-2. In `chrome://extensions`, click **Reload** (the circular arrow) on "Workspaces for KDE Plasma", or restart Helium. At the end `install.sh` names the new version, the popup shows it in the bottom right.
+2. In `chrome://extensions`, click **Reload** (the circular arrow) on "Workspaces for KDE Plasma", or restart Helium. At the end `install.sh` names the new version, the popup shows it at the top right of its settings.
 
 When updating from version 0.2.23 or older, you need an export first: see [switching to the fixed extension ID](./docs/updating.md#once-switching-to-the-fixed-extension-id-from-version-030).
 
@@ -90,7 +90,7 @@ Do not remove and re-add the extension to update it. When it is removed, Helium 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/popup-en-dark.png">
-  <img src="docs/popup-en-light.png" width="408" alt="The workspace list with the workspaces Me, Uni and Projects, below them New workspace, Export / import, Mute stashes and Unload stashes after">
+  <img src="docs/popup-en-light.png" width="344" alt="The workspace list with the search field on top, the workspaces Me, Uni and Projects, and below them New workspace and With this tab">
 </picture>
 
 | Action | How |
@@ -98,19 +98,21 @@ Do not remove and re-add the extension to update it. When it is removed, Helium 
 | Open the workspace list | Toolbar button or <kbd>Alt</kbd>+<kbd>W</kbd> |
 | Next / previous workspace | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↓</kbd> / <kbd>↑</kbd>, or in the list <kbd>↓</kbd> / <kbd>↑</kbd> and <kbd>Enter</kbd> |
 | Back to the last used workspace | <kbd>Alt</kbd>+<kbd>Q</kbd>, pressing it again jumps back (like Alt+Tab) |
-| Straight to workspace 1–9 | set your own shortcuts at `chrome://extensions/shortcuts`, **Customize shortcuts** in the list takes you there (Chromium suggests at most four), or <kbd>1</kbd>–<kbd>9</kbd> in the list |
+| Straight to workspace 1–9 | set your own shortcuts at `chrome://extensions/shortcuts`, **Customize shortcuts** in the settings of the list takes you there (Chromium suggests at most four), or <kbd>1</kbd>–<kbd>9</kbd> in the list |
+| Find a tab in any workspace | start typing in the list or press <kbd>/</kbd>, <kbd>Enter</kbd> opens the first result, <kbd>↓</kbd> picks others |
+| Move a tab out into a new workspace | in the list → **With this tab** |
 | Create a workspace, rename it, change its color or emoji, delete it | in the list |
 | Change the order | drag in the list |
-| Move a tab to another workspace | Right-click anywhere on the page, including a link, an image or selected text → **Move tab to workspace**, right-click the tab in the tab strip → **Move to workspace** (Helium 0.22 and later), or click ↪ next to the target in the list. At the bottom of each of the extension's context menus, including the link and group ones, **＋ New workspace** creates one and moves the tab, group or link straight into it |
+| Move a tab to another workspace | Right-click anywhere on the page, including a link, an image or selected text → **Move tab to workspace**, right-click the tab in the tab strip → **Move to workspace** (Helium 0.22 and later), or click the arrow next to the target in the list, which appears on hover. At the bottom of each of the extension's context menus, including the link and group ones, **＋ New workspace** creates one and moves the tab, group or link straight into it |
 | Move a tab by keyboard | set your own shortcuts for **Move tab to the next workspace**, **Move tab to the previous workspace** or **Move tab to workspace 1–9** at `chrome://extensions/shortcuts`, see [Usage in detail](./docs/usage.md#moving-tabs-by-keyboard) |
 | Open a link in another workspace | Right-click the link → **Open link in workspace**. The tab opens in the background in a window showing that workspace, otherwise in its stash |
 | Move several tabs at once | Select the tabs with <kbd>Ctrl</kbd> / <kbd>Shift</kbd>, then as above. Fully selected groups keep their title and color. |
 | Move a whole tab group | In a tab of the group, right-click the page, or right-click one of its tabs in the tab strip (Helium 0.22 and later) → **Move group to workspace** |
-| Export or import workspaces | in the list → **Export / import** |
-| Mute a workspace | in the list, click 🔊 next to the workspace (shown while something in it is audible) |
-| Unmute it again | in the list, click 🔇 next to the workspace (shown while something in it would be audible but is muted) |
-| Always mute workspaces that are not shown | in the list, switch on **Mute stashes**. Tabs get their sound back when they return; tabs muted by hand stay muted. |
-| Unload the tabs of workspaces not shown | in the list → **Unload stashes after** |
+| Export or import workspaces | in the settings of the list (sliders icon, top right) → **Export / import** |
+| Mute a workspace | in the list, click the speaker next to the workspace (shown while something in it is audible) |
+| Unmute it again | in the list, click the crossed-out speaker next to the workspace (shown while something in it would be audible but is muted) |
+| Always mute workspaces that are not shown | in the settings of the list, switch on **Mute stashes**. Tabs get their sound back when they return; tabs muted by hand stay muted. |
+| Unload the tabs of workspaces not shown | in the settings of the list → **Unload stashes after** |
 
 Undo, unloading, export and import, automatic backup and what survives a restart: [Usage in detail](./docs/usage.md).
 

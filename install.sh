@@ -345,8 +345,8 @@ if [ -n "$UPDATE" ]; then
     VERSION="$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "$NEW/extension/manifest.json")"
     # Die deutschen Anführungszeichen sind gewollter Text, keine verirrten Shell-Quotes
     # shellcheck disable=SC1111
-    t "Bei der entpackten Erweiterung jetzt in chrome://extensions bei „Workspaces für KDE Plasma“ auf Neu laden klicken. Danach zeigt das Popup unten rechts die Version $VERSION." \
-      "For the unpacked extension, now click Reload on \"Workspaces for KDE Plasma\" in chrome://extensions. The popup then shows version $VERSION in the bottom right."
+    t "Bei der entpackten Erweiterung jetzt in chrome://extensions bei „Workspaces für KDE Plasma“ auf Neu laden klicken. Danach zeigt das Popup in den Einstellungen die Version $VERSION." \
+      "For the unpacked extension, now click Reload on \"Workspaces for KDE Plasma\" in chrome://extensions. The popup then shows version $VERSION in its settings."
   fi
   exit 0
 fi

@@ -17,7 +17,7 @@ if (TAB_CONTEXT) Object.assign(MENUS, { tabMove: tr('menuTabMove'), tabGroup: tr
 const CONTEXTS = ['page', 'frame', 'selection', 'link', 'editable', 'image', 'video', 'audio', 'action'];
 const contextsOf = (kind) => (kind === 'link' ? ['link'] : kind.startsWith('tab') ? [TAB_CONTEXT] : CONTEXTS);
 // Menüs, die den Tab verschieben: Der Workspace, den sein Fenster zeigt, ist dort ausgegraut
-// wie ↪ im Popup, ein Klick darauf täte nichts (moveTabToWs). Links öffnen geht in jeden (#393)
+// wie der Pfeil im Popup, ein Klick darauf täte nichts (moveTabToWs). Links öffnen geht in jeden (#393)
 const MOVE_KINDS = Object.keys(MENUS).filter((kind) => kind !== 'link');
 
 // „Link in Workspace öffnen“ nur auf Links, die ein Tab laden kann: Auf javascript:-Links
@@ -136,28 +136,16 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   const kind = fresh ? id.slice(0, -4) : id.slice(0, id.indexOf(':'));
   const wsId = id.slice(kind.length + 1);
   if (!wsId || !Object.hasOwn(MENUS, kind)) return;
-  const run = (fn, can = async () => true) =>
-    userAction(async () => {
-      if (!fresh) return fn(wsId);
-      if (await can()) return fn((await createWs()).id);
-    }).catch(menuFailed);
   if (kind === 'link') {
     // Nichts aus privaten Fenstern in die normalen Workspaces (und ihre Sicherung) übernehmen.
     // Nur Links, die ein Tab laden kann, also keine javascript:-Links (#384) und keine Seiten
     // der Erweiterung, etwa eine zweite Ablage-Seite
     const url = info.linkUrl;
     if (!isLinkUrl(url) || !!tab?.incognito !== INCOGNITO) return;
-    run((ws) => openLinkInWs(url, ws, tab?.windowId));
+    userAction(async () => openLinkInWs(url, fresh ? (await createWs()).id : wsId, tab?.windowId)).catch(menuFailed);
     return;
   }
   const group = kind === 'group' || kind === 'tabGroup';
   if (kind === 'tabGroup' && !(tab?.groupId >= 0)) return;
-  // Erst prüfen, dann anlegen: Aus einem Popup- oder Ablage-Fenster und mit einem inzwischen
-  // geschlossenen Tab verschiebt moveTabToWs nichts, und es bliebe ein leerer Workspace
-  const inMain = async () => {
-    await resumeSwitch();
-    const t = await chrome.tabs.get(tab.id).catch(() => null);
-    return !!t && (await scan()).mains.some((w) => w.id === t.windowId);
-  };
-  if (tab) run((ws) => moveTabToWs(tab.id, ws, group), inMain);
+  if (tab) userAction(() => (fresh ? moveTabToNewWs(tab.id, group) : moveTabToWs(tab.id, wsId, group))).catch(menuFailed);
 });

@@ -2,36 +2,65 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<link rel="stylesheet" href="ui.css">
 <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <div id="error" class="error" role="alert" hidden></div>
-  <div id="backup-error" class="error" role="alert" hidden></div>
-  <div id="auto-error" class="error" role="alert" hidden></div>
-  <div id="setup-hint" class="warning" role="alert" hidden></div>
-  <div id="shortcut-hint" class="tip" hidden></div>
-  <div id="kwin-hint" class="warning" role="alert" hidden></div>
-  <div id="storage-warning" role="status"></div>
   <fieldset id="controls">
-    <div id="undo" class="undo" hidden></div>
-    <ul id="list"></ul>
-    <button id="add" class="add" type="button" data-focus="add"><span class="add-icon" aria-hidden="true">+</span><span data-i18n="newWorkspace"></span></button>
-    <h2 class="section-title" data-i18n="settings"></h2>
-    <div class="card">
-      <label class="item option" data-i18n-title="muteStashTitle"><span class="item-text" data-i18n="muteStash"></span><input id="mute-stash" class="switch" type="checkbox" role="switch" data-focus="mute-stash"></label>
-      <label class="item setting"><span class="item-text" data-i18n="unloadAfter"></span><select id="unload" data-focus="unload"></select></label>
-      <button id="transfer" class="item link" type="button" data-focus="transfer"><span class="item-text" data-i18n="openTransfer"></span><span class="chevron" aria-hidden="true">›</span></button>
-      <button id="shortcuts" class="item link" type="button" data-focus="shortcuts" data-i18n-title="shortcutsTitle"><span class="item-text" data-i18n="shortcuts"></span><span class="chevron" aria-hidden="true">›</span></button>
-      <details id="key" class="item key" hidden>
-        <summary data-i18n="keySummary"></summary>
-        <div class="key-line"><code id="key-value"></code><button id="key-copy" class="btn" type="button" disabled data-i18n="copy"></button></div>
-      </details>
+    <div id="main" class="view">
+      <header class="bar">
+        <div class="search"><span data-icon="search"></span><input id="search" type="search" data-focus="search" autocomplete="off" spellcheck="false" data-i18n-placeholder="searchPlaceholder"><kbd aria-hidden="true">/</kbd></div>
+        <button id="open-settings" class="icon-btn" type="button" data-focus="settings" data-icon="settings" data-i18n-title="settings"></button>
+      </header>
+      <div class="scroll">
+        <div id="error" class="error" role="alert" hidden></div>
+        <div id="backup-error" class="error" role="alert" hidden></div>
+        <div id="auto-error" class="error" role="alert" hidden></div>
+        <div id="setup-hint" class="warning" role="alert" hidden></div>
+        <div id="shortcut-hint" class="tip" hidden></div>
+        <div id="kwin-hint" class="warning" role="alert" hidden></div>
+        <div id="storage-warning" role="status"></div>
+        <div id="undo" class="undo" hidden></div>
+        <ul id="list"></ul>
+        <section id="found" hidden>
+          <h2 class="section-title" data-i18n="foundTabs"></h2>
+          <ul id="found-tabs"></ul>
+        </section>
+        <p id="found-note" class="note" role="status"></p>
+        <button id="add-named" class="add" type="button" data-focus="add-named" data-icon="plus" hidden><span></span></button>
+      </div>
+      <footer class="bar">
+        <button id="add" class="add" type="button" data-focus="add" data-icon="plus"><span data-i18n="newWorkspace"></span></button>
+        <button id="add-tab" class="add with-tab" type="button" data-focus="add-tab" data-icon="move" hidden><span></span></button>
+      </footer>
+    </div>
+    <div id="settings" class="view" hidden>
+      <header class="bar">
+        <button id="close-settings" class="icon-btn" type="button" data-focus="back" data-icon="back" data-i18n-title="back"></button>
+        <h1 data-i18n="settings"></h1>
+        <span id="version" class="version" data-i18n-title="versionTitle"></span>
+      </header>
+      <div class="scroll">
+        <div class="card">
+          <label class="item option" data-i18n-title="muteStashTitle"><span class="item-text" data-i18n="muteStash"></span><input id="mute-stash" class="switch" type="checkbox" role="switch" data-focus="mute-stash"></label>
+          <label class="item setting"><span class="item-text" data-i18n="unloadAfter"></span><select id="unload" data-focus="unload"></select></label>
+          <button id="transfer" class="item link" type="button" data-focus="transfer"><span class="item-text" data-i18n="openTransfer"></span><span data-icon="chevron"></span></button>
+          <button id="shortcuts" class="item link" type="button" data-focus="shortcuts" data-i18n-title="shortcutsTitle"><span class="item-text" data-i18n="shortcuts"></span><span data-icon="chevron"></span></button>
+          <details id="key" class="item key" hidden>
+            <summary><span class="item-text" data-i18n="keySummary"></span><span data-icon="chevron"></span></summary>
+            <div class="key-line"><code id="key-value"></code><button id="key-copy" class="btn" type="button" disabled data-i18n="copy"></button></div>
+          </details>
+        </div>
+        <h2 class="section-title" data-i18n="keysTitle"></h2>
+        <dl id="keys" class="keys"></dl>
+      </div>
     </div>
   </fieldset>
-  <footer><p id="hint" class="hint"></p><span id="status" role="status"></span><span id="version" class="version" data-i18n-title="versionTitle"></span></footer>
+  <span id="status" role="status"></span>
   <script src="i18n.js"></script>
   <script src="label.js"></script>
   <script src="ui.js"></script>
+  <script src="search.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

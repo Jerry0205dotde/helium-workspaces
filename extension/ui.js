@@ -17,9 +17,37 @@ function el(tag, cls, text) {
 // Farbiges Zeichen eines Workspace
 function badge(ws) {
   const b = el('span', 'badge', wsLabel(ws));
-  b.style.background = ws.color;
+  b.style.setProperty('--ws', ws.color);
   return b;
 }
+
+// Symbole als Linien auf 16 × 16 in der Schriftfarbe: Emoji wie 🔊 oder ↪ sähen je nach
+// installierter Schrift anders aus
+const ICONS = {
+  search: 'M7 11.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM10.3 10.3l3.2 3.2',
+  settings: 'M2 5h6M12.5 5H14M2 11h1.5M8 11h6M10.25 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM5.75 13a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+  back: 'M9.5 3.5 5 8l4.5 4.5',
+  chevron: 'M6.5 3.5 11 8l-4.5 4.5',
+  plus: 'M8 3v10M3 8h10',
+  close: 'M4 4l8 8M12 4l-8 8',
+  move: 'M7.5 2.5H12A1.5 1.5 0 0 1 13.5 4v8a1.5 1.5 0 0 1-1.5 1.5H7.5M2 8h7.5M6.8 5.2 9.6 8l-2.8 2.8',
+  edit: 'M10.6 2.9 13.1 5.4 5.5 13H3v-2.5zM8.8 4.7l2.5 2.5',
+  sound: 'M2.5 6v4H5l3.5 3V3L5 6zM11 6a3 3 0 0 1 0 4M12.8 4a6 6 0 0 1 0 8',
+  muted: 'M2.5 6v4H5l3.5 3V3L5 6zM11 6.2l3.5 3.6M14.5 6.2 11 9.8',
+  up: 'M8 13V3.5M4 7.5l4-4 4 4',
+  down: 'M8 3v9.5M4 8.5l4 4 4-4',
+};
+function icon(name) {
+  const make = (tag, attrs, ...children) => {
+    const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    e.append(...children);
+    return e;
+  };
+  return make('svg', { class: 'icon', viewBox: '0 0 16 16', 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
+    make('path', { d: ICONS[name] }));
+}
+for (const e of document.querySelectorAll('[data-icon]')) e.prepend(icon(e.dataset.icon));
 
 // Wert der Einstellung „Ablagen entladen nach“ in Minuten
 const unloadLabel = (m) => (!m ? tr('unloadNever') : m < 60 ? tr('unloadMinutes', m) : m === 60 ? tr('unloadHour') : tr('unloadHours', m / 60));

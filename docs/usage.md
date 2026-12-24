@@ -6,7 +6,10 @@ The keyboard shortcuts and the most important actions are in the [README](../REA
 
 ## The workspace list
 
-- The list can be used entirely by keyboard: <kbd>Tab</kbd> to move, <kbd>↑</kbd> / <kbd>↓</kbd> picks a workspace, <kbd>Enter</kbd> switches to it, <kbd>1</kbd>–<kbd>9</kbd> switches directly, <kbd>Esc</kbd> closes the editor. Reordering works in the editor with ↑ / ↓.
+- The list can be used entirely by keyboard: <kbd>Tab</kbd> to move, <kbd>↑</kbd> / <kbd>↓</kbd> picks a workspace, <kbd>Enter</kbd> switches to it, <kbd>1</kbd>–<kbd>9</kbd> switches directly, <kbd>Esc</kbd> closes the editor. Reordering works in the editor with the arrow buttons.
+- Typing, <kbd>/</kbd> or <kbd>Ctrl</kbd>+<kbd>F</kbd> searches the names of the workspaces and the titles and addresses of the tabs of all workspaces, including those that are only in the backup after a start. <kbd>Enter</kbd> opens the first result, <kbd>↓</kbd> / <kbd>↑</kbd> picks others, <kbd>Esc</kbd> clears the search. A tab from another workspace appears in this window, which switches to that workspace for it. If another window already shows it, that window comes to the front. If nothing matches, you can create a workspace with the name you searched for.
+- **With this tab** creates a workspace and moves the current tab, together with the tabs selected with it, straight into it.
+- The sliders icon at the top right opens the settings and an overview of the keys.
 - Pinned tabs belong to all workspaces and always stay in the window.
 - Tab groups survive switching.
 - If you pick a tab from a stash window, for example via the tab search, the last used main window shows its workspace with the selected tab.
@@ -15,7 +18,7 @@ The keyboard shortcuts and the most important actions are in the [README](../REA
 
 ## Moving tabs by keyboard
 
-The extension does not suggest a shortcut for moving tabs, because Chromium suggests at most four per extension. At `chrome://extensions/shortcuts` you can set your own for **Move tab to the next workspace**, **Move tab to the previous workspace** and **Move tab to workspace 1–9**. They move the active tab, together with the tabs selected with it, like ↪ in the list; next and previous count from the workspace the window shows and wrap around at the end of the list.
+The extension does not suggest a shortcut for moving tabs, because Chromium suggests at most four per extension. At `chrome://extensions/shortcuts` you can set your own for **Move tab to the next workspace**, **Move tab to the previous workspace** and **Move tab to workspace 1–9**. They move the active tab, together with the tabs selected with it, like the arrow in the list; next and previous count from the workspace the window shows and wrap around at the end of the list.
 
 ## Unloading stashes
 

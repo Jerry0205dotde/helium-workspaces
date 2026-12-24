@@ -23,6 +23,7 @@ importScripts(
   'restore.js',
   'switch.js',
   'workspaces.js',
+  'find.js',
   'backup.js',
   'reconcile.js',
   'export-import.js',
@@ -197,7 +198,7 @@ chrome.commands.onCommand.addListener(async (cmd, tab) => {
   if (cmd === 'last-workspace') userAction(() => switchToLast(windowId));
   const nr = /^switch-([1-9])$/.exec(cmd);
   if (nr) keySwitch(windowId, 'idx', nr[1] - 1);
-  // Den aktiven Tab samt den mit ihm markierten verschieben, wie ↪ im Popup (#352)
+  // Den aktiven Tab samt den mit ihm markierten verschieben, wie der Pfeil im Popup (#352)
   const move = cmd === 'move-tab-next' || cmd === 'move-tab-prev' || /^move-tab-[1-9]$/.test(cmd);
   if (!move) return;
   const tabId = tab?.id ?? (await chrome.tabs.query({ active: true, windowId }))[0]?.id;
@@ -320,6 +321,12 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         return serial(() => chrome.storage.local.remove('deleted'));
       case 'moveTab':
         return userAction(() => moveTabToWs(msg.tabId, msg.wsId));
+      case 'moveTabNew':
+        return userAction(() => moveTabToNewWs(msg.tabId));
+      case 'tabs':
+        return tabIndex(msg.windowId);
+      case 'showTab':
+        return userActionShown((shown) => showTab(msg.windowId, msg.tab, shown));
       case 'retry':
         return userAction(() => retryFailed(msg.windowId, msg.wsId));
       case 'dismiss':

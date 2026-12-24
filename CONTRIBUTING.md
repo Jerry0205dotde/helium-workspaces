@@ -16,7 +16,7 @@ ESLint checks that every name used in the extension and the KWin script is defin
 npx eslint@10.14.0 extension kwin
 ```
 
-If anything in `extension/` changes, the version in [`manifest.json`](./extension/manifest.json) must be higher than on `main`, otherwise `static.test.js` fails. The version is shown in the bottom right of the popup, so after an update you can see whether the new code is running. The KWin script carries the same version in [`metadata.json`](./kwin/metadata.json), `static.test.js` checks that too, and `install.sh` names it at the end. The comparison is against `origin/main`; `VERSION_BASE` selects a different ref. If the ref is missing, the check is skipped.
+If anything in `extension/` changes, the version in [`manifest.json`](./extension/manifest.json) must be higher than on `main`, otherwise `static.test.js` fails. The version is shown at the top right of the settings in the popup, so after an update you can see whether the new code is running. The KWin script carries the same version in [`metadata.json`](./kwin/metadata.json), `static.test.js` checks that too, and `install.sh` names it at the end. The comparison is against `origin/main`; `VERSION_BASE` selects a different ref. If the ref is missing, the check is skipped.
 
 When a higher version lands on `main`, [`tag.yml`](./.github/workflows/tag.yml) tags that commit as `v<version>`, for example `v0.2.0`, and creates a [release](https://github.com/Jerry0205dotde/helium-workspaces/releases) listing the PRs since the previous version. It carries `install.sh` and `helium-workspaces.tar.gz` with `install.sh`, `native-host.sh` and `kwin/`, which the command from the README and `install.sh --update` fetch. [`webstore.yml`](./.github/workflows/webstore.yml) submits the latest version to the Chrome Web Store every two days, see [Automatic submission](./docs/webstore.md#automatic-submission).
 
@@ -43,9 +43,9 @@ The tests do not check KWin. After changing that, briefly check by hand:
   - [`background.js`](./extension/background.js): the service worker, receives events and messages and loads the rest of the background logic:
     [`core.js`](./extension/core.js) (basics), [`switch.js`](./extension/switch.js) (switching), [`backup.js`](./extension/backup.js) (backup),
     [`restore.js`](./extension/restore.js) (restoring from the backup), [`reconcile.js`](./extension/reconcile.js) (reconciliation after a restart),
-    [`workspaces.js`](./extension/workspaces.js), [`export-import.js`](./extension/export-import.js), [`autobackup.js`](./extension/autobackup.js) (automatic backup to a file), [`unload.js`](./extension/unload.js) (unloading),
+    [`workspaces.js`](./extension/workspaces.js), [`find.js`](./extension/find.js) (finding and showing tabs), [`export-import.js`](./extension/export-import.js), [`autobackup.js`](./extension/autobackup.js) (automatic backup to a file), [`unload.js`](./extension/unload.js) (unloading),
     [`sound.js`](./extension/sound.js) (sound), [`icons.js`](./extension/icons.js) (icons) and [`menus.js`](./extension/menus.js) (context menu)
-  - [`popup.html`](./extension/popup.html) / [`popup.js`](./extension/popup.js): the workspace list
+  - [`popup.html`](./extension/popup.html) / [`popup.js`](./extension/popup.js) / [`search.js`](./extension/search.js): the workspace list and its search, [`ui.css`](./extension/ui.css) / [`ui.js`](./extension/ui.js): what it shares with the export page
   - [`transfer.html`](./extension/transfer.html) / [`transfer.js`](./extension/transfer.js): export and import, [`exchange.js`](./extension/exchange.js): the file format and its validation
   - [`stash.html`](./extension/stash.html) / [`stash.js`](./extension/stash.js): the page that marks a window as a stash
   - [`label.js`](./extension/label.js): the character shown in a workspace's icon

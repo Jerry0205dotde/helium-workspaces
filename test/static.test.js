@@ -149,7 +149,7 @@ test('√úbersetzungen: beide Sprachen haben dieselben Texte, alle benutzten Schl√
     const src = fs.readFileSync(f, 'utf8');
     const where = path.basename(f);
     for (const [, k] of src.matchAll(/\btr\('([^']+)'/g)) add(k, where);
-    for (const [, k] of src.matchAll(/data-i18n(?:-title)?="([^"]+)"/g)) add(k, where);
+    for (const [, k] of src.matchAll(/data-i18n(?:-title|-placeholder)?="([^"]+)"/g)) add(k, where);
     for (const [, k] of src.matchAll(/__MSG_(\w+)__/g)) add(k, where);
     for (const [, k] of src.matchAll(/\bplural\([^,]+, '([^']+)'\)/g)) for (const n of ['one', 'other']) add(`${k}_${n}`, where);
   }

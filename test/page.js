@@ -164,6 +164,10 @@ const KEYS = {
   Tab: { code: 'Tab', windowsVirtualKeyCode: 9 },
   Enter: { code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' },
   Escape: { code: 'Escape', windowsVirtualKeyCode: 27 },
+  ArrowDown: { code: 'ArrowDown', windowsVirtualKeyCode: 40 },
+  ArrowUp: { code: 'ArrowUp', windowsVirtualKeyCode: 38 },
+  '/': { code: 'Slash', windowsVirtualKeyCode: 191, text: '/' },
+  b: { code: 'KeyB', windowsVirtualKeyCode: 66, text: 'b' },
   2: { code: 'Digit2', windowsVirtualKeyCode: 50, text: '2' },
 };
 
@@ -269,7 +273,8 @@ class Page {
   // abgerundet, damit 4,496 nicht als 4,5 durchgeht. Der Hintergrund ist der des nächsten Vorfahren, der einen hat (#397)
   contrast(selector) {
     return this.eval(`(() => {
-      const rgb = (c) => c.match(/[\\d.]+/g).map(Number);
+      // color-mix() ergibt color(srgb r g b) mit Anteilen von 0 bis 1
+      const rgb = (c) => c.match(/[\\d.]+/g).map((v) => (c.startsWith('color(') ? v * 255 : Number(v)));
       const lum = (c) => rgb(c).slice(0, 3).map((v) => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
         .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
       const e = document.querySelector(${JSON.stringify(selector)});
