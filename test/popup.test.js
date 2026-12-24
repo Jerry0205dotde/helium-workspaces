@@ -935,7 +935,8 @@ test('Bei vielen Workspaces scrollt nur die Liste, der aktuelle ist in Sicht, Su
       return { height: r('body').height, add: r('#add').bottom, cur: r('li.current').bottom, foot: r('#main footer').top, search: r('#search').top };
     })()`);
     assert.equal(box.height, 600);
-    assert.ok(box.add <= 600 && box.search >= 0 && box.cur <= box.foot, JSON.stringify(box));
+    // Gescrollt wird auf ganze Pixel, je nach Schrift fehlen Bruchteile
+    assert.ok(box.add <= 600 && box.search >= 0 && box.cur < box.foot + 1, JSON.stringify(box));
     // Weit unten geöffnet, steht der Editor ganz in Sicht, nicht nur sein Namensfeld
     const low = await page.eval(`(() => {
       document.querySelector('#main .scroll').scrollTop = 0;
@@ -945,7 +946,7 @@ test('Bei vielen Workspaces scrollt nur die Liste, der aktuelle ist in Sicht, Su
     })()`);
     await page.click(`[data-focus="ed:${low}"]`);
     const ed = await page.eval(`[document.querySelector('li.editing').getBoundingClientRect().bottom, document.querySelector('#main footer').getBoundingClientRect().top]`);
-    assert.ok(ed[0] <= ed[1], JSON.stringify(ed));
+    assert.ok(ed[0] < ed[1] + 1, JSON.stringify(ed));
   } finally {
     await page.close();
   }
