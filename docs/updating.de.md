@@ -26,7 +26,7 @@ Die Store-Version hat eine andere ID als die entpackte Erweiterung aus dem Repos
 1. Die Workspaces in der entpackten Erweiterung exportieren.
 2. Die entpackte Erweiterung in `chrome://extensions` ausschalten, aber noch nicht entfernen. Die Ablagen tauchen in der Taskleiste auf, lass sie offen.
 3. Die Store-Version aus dem [Chrome Web Store](https://chromewebstore.google.com/detail/lgbjnmadobikjaclledhpooneefdojao) hinzufügen.
-4. Die Datei dort mit **Ersetzen** importieren. Sie übernimmt die offenen Fenster samt Verlauf.
+4. Die seit Schritt 1 geöffneten Tabs (`chrome://extensions` und den Store) schließen, dann die Datei in der Store-Version mit **Ersetzen** importieren. Sie übernimmt die offenen Fenster samt Verlauf.
 5. Die entpackte Erweiterung entfernen.
 6. Fehlen Tastenkürzel, sie unter `chrome://extensions/shortcuts` festlegen.
 
@@ -38,7 +38,7 @@ Version 0.3.0 hat der entpackten Erweiterung eine feste ID gegeben. Der Browser 
 
 1. **Zuerst exportieren**, unter **Exportieren / Importieren**. Ohne Export geht auch die neueste Datei aus `Downloads/helium-workspaces/`.
 2. Im Repository-Ordner `./install.sh --update` ausführen und in `chrome://extensions` auf **Neu laden** klicken. Helium noch nicht neu starten, sonst kommen die alten Ablagen als normale Fenster wieder.
-3. Die Datei mit **Ersetzen** importieren. Fenster, die zu einem Workspace der Datei passen, bleiben samt Verlauf erhalten.
+3. Den Tab mit `chrome://extensions` schließen, dann die Datei mit **Ersetzen** importieren. Fenster, die zu einem Workspace der Datei passen, bleiben samt Verlauf erhalten.
 4. Unter **Exportieren / Importieren → Schlüssel für install.sh** den Befehl kopieren und ausführen. Er versteckt die Ablagen wieder und nennt auch den alten Schlüssel, den `./install.sh --remove <alter Schlüssel>` austrägt.
 5. Einstellungen prüfen und eigene Tastenkürzel neu festlegen.
 6. Helium beenden und im Repository-Ordner `./install.sh` ausführen. Das entfernt den Eintrag mit der alten ID, der sonst [verhindert, dass die Erweiterung lädt](./troubleshooting.de.md#nach-einem-neustart-ist-die-erweiterung-weg-und-ablagen-zeigen-err_blocked_by_client).

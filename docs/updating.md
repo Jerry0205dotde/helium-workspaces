@@ -26,7 +26,7 @@ The store version has a different ID than the unpacked extension from the reposi
 1. Export your workspaces in the unpacked extension.
 2. Switch the unpacked extension off in `chrome://extensions`, but do not remove it yet. The stashes show up in the taskbar; leave them open.
 3. Add the store version from the [Chrome Web Store](https://chromewebstore.google.com/detail/lgbjnmadobikjaclledhpooneefdojao).
-4. Import the file there with **Replace**. It takes over the open windows with their history.
+4. Close the tabs you opened since step 1 (`chrome://extensions` and the store), then import the file in the store version with **Replace**. It takes over the open windows with their history.
 5. Remove the unpacked extension.
 6. Set the shortcuts at `chrome://extensions/shortcuts` if they are missing.
 
@@ -38,7 +38,7 @@ Version 0.3.0 gave the unpacked extension a fixed ID. The browser treats it as a
 
 1. **Export first**, under **Export / import**. If you have no export, use the newest file in `Downloads/helium-workspaces/`.
 2. Run `./install.sh --update` in the repository folder and click **Reload** in `chrome://extensions`. Do not restart Helium yet, or the old stashes come back as normal windows.
-3. Import the file with **Replace**. Windows that match a workspace in the file are kept with their history.
+3. Close the `chrome://extensions` tab, then import the file with **Replace**. Windows that match a workspace in the file are kept with their history.
 4. Under **Export / import → Key for install.sh**, copy the command and run it. It hides the stashes again and also lists the old key, which you can remove with `./install.sh --remove <old key>`.
 5. Check your settings and set your own shortcuts again.
 6. Quit Helium and run `./install.sh` in the repository folder. This removes the entry with the old ID, which would otherwise [keep the extension from loading](./troubleshooting.md#after-a-restart-the-extension-is-gone-and-stashes-show-err_blocked_by_client).
