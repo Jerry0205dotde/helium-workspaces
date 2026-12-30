@@ -94,6 +94,13 @@ test('Tastenkürzel wechseln direkt zu Workspace 1–9 und zum zuletzt benutzten
   check(env, { ...SPEC.workspaces, pinned: SPEC.pinned });
 });
 
+test('Auch Workspace 12 lässt sich ein Tastenkürzel geben', async () => {
+  const env = await setup({ workspaces: Object.fromEntries([...'ABCDEFGHIJKL'].map((k) => [k, [k.toLowerCase()]])) });
+  env.b.fire('commands.onCommand', 'switch-12', env.b.windows.find((x) => x.id === env.win).tabs[0]);
+  await env.w.settle();
+  assert.equal(shows(env, env.win), 'L');
+});
+
 test('Schnell wiederholte Tastenkürzel wechseln einmal gleich zum Ziel (#300)', async () => {
   const env = await setup({ ...SPEC, workspaces: { ...SPEC.workspaces, D: ['d1'] } });
   const { b, w, win } = env;

@@ -98,7 +98,7 @@ Die Erweiterung zum Aktualisieren nicht entfernen und neu hinzufügen. Beim Entf
 | Workspace-Liste öffnen | Button in der Symbolleiste oder <kbd>Alt</kbd>+<kbd>W</kbd> |
 | Nächster / vorheriger Workspace | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↓</kbd> / <kbd>↑</kbd>, oder in der Liste <kbd>↓</kbd> / <kbd>↑</kbd> und <kbd>Enter</kbd> |
 | Zurück zum zuletzt benutzten Workspace | <kbd>Alt</kbd>+<kbd>Q</kbd>, erneut drücken springt wieder hin (wie Alt+Tab) |
-| Direkt zu Workspace 1–9 | Kürzel unter `chrome://extensions/shortcuts` selbst festlegen, in den Einstellungen der Liste führt **Tastenkürzel anpassen** dorthin (Chromium schlägt höchstens vier vor), oder in der Liste <kbd>1</kbd>–<kbd>9</kbd> |
+| Direkt zu Workspace 1–20 | Kürzel unter `chrome://extensions/shortcuts` selbst festlegen, in den Einstellungen der Liste führt **Anpassen** dorthin (Chromium schlägt höchstens vier vor), oder in der Liste die Zahl des Workspace tippen |
 | Tab in irgendeinem Workspace finden | in der Liste lostippen oder <kbd>/</kbd> drücken, <kbd>Enter</kbd> öffnet den ersten Treffer, <kbd>↓</kbd> wählt andere |
 | Tab in einen neuen Workspace auslagern | in der Liste → **Mit diesem Tab** |
 | Workspace anlegen, umbenennen, Farbe oder Emoji ändern, löschen | in der Liste |

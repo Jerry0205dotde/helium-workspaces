@@ -447,7 +447,7 @@ test('Klick auf den eigenen Workspace holt Tabs, die ein zweites Fenster in sein
   }
 });
 
-test('Der Tooltip eines Eintrags zeigt den vollen Namen, bei 1 bis 9 mit der Taste dahinter (#162)', { skip }, async () => {
+test('Der Tooltip eines Eintrags zeigt den vollen Namen mit der Taste dahinter (#162)', { skip }, async () => {
   const long = 'Bachelorarbeit Kapitel 3 Literaturrecherche und Gliederung';
   const names = [long, 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
   const env = await setup({ workspaces: Object.fromEntries(names.map((n, i) => [n, [`t${i}`]])) });
@@ -456,7 +456,7 @@ test('Der Tooltip eines Eintrags zeigt den vollen Namen, bei 1 bis 9 mit der Tas
     const title = (n) => page.eval(`document.querySelector('[data-focus="ws:${env.ids[n]}"]').title`);
     assert.equal(await title(long), `${long}\nTaste 1`);
     assert.equal(await title('I'), 'I\nTaste 9');
-    assert.equal(await title('J'), 'J');
+    assert.equal(await title('J'), 'J\nTaste 10');
   } finally {
     await page.close();
   }
@@ -540,10 +540,20 @@ test('Ohne native-host.sh zeigt das Popup nur den Befehl, der alles einrichtet, 
     assert.doesNotMatch(await page.text('#auto-error'), /Ordner des Repositorys/);
     assert.equal(await page.eval(`document.querySelector('#auto-error a')?.href`),
       'https://github.com/Jerry0205dotde/helium-workspaces/blob/main/README.de.md#installation');
-    await page.click('[data-focus="setup-hide"]');
-    assert.deepEqual(page.sent.map((m) => m.type).filter((t) => !['state', 'token', 'kwinStatus'].includes(t)), ['hideSetupHint']);
-    assert.equal(await shownBox(page, 'setup-hint'), false);
-    assert.equal(env.b.local.data.setupHintOff, true);
+    await page.click('[data-focus="setup-toggle"]');
+    assert.deepEqual(page.sent.map((m) => m.type).filter((t) => !['state', 'token', 'kwinStatus'].includes(t)), ['setupHint']);
+    // Eingeklappt bleibt stehen, was nicht geht, auch beim nächsten Öffnen
+    assert.equal(await page.eval(`!!document.querySelector('#setup-hint code')`), false);
+    assert.match(await page.text('#setup-hint'), /keine automatische Sicherung/);
+    assert.equal(await page.focused(), 'setup-toggle');
+  } finally {
+    await page.close();
+  }
+  page = await browser.open('popup.html', env);
+  try {
+    assert.equal(await page.eval(`document.querySelector('.setup-toggle').ariaExpanded`), 'false');
+    await page.click('[data-focus="setup-toggle"]');
+    assert.equal(await page.text('#setup-hint code'), SETUP_CMD);
   } finally {
     await page.close();
   }
@@ -594,20 +604,22 @@ test('Die Einstellungen nennen die Tasten, die gerade vergeben sind; Tastenkürz
   const kbd = (page) => page.eval(`[...document.querySelectorAll('#keys kbd')].map((k) => k.textContent)`);
   let page = await browser.open('popup.html', env);
   try {
-    assert.deepEqual(await kbd(page), ['1', '9', '↑', '↓', 'Enter', '/', 'Alt+Shift+↑/↓', 'Alt+Q']);
+    assert.deepEqual(await kbd(page), ['Alt+W', 'Alt+Shift+↑/↓', 'Alt+Q', 'frei', 'Zahl', '↑', '↓', 'Enter', '/']);
+    // Getrennt, was überall geht und was nur in der offenen Liste
+    assert.deepEqual(await page.eval(`[...document.querySelectorAll('#keys h2')].map((h) => h.textContent)`), ['Überall im Browser', 'Wenn die Liste offen ist']);
     assert.deepEqual(await page.eval(`[...document.querySelectorAll('#keys dd')].map((l) => l.textContent)`),
-      ['direkt zum Workspace', 'auswählen und öffnen', 'suchen, oder einfach lostippen', 'nächster oder vorheriger Workspace', 'zurück zum zuletzt benutzten']);
+      ['Liste öffnen', 'nächster / vorheriger', 'zurück zum zuletzt benutzten', 'direkt zu Workspace 1–20, Tab verschieben', 'zum Workspace mit dieser Zahl', 'auswählen und öffnen', 'suchen, oder einfach lostippen']);
     // Zusammengefasst nur bei gleichen Zusatztasten
     await page.eval(`renderHint({ 'prev-workspace': 'Alt+↑', 'next-workspace': 'Alt+Shift+↓' })`);
-    assert.deepEqual(await kbd(page), ['1', '9', '↑', '↓', 'Enter', '/', 'Alt+↑ / Alt+Shift+↓']);
+    assert.deepEqual((await kbd(page)).slice(0, 3), ['–', 'Alt+↑ / Alt+Shift+↓', '–']);
   } finally {
     await page.close();
   }
-  // Belegt eine andere Erweiterung ein Kürzel, nennt der Hinweis es nicht
+  // Belegt eine andere Erweiterung ein Kürzel, steht dort ein Strich
   env.b.takenShortcuts = new Set(['last-workspace']);
   page = await browser.open('popup.html', env);
   try {
-    assert.deepEqual(await kbd(page), ['1', '9', '↑', '↓', 'Enter', '/', 'Alt+Shift+↑/↓']);
+    assert.deepEqual((await kbd(page)).slice(0, 3), ['Alt+W', 'Alt+Shift+↑/↓', '–']);
     await page.click('#open-settings');
     await page.click('[data-focus="shortcuts"]');
     assert.deepEqual(page.sent.map((m) => m.type).filter((t) => !['state', 'token', 'kwinStatus'].includes(t)), ['openShortcuts']);
@@ -1043,4 +1055,31 @@ popupTest('Eigene Farbe im Farbwähler: Ziehen zeigt sie nur, erst das Schließe
   await fire('change', '#fedcba');
   await page.idle();
   assert.equal(ws('A').color, '#fedcba');
+});
+
+test('Ab dem zehnten Workspace geht die Zahl zweistellig, eindeutige wechseln sofort', { skip }, async () => {
+  const press = async (keys, wait, from) => {
+    const env = await setup({ workspaces: Object.fromEntries([...'ABCDEFGHIJKL'].map((k) => [k, [k.toLowerCase()]])) });
+    if (from) await env.w.request({ type: 'switch', windowId: env.win, wsId: env.ids[from] });
+    const page = await browser.open('popup.html', env);
+    try {
+      assert.equal(await page.eval(`document.querySelector('#list li:last-child .main').dataset.key`), '12');
+      for (const k of keys) await page.press(k);
+      const before = env.b.session.data.windowWs[env.win];
+      if (wait) {
+        await new Promise((r) => setTimeout(r, 700));
+        await page.idle();
+      }
+      const name = (id) => Object.keys(env.ids).find((k) => env.ids[k] === id);
+      return [name(before), name(env.b.session.data.windowWs[env.win])];
+    } finally {
+      await page.close();
+    }
+  };
+  await Promise.all([
+    press(['2']).then((r) => assert.deepEqual(r, ['B', 'B'], 'eindeutig')),
+    press(['1', '2']).then((r) => assert.deepEqual(r, ['L', 'L'], 'zweistellig')),
+  ]);
+  assert.deepEqual(await press(['1'], true, 'C'), ['C', 'A'], 'die 1 wartet auf eine zweite Ziffer');
+  assert.deepEqual(await press(['ArrowDown', 'ArrowDown', '1', 'ArrowDown', 'Enter'], true), ['B', 'B'], 'eine andere Taste verwirft die wartende Zahl');
 });

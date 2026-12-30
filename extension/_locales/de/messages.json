@@ -108,7 +108,7 @@
     "message": "Einstellungen"
   },
   "shortcuts": {
-    "message": "Tastenkürzel anpassen"
+    "message": "Anpassen"
   },
   "shortcutsTitle": {
     "message": "Öffnet die Seite für Tastenkürzel im Browser"
@@ -794,14 +794,14 @@
   "setupHint": {
     "message": "Ablagen noch nicht eingerichtet"
   },
-  "setupHintCmd": {
-    "message": "Befehl fürs Terminal"
+  "setupHintWhy": {
+    "message": "Ohne die Einrichtung geht nicht alles: Die Fenster der anderen Workspaces bleiben in Taskleiste und Alt+Tab sichtbar, und deine Tabs werden nicht automatisch als Datei gesichert."
   },
   "setupHintHow": {
-    "message": "Einmal diesen Befehl kopieren und in einem Terminal ausführen. Er richtet alles ein, danach ist nichts weiter zu tun:"
+    "message": "Diesen Befehl einmal in einem Terminal ausführen, er richtet alles ein:"
   },
-  "setupHintHide": {
-    "message": "Hinweis nicht mehr zeigen"
+  "setupHintShort": {
+    "message": "Ablagen bleiben sichtbar, keine automatische Sicherung"
   },
   "shortcutHint": {
     "message": "Diese Tastenkürzel sind nicht gesetzt, meist weil eine andere Erweiterung sie schon belegt: $1"
@@ -896,11 +896,26 @@
   "emojiNone": {
     "message": "Anfangsbuchstabe statt Emoji"
   },
-  "keysTitle": {
-    "message": "Tasten"
+  "keysAnywhere": {
+    "message": "Überall im Browser"
+  },
+  "keysInList": {
+    "message": "Wenn die Liste offen ist"
+  },
+  "keysOpen": {
+    "message": "Liste öffnen"
   },
   "keysSwitch": {
-    "message": "direkt zum Workspace"
+    "message": "zum Workspace mit dieser Zahl"
+  },
+  "keysNumber": {
+    "message": "Zahl"
+  },
+  "keysFree": {
+    "message": "frei"
+  },
+  "keysMore": {
+    "message": "direkt zu Workspace 1–20, Tab verschieben"
   },
   "keysChoose": {
     "message": "auswählen und öffnen"
@@ -909,7 +924,7 @@
     "message": "suchen, oder einfach lostippen"
   },
   "keysCycle": {
-    "message": "nächster oder vorheriger Workspace"
+    "message": "nächster / vorheriger"
   },
   "keysLast": {
     "message": "zurück zum zuletzt benutzten"

@@ -108,7 +108,7 @@
     "message": "Settings"
   },
   "shortcuts": {
-    "message": "Customize shortcuts"
+    "message": "Customize"
   },
   "shortcutsTitle": {
     "message": "Opens the browser's keyboard shortcuts page"
@@ -794,14 +794,14 @@
   "setupHint": {
     "message": "Stashes not set up yet"
   },
-  "setupHintCmd": {
-    "message": "Terminal command"
+  "setupHintWhy": {
+    "message": "Without the setup not everything works: the windows of the other workspaces stay visible in the taskbar and Alt+Tab, and your tabs are not backed up to a file automatically."
   },
   "setupHintHow": {
-    "message": "Copy this command once and run it in a terminal. It sets everything up, there is nothing else to do afterwards:"
+    "message": "Run this command once in a terminal, it sets everything up:"
   },
-  "setupHintHide": {
-    "message": "Don’t show this again"
+  "setupHintShort": {
+    "message": "Stashes stay visible, no automatic backup"
   },
   "shortcutHint": {
     "message": "These keyboard shortcuts are not set, usually because another extension already uses them: $1"
@@ -896,11 +896,26 @@
   "emojiNone": {
     "message": "Initial letter instead of an emoji"
   },
-  "keysTitle": {
-    "message": "Keys"
+  "keysAnywhere": {
+    "message": "Anywhere in the browser"
+  },
+  "keysInList": {
+    "message": "While the list is open"
+  },
+  "keysOpen": {
+    "message": "open the list"
   },
   "keysSwitch": {
-    "message": "go to that workspace"
+    "message": "go to the workspace with that number"
+  },
+  "keysNumber": {
+    "message": "Number"
+  },
+  "keysFree": {
+    "message": "unset"
+  },
+  "keysMore": {
+    "message": "straight to workspace 1–20, move a tab"
   },
   "keysChoose": {
     "message": "select and open"
@@ -909,7 +924,7 @@
     "message": "search, or just start typing"
   },
   "keysCycle": {
-    "message": "next or previous workspace"
+    "message": "next / previous"
   },
   "keysLast": {
     "message": "back to the last one used"

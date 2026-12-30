@@ -189,24 +189,19 @@ function cmdLine(cmd, id) {
 
 // Nur wenn es nicht anders geht: Kennt der Browser native-host.sh nicht, etwa direkt nach der
 // Installation aus dem Chrome Web Store, kann die Erweiterung nichts selbst einrichten. Dann
-// einmal der Befehl, der alles erledigt, bis er wegklickt wird oder der Host antwortet.
+// der Befehl, der alles erledigt, bis der Host antwortet. Eingeklappt bleibt der Hinweis klein.
 function renderSetupHint() {
   const missing = (nativeHost ?? state.nativeHost) === false;
-  const show = missing && !state.setupHintOff;
-  fillAlert(setupHintEl, show, () => {
-    const hide = iconBtn('close', 'setup-hide', tr('setupHintHide'));
-    hide.addEventListener('click', () =>
-      run(tr('saving'), tr('settingFailed'), () => send({ type: 'hideSetupHint' }), { focus: ['settings'] }));
-    const head = el('div', 'setup-head');
-    head.append(el('p', 'msg', tr('setupHint')), hide);
-    // Der volle Befehl liegt eingeklappt bereit, Kopieren geht direkt mit einem Klick
-    const more = el('details', 'cmd-more');
-    const sum = el('summary', null, tr('setupHintCmd'));
-    sum.prepend(icon('chevron'));
-    more.append(sum, el('p', 'detail', tr('setupHintHow')), el('code', null, SETUP_CMD));
-    const bar = el('div', 'setup-bar');
-    bar.append(more, copyBtn(SETUP_CMD, 'setup-copy'));
-    return [head, bar];
+  const open = !state.setupHintOff;
+  fillAlert(setupHintEl, missing && { open }, () => {
+    const toggle = btn('setup-toggle msg', tr('setupHint'), 'setup-toggle');
+    toggle.append(icon('chevron'));
+    toggle.ariaExpanded = String(open);
+    toggle.addEventListener('click', () =>
+      run(tr('saving'), tr('settingFailed'), () => send({ type: 'setupHint', open: !open }), { focus: ['setup-toggle'] }));
+    // Auch eingeklappt steht da, was ohne die Einrichtung nicht geht
+    if (!open) return [toggle, el('p', 'detail', tr('setupHintShort'))];
+    return [toggle, el('p', null, tr('setupHintWhy')), el('p', null, tr('setupHintHow')), cmdLine(SETUP_CMD, 'setup-copy')];
   });
 }
 
@@ -328,17 +323,15 @@ function render(focus) {
     const main = btn('main', undefined, `ws:${ws.id}`);
     // Der volle Name, weil das Popup lange Namen mit … abschneidet (#162)
     main.title = ws.name;
-    if (i < 9) {
-      main.title += `\n${tr('keyN', i + 1)}`;
-      main.setAttribute('aria-keyshortcuts', String(i + 1));
-    }
+    main.title += `\n${tr('keyN', i + 1)}`;
+    if (i < 9) main.setAttribute('aria-keyshortcuts', String(i + 1));
     if (ws.id === state.current) main.setAttribute('aria-current', 'true');
     // In Ruhe steht rechts nur die Taste. Die Tabzahl daneben läse sich wie eine zweite Taste,
     // sie kommt erst unter dem Zeiger oder mit dem Fokus, vorgelesen wird sie immer
     const meta = el('span', ws.elsewhere ? 'meta other' : 'meta', ws.elsewhere ? tr('otherWindow') : plural(ws.count, 'tabs'));
     main.ariaLabel = `${ws.name}, ${meta.textContent}`;
     // Beim Suchen gehören Ziffern ins Suchfeld, mit nur einem Workspace gibt es nichts zu wechseln
-    if (i < 9 && !words.length && state.workspaces.length > 1) main.dataset.key = i + 1;
+    if (!words.length && state.workspaces.length > 1) main.dataset.key = i + 1;
     const sign = badge(ws);
     sign.ariaHidden = 'true'; // der Name steht daneben
     main.append(sign, highlighted('name', ws.name), meta);
@@ -765,24 +758,29 @@ muteStashEl.addEventListener('change', () => {
 
 const arrows = (s) => s.replace(/\bUp\b/g, '↑').replace(/\bDown\b/g, '↓').replace(/\bLeft\b/g, '←').replace(/\bRight\b/g, '→');
 
-// Tastenübersicht in den Einstellungen. Die Kürzel für den ganzen Browser so, wie sie gerade
-// vergeben sind: Man kann sie ändern, und eine andere Erweiterung kann sie belegt haben (#338).
-const keysEl = document.getElementById('keys');
-function renderHint(keys = {}) {
-  const rows = [[['1', '–', '9'], tr('keysSwitch')], [['↑', ' ', '↓', ' ', 'Enter'], tr('keysChoose')], [['/'], tr('keysSearch')]];
-  const prev = keys['prev-workspace'];
-  const next = keys['next-workspace'];
-  if (prev && next) {
-    const cut = prev.lastIndexOf('+') + 1;
-    const same = cut > 0 && cut === next.lastIndexOf('+') + 1 && prev.slice(0, cut) === next.slice(0, cut);
-    rows.push([[same ? `${prev}/${next.slice(cut)}` : `${prev} / ${next}`], tr('keysCycle')]);
-  }
-  if (keys['last-workspace']) rows.push([[keys['last-workspace']], tr('keysLast')]);
-  keysEl.replaceChildren(...rows.flatMap(([parts, text]) => {
+// Tastenübersicht in den Einstellungen, getrennt danach, ob die Liste offen sein muss
+function fillKeys(id, rows) {
+  document.getElementById(id).replaceChildren(...rows.flatMap(([parts, text]) => {
     const dt = el('dt');
     dt.append(...parts.map((p, i) => (i % 2 ? p : el('kbd', null, p))));
     return [dt, el('dd', null, text)];
   }));
+}
+fillKeys('keys-list', [[[tr('keysNumber')], tr('keysSwitch')], [['↑', ' ', '↓', ' ', 'Enter'], tr('keysChoose')], [['/'], tr('keysSearch')]]);
+
+// Die Kürzel für den ganzen Browser so, wie sie gerade vergeben sind: Man kann sie ändern, und
+// eine andere Erweiterung kann sie belegt haben (#338). Ein Strich steht für keins.
+function renderHint(keys = {}) {
+  const { 'prev-workspace': prev = '–', 'next-workspace': next = '–' } = keys;
+  const cut = prev.lastIndexOf('+') + 1;
+  const same = cut > 0 && cut === next.lastIndexOf('+') + 1 && prev.slice(0, cut) === next.slice(0, cut);
+  const cycle = same ? `${prev}/${next.slice(cut)}` : prev === next ? prev : `${prev} / ${next}`;
+  fillKeys('keys-anywhere', [
+    [[keys._execute_action || '–'], tr('keysOpen')],
+    [[cycle], tr('keysCycle')],
+    [[keys['last-workspace'] || '–'], tr('keysLast')],
+    [[tr('keysFree')], tr('keysMore')],
+  ]);
 }
 renderHint();
 chrome.commands.getAll().then(
@@ -806,7 +804,34 @@ showKey(document.getElementById('key-value'), document.getElementById('key-copy'
   if (state) renderSetupHint();
 });
 
+// Zahl des Workspace, auch zweistellig: Bei 14 Workspaces wartet die 1 kurz auf eine zweite
+// Ziffer und ist so lange ausgewählt (Enter öffnet sofort), die 2 wechselt gleich.
+let typed = '';
+let typedTimer;
+function forgetNumber() {
+  const was = typed;
+  typed = '';
+  clearTimeout(typedTimer);
+  return was;
+}
+document.addEventListener('pointerdown', forgetNumber, true);
+
+function typeNumber(e, before) {
+  if (e.repeat) return;
+  const nr = before + e.key;
+  const ws = nr[0] === '0' ? null : state.workspaces[nr - 1];
+  if (!ws) return;
+  if (nr * 10 > state.workspaces.length) return switchTo(ws.id);
+  typed = nr;
+  document.querySelector(`[data-focus="${CSS.escape(`ws:${ws.id}`)}"]`)?.focus();
+  typedTimer = setTimeout(() => {
+    forgetNumber();
+    switchTo(ws.id);
+  }, 600);
+}
+
 document.addEventListener('keydown', (e) => {
+  const before = e.repeat ? typed : forgetNumber();
   if (!state || e.defaultPrevented) return;
   if (e.key === 'Escape') {
     // Erst die Einstellungen oder die Suche verlassen, dann schließt Escape das Popup
@@ -826,11 +851,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowUp' || e.key === 'ArrowDown') return moveSelection(e);
   // Strg+1 und Alt+1 sind Browserkürzel, keine Direktwahl
   if (e.target.matches('input') || e.target.closest?.('.editor') || e.altKey || e.ctrlKey || e.metaKey) return;
-  const n = Number(e.key);
-  if (!words.length && n >= 1 && n <= 9) {
-    if (state.workspaces[n - 1]) switchTo(state.workspaces[n - 1].id);
-    return;
-  }
+  if (!words.length && /^[0-9]$/.test(e.key)) return typeNumber(e, before);
   // Lostippen sucht: Der Buchstabe landet schon im Feld. Die Leertaste löst Knöpfe aus
   if (e.key.length === 1 && e.key !== ' ') searchEl.focus();
 });
