@@ -95,6 +95,8 @@ li.drop-after { box-shadow: 0 2px 0 var(--focus); }
   cursor: pointer;
 }
 .icon-btn:hover, li.editing .icon-btn[aria-expanded="true"] { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
+/* Die Knöpfe einer Zeile in der Farbe ihres Workspace */
+#list .actions .icon-btn:hover { background: color-mix(in srgb, var(--ws) 45%, var(--bg)); color: var(--fg); }
 .icon-btn:disabled { opacity: .35; cursor: default; }
 .icon-btn:disabled:hover { background: transparent; color: var(--muted); }
 header .icon-btn { width: 30px; height: 30px; }
