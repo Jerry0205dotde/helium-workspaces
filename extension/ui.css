@@ -16,6 +16,8 @@
      --muted und bleibt so in jeder Farbe lesbar, auch auf Gelb und Türkis */
   --tint: 22%;
   --tint-row: 11%;
+  /* Eine Rundung für alles: Zeilen, Felder, Knöpfe, Kacheln, Hinweise */
+  --radius: 8px;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -33,6 +35,24 @@
     --tint-row: 18%;
   }
 }
+/* Eigene Farbe oder die von KDE: Nur Farbton und Sättigung kommen von ihr, die Helligkeit steht
+   fest. So bleibt Schrift auch bei Gelb oder sehr dunklen Farben lesbar. */
+:root.tinted {
+  --focus: oklch(from var(--accent) .51 c h);
+  --bg: oklch(from var(--accent) .985 calc(c * .06) h);
+  --card: oklch(from var(--accent) .96 calc(c * .12) h);
+  --hover: oklch(from var(--accent) .94 calc(c * .16) h);
+  --border: oklch(from var(--accent) .89 calc(c * .2) h);
+}
+@media (prefers-color-scheme: dark) {
+  :root.tinted {
+    --focus: oklch(from var(--accent) .78 min(c, .14) h);
+    --bg: oklch(from var(--accent) .235 calc(c * .14) h);
+    --card: oklch(from var(--accent) .275 calc(c * .18) h);
+    --hover: oklch(from var(--accent) .31 calc(c * .22) h);
+    --border: oklch(from var(--accent) .37 calc(c * .25) h);
+  }
+}
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
@@ -43,7 +63,7 @@ ul { list-style: none; margin: 0; padding: 0; }
   flex: none;
   width: 26px;
   height: 26px;
-  border-radius: 8px;
+  border-radius: var(--radius);
   display: grid;
   place-items: center;
   background: color-mix(in srgb, var(--ws) var(--tint), var(--bg));
@@ -56,7 +76,7 @@ ul { list-style: none; margin: 0; padding: 0; }
   border: 1px solid var(--border);
   background: transparent;
   color: var(--fg);
-  border-radius: 7px;
+  border-radius: var(--radius);
   padding: 4px 10px;
   cursor: pointer;
   font: inherit;
@@ -65,7 +85,7 @@ ul { list-style: none; margin: 0; padding: 0; }
 .error, .warning {
   padding: 8px 10px;
   border: 1px solid var(--danger);
-  border-radius: 8px;
+  border-radius: var(--radius);
 }
 .error .msg { color: var(--danger); font-weight: 600; }
 .detail { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }

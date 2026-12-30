@@ -2,7 +2,7 @@
 
 // Alle Tabs für die Suche. Das Popup fragt sie erst beim ersten Tippen ab, damit es nicht
 // langsamer öffnet. Hat ein Workspace Fenster, sind es deren Tabs (id), sonst die Einträge
-// seiner Sicherung (i: Stelle in savedOf). Angeheftete gehören zu keinem Workspace (ws: null)
+// seiner Sicherung (i: Stelle in savedOf), ebenso solange noch nicht alle angelegt sind (later). Angeheftete gehören zu keinem Workspace (ws: null)
 // und kommen aus dem Fenster des Popups. Neue Tab-Seiten sucht niemand.
 async function tabIndex(windowId) {
   const [cfg, s, { stash, mains }, { backup }] = await Promise.all([getConfig(), sess(), scan(), getBackup()]);
@@ -15,7 +15,8 @@ async function tabIndex(windowId) {
   for (const { id } of cfg.workspaces) {
     const { sw, showing } = windowsOf(id, s, stash, mains);
     if (sw || showing.length) for (const w of [...showing, sw]) for (const t of w ? movableTabsOf(w) : []) add(id, t, { id: t.id });
-    else savedOf(backup[id]).forEach((e, i) => add(id, e, { i }));
+    const live = sw || showing.length;
+    savedOf(backup[id]).forEach((e, i) => (!live || backup[id].later?.includes(e)) && add(id, e, { i }));
   }
   return out;
 }
@@ -30,6 +31,8 @@ async function showTab(windowId, { ws, id, i, url }, shown) {
     const { backup } = await getBackup();
     const list = savedOf(backup[ws]);
     const want = list[i]?.url === url ? list[i] : list.find((e) => e.url === url);
+    const { sw, showing } = await windowsNow(ws);
+    if (sw || showing.length) return showLater(windowId, ws, url, shown);
     if (want && !want.a) {
       for (const e of list) delete e.a;
       want.a = true;
@@ -53,6 +56,30 @@ async function showTab(windowId, { ws, id, i, url }, shown) {
   await chrome.windows.update(at, { focused: true });
 }
 
+async function windowsNow(ws) {
+  const [s, { stash, mains }] = await Promise.all([sess(), scan()]);
+  return windowsOf(ws, s, stash, mains);
+}
+
+// Zeigt einen Tab, den feedLater in einem offenen Workspace erst noch anlegt: Er kommt als
+// nächster dran, den legt feedInto auf jeden Fall an
+async function showLater(windowId, ws, url, shown) {
+  await showWs(windowId, ws, shown);
+  const win = (await windowsNow(ws)).showing[0];
+  if (!win) return;
+  const { backup } = await getBackup();
+  const later = backup[ws]?.later || [];
+  const want = later.find((e) => e.url === url);
+  if (want) {
+    backup[ws].later = [want, ...later.filter((e) => e !== want)];
+    await setLocal({ backup });
+    await feedInto(ws, win.id);
+  }
+  // Hinten angelegt: Von mehreren mit derselben Adresse ist es der letzte
+  const tab = (await chrome.tabs.query({ windowId: win.id })).findLast((t) => urlOf(t) === url);
+  if (tab) await chrome.tabs.update(tab.id, { active: true });
+}
+
 // Legt einen Workspace an und verschiebt den Tab samt den mit ihm markierten (oder seine Gruppe)
 // gleich dorthin. Erst prüfen, dann anlegen: Aus einem Popup- oder Ablage-Fenster und mit einem
 // inzwischen geschlossenen Tab verschiebt moveTabToWs nichts, und es bliebe ein leerer Workspace
@@ -60,5 +87,16 @@ async function moveTabToNewWs(tabId, group = false) {
   await resumeSwitch();
   const t = await chrome.tabs.get(tabId).catch(() => null);
   if (!t || !(await scan()).mains.some((w) => w.id === t.windowId)) return;
-  await moveTabToWs(tabId, (await createWs()).id, group);
+  const { id } = await createWs();
+  try {
+    await moveTabToWs(tabId, id, group);
+  } catch (err) {
+    // Lehnt Chromium das Verschieben ab, etwa während man einen Tab zieht, bliebe ein leerer zurück
+    const { sw, showing } = await windowsNow(id);
+    if (!showing.length && !(sw && stashTabsOf(sw).length)) {
+      await saveWorkspaces((await getConfig()).workspaces.filter((w) => w.id !== id));
+      if (sw) await chrome.windows.remove(sw.id).catch(() => {});
+    }
+    throw err;
+  }
 }

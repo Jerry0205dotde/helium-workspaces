@@ -159,6 +159,8 @@ async function kwinStatus(onStart = false) {
   const status = await askHost({ status: true, profile: token });
   if (!status) return null;
   let r = status;
+  // Die Akzentfarbe von KDE für die Einstellung „Farbe“; ältere Hosts nennen sie nicht
+  if (HEX_COLOR.test(status.accent)) await chrome.storage.local.set({ systemAccent: status.accent });
   // Auch wenn die Reparatur unten scheitert: kwinSwap folgt dem gemeldeten Zustand (#306)
   await updateKwinSwap(status);
   if (kwinProblem(r, version)) {

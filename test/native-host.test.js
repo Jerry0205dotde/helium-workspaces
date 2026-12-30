@@ -43,6 +43,7 @@ async function host(message, { known = '', installExit = 0, env = {}, bins = {} 
         XDG_RUNTIME_DIR: dir,
         XDG_DATA_HOME: path.join(dir, 'empty-data'),
         XDG_SESSION_TYPE: '',
+        XDG_CURRENT_DESKTOP: '',
         WAYLAND_DISPLAY: '',
         DBUS_SESSION_BUS_ADDRESS: '',
         ...env,
@@ -127,6 +128,24 @@ test('Zustand: ob das KWin-Skript läuft, den Schlüssel kennt und welche Versio
   r = await ask({ bins: kwin('echo "Service \'org.kde.KWin\' does not exist." >&2; exit 2') }, { status: true });
   assert.deepEqual(r.reply, { ok: true, loaded: null, keyKnown: null, version: null, session: null, dir: r.reply.dir });
   assert.deepEqual(r.calls, []);
+});
+
+test('Der Zustand nennt die Akzentfarbe von KDE: die gewählte, sonst die des Farbschemas, sonst Breeze', async () => {
+  const ask = async (values, env = {}) => {
+    const cases = Object.entries(values).map(([k, v]) => `"${k}") echo "${v}";;`).join('\n');
+    const r = await host(frame(JSON.stringify({ status: true, profile: KEY })), { env: { XDG_CURRENT_DESKTOP: '', ...env }, bins: { kreadconfig6: `case "$4 $6" in\n${cases}\nesac` } });
+    assert.equal(r.reply.ok, true);
+    return r.reply.accent;
+  };
+  const scheme = { 'Colors:View DecorationFocus': '61,174,9' };
+  assert.equal(await ask({ 'General AccentColor': '233,58,154', ...scheme }), '#e93a9a');
+  assert.equal(await ask({ 'General AccentColor': '#12ab9f' }), '#12ab9f');
+  assert.equal(await ask({ 'General AccentColor': '233,58,154,255' }), '#e93a9a');
+  assert.equal(await ask(scheme), '#3dae09');
+  assert.equal(await ask({}, { XDG_CURRENT_DESKTOP: 'KDE' }), '#3daee9');
+  assert.equal(await ask({}), undefined);
+  assert.equal(await ask({ 'General AccentColor': '999,1,1' }), undefined);
+  assert.equal(await ask({ 'General AccentColor': 'a"b' }), undefined);
 });
 
 test('Scheitert install.sh, erfährt es die Erweiterung', async () => {

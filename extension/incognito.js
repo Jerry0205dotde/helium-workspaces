@@ -18,7 +18,7 @@ const INCOGNITO = !!chrome.extension?.inIncognitoContext;
 // stash.js). Die Inkognito-Instanz hat einen eigenen, damit sie nur ihre eigenen Ablagen erreicht.
 const STASH_TITLE = INCOGNITO ? 'stash-title-incognito' : 'stash-title';
 // Aus dem normalen Profil übernommen, wenn eine Inkognito-Sitzung beginnt
-const INCOGNITO_SEED = ['workspaces', 'token', 'muteStash', 'unloadAfter'];
+const INCOGNITO_SEED = ['workspaces', 'token', 'muteStash', 'unloadAfter', 'wsKeys', 'accent', 'systemAccent'];
 
 // init: nur der Service Worker. Er übernimmt beim Beginn einer Inkognito-Sitzung die
 // Workspaces und leert nach dem Neuladen der Erweiterung den Ersatz für storage.session.

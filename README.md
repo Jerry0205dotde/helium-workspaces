@@ -90,7 +90,7 @@ Do not remove and re-add the extension to update it. When it is removed, Helium 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/popup-en-dark.png">
-  <img src="docs/popup-en-light.png" width="344" alt="The workspace list with the search field on top, the workspaces Me, Uni and Projects, and below them New workspace and With this tab">
+  <img src="docs/popup-en-light.png" width="320" alt="The workspace list with the search field on top, the workspaces Me, Uni and Projects, and below them New and With this tab">
 </picture>
 
 | Action | How |
@@ -98,7 +98,7 @@ Do not remove and re-add the extension to update it. When it is removed, Helium 
 | Open the workspace list | Toolbar button or <kbd>Alt</kbd>+<kbd>W</kbd> |
 | Next / previous workspace | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↓</kbd> / <kbd>↑</kbd>, or in the list <kbd>↓</kbd> / <kbd>↑</kbd> and <kbd>Enter</kbd> |
 | Back to the last used workspace | <kbd>Alt</kbd>+<kbd>Q</kbd>, pressing it again jumps back (like Alt+Tab) |
-| Straight to workspace 1–9 | set your own shortcuts at `chrome://extensions/shortcuts`, **Customize shortcuts** in the settings of the list takes you there (Chromium suggests at most four), or <kbd>1</kbd>–<kbd>9</kbd> in the list |
+| Straight to workspace 1–20 | set your own shortcuts at `chrome://extensions/shortcuts`, **Customize** in the settings of the list takes you there (Chromium suggests at most four), or give it a key for the open list under its pencil (turn on **Keys for workspaces** in the settings) |
 | Find a tab in any workspace | start typing in the list or press <kbd>/</kbd>, <kbd>Enter</kbd> opens the first result, <kbd>↓</kbd> picks others |
 | Move a tab out into a new workspace | in the list → **With this tab** |
 | Create a workspace, rename it, change its color or emoji, delete it | in the list |

@@ -98,6 +98,9 @@
   "newWorkspace": {
     "message": "New workspace"
   },
+  "newWorkspaceShort": {
+    "message": "New"
+  },
   "openTransfer": {
     "message": "Export / import"
   },
@@ -105,7 +108,7 @@
     "message": "Settings"
   },
   "shortcuts": {
-    "message": "Customize shortcuts"
+    "message": "Customize"
   },
   "shortcutsTitle": {
     "message": "Opens the browser's keyboard shortcuts page"
@@ -115,6 +118,33 @@
   },
   "muteStashTitle": {
     "message": "Tabs in workspaces that are not shown play no sound"
+  },
+  "wsKeys": {
+    "message": "Keys for workspaces"
+  },
+  "wsKeysTitle": {
+    "message": "Set a key under the pencil of a workspace that switches to it in the open list"
+  },
+  "key": {
+    "message": "Key"
+  },
+  "keyTitle": {
+    "message": "This key switches here in the open list (empty = none)"
+  },
+  "keyLabel": {
+    "message": "Key for switching"
+  },
+  "accent": {
+    "message": "Color"
+  },
+  "accentDefault": {
+    "message": "Default"
+  },
+  "accentSystem": {
+    "message": "System color"
+  },
+  "accentOwn": {
+    "message": "Custom"
   },
   "unloadAfter": {
     "message": "Unload stashes after"
@@ -301,6 +331,15 @@
   },
   "color": {
     "message": "Color"
+  },
+  "colorOwn": {
+    "message": "Custom color"
+  },
+  "colorPick": {
+    "message": "Pick a color"
+  },
+  "colorHex": {
+    "message": "Hex code of the color"
   },
   "moveUp": {
     "message": "Move up"
@@ -780,13 +819,16 @@
     "message": "native-host.sh does not respond."
   },
   "setupHint": {
-    "message": "Stash windows and automatic backup are not set up yet"
+    "message": "Stashes not set up yet"
+  },
+  "setupHintWhy": {
+    "message": "Without the setup not everything works: the windows of the other workspaces stay visible in the taskbar and Alt+Tab, and your tabs are not backed up to a file automatically."
   },
   "setupHintHow": {
-    "message": "Copy this command once and run it in a terminal. It sets everything up, there is nothing else to do afterwards:"
+    "message": "Run this command once in a terminal, it sets everything up:"
   },
-  "setupHintHide": {
-    "message": "Don’t show this again"
+  "setupHintShort": {
+    "message": "Stashes stay visible, no automatic backup"
   },
   "shortcutHint": {
     "message": "These keyboard shortcuts are not set, usually because another extension already uses them: $1"
@@ -840,7 +882,7 @@
     "message": "The automatic repair did not work, so stashes show up in the taskbar and Alt+Tab. Copy this command and run it in a terminal, it sets everything up again:"
   },
   "searchPlaceholder": {
-    "message": "Search workspaces and tabs"
+    "message": "Search"
   },
   "foundTabs": {
     "message": "Tabs"
@@ -881,11 +923,23 @@
   "emojiNone": {
     "message": "Initial letter instead of an emoji"
   },
-  "keysTitle": {
-    "message": "Keys"
+  "keysAnywhere": {
+    "message": "Anywhere in the browser"
+  },
+  "keysInList": {
+    "message": "While the list is open"
+  },
+  "keysOpen": {
+    "message": "open the list"
   },
   "keysSwitch": {
-    "message": "go to that workspace"
+    "message": "to the workspace you give it under the pencil"
+  },
+  "keysFree": {
+    "message": "unset"
+  },
+  "keysMore": {
+    "message": "straight to workspace 1–20, move a tab"
   },
   "keysChoose": {
     "message": "select and open"
@@ -894,7 +948,7 @@
     "message": "search, or just start typing"
   },
   "keysCycle": {
-    "message": "next or previous workspace"
+    "message": "next / previous"
   },
   "keysLast": {
     "message": "back to the last one used"

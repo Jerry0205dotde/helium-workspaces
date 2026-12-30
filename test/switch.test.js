@@ -94,6 +94,13 @@ test('Tastenkürzel wechseln direkt zu Workspace 1–9 und zum zuletzt benutzten
   check(env, { ...SPEC.workspaces, pinned: SPEC.pinned });
 });
 
+test('Auch Workspace 12 lässt sich ein Tastenkürzel geben', async () => {
+  const env = await setup({ workspaces: Object.fromEntries([...'ABCDEFGHIJKL'].map((k) => [k, [k.toLowerCase()]])) });
+  env.b.fire('commands.onCommand', 'switch-12', env.b.windows.find((x) => x.id === env.win).tabs[0]);
+  await env.w.settle();
+  assert.equal(shows(env, env.win), 'L');
+});
+
 test('Schnell wiederholte Tastenkürzel wechseln einmal gleich zum Ziel (#300)', async () => {
   const env = await setup({ ...SPEC, workspaces: { ...SPEC.workspaces, D: ['d1'] } });
   const { b, w, win } = env;
@@ -1085,4 +1092,51 @@ test('Erneuter Versuch (retryFailed) legt gescheiterte Tabs auch nach Fenstertau
   assert.equal(shows(env, newMain.id), 'B');
   assert.ok(newMain.tabs.some((t) => t.url === url('b_retry')), 'gescheiterter Tab muss im neuen Hauptfenster angelegt sein');
   assert.equal(b.local.data.backup[ids.B].failed, undefined);
+});
+
+// Der Wechsel ist schon zu sehen, räumt aber noch auf: Das Fenster zeigt laut windowWs das Ziel,
+// das Abbild muss dann auch dessen Tabs kennen
+const savedUrls = (b, id) => ['shown', 'stash', 'later'].flatMap((k) => b.local.data.backup[id]?.[k] || []).map((e) => e.url).sort();
+async function closeAtEnd({ b, w, ids }, win) {
+  const f = b.during('tabGroups.query', () => b.closeWindowByX(win), { when: (q) => q.windowId === win });
+  await ok(w.request({ type: 'show', windowId: win, wsId: ids.B }));
+  await w.settle();
+  assert.equal(f.hits, 1);
+}
+
+test('Letztes Fenster gleich nach dem Wechsel geschlossen: Jeder Workspace behält seine Tabs und Gruppen', async () => {
+  const G = { group: 'Lesen', color: 'red' };
+  const env = await setup({ workspaces: { A: ['a1', 'a2', 'a3'], B: ['b1', { url: 'b2', ...G }, { url: 'b3', ...G }] } });
+  const { b, w, win, ids } = env;
+  await w.settle();
+  await closeAtEnd(env, win);
+  assert.equal(b.windows.length, 0);
+  assert.deepEqual([savedUrls(b, ids.A), savedUrls(b, ids.B)], [['a1', 'a2', 'a3'].map(url), ['b1', 'b2', 'b3'].map(url)]);
+  assert.deepEqual(b.local.data.backup[ids.B].shown.map((e) => e.gt), [undefined, 'Lesen', 'Lesen']);
+});
+
+test('Eines von zwei Fenstern gleich nach dem Wechsel geschlossen: Rückgängig holt die Tabs des Ziels', async () => {
+  const env = await setup({ workspaces: { A: ['a1', 'a2', 'a3'], B: ['b1', 'b2', 'b3'], C: ['c1'] } });
+  const { b, w, win, ids } = env;
+  const win2 = (await b.chrome.windows.create({ focused: true })).id;
+  await w.settle();
+  await ok(w.request({ type: 'switch', windowId: win2, wsId: ids.C }));
+  await b.chrome.windows.update(win, { focused: true });
+  await w.settle();
+  await closeAtEnd(env, win);
+  await ok(w.request({ type: 'undoDelete' }));
+  assert.deepEqual([savedUrls(b, ids.A), savedUrls(b, ids.B)], [['a1', 'a2', 'a3'].map(url), ['b1', 'b2', 'b3'].map(url)]);
+});
+
+test('Letztes Fenster gleich nach einem Fenstertausch geschlossen: alle Ablagen gehen zu', async () => {
+  const many = (p) => Array.from({ length: 16 }, (_, i) => `${p}${i}`);
+  const { b, w, win, ids } = await setup({ workspaces: { A: many('a'), B: many('b') } });
+  b.enableKwin();
+  await w.settle();
+  const f = b.during('tabGroups.query', () => b.closeWindowByX(b.mains()[0].id), { when: (q) => q.windowId !== undefined && b.mains()[0]?.id !== win });
+  await ok(w.request({ type: 'show', windowId: win, wsId: ids.B }));
+  await w.settle();
+  assert.equal(f.hits, 1);
+  assert.equal(b.windows.length, 0);
+  assert.deepEqual([savedUrls(b, ids.A), savedUrls(b, ids.B)], [many('a').map(url).sort(), many('b').map(url).sort()]);
 });

@@ -14,6 +14,15 @@ function el(tag, cls, text) {
   return e;
 }
 
+// Farbe der Oberfläche als Hex-Code, null für den Standard. Gemerkt, damit die Seite schon beim
+// ersten Bild stimmt, bevor die Hintergrundlogik antwortet.
+function applyAccent(color) {
+  document.documentElement.classList.toggle('tinted', !!color);
+  document.documentElement.style.setProperty('--accent', color || '');
+  localStorage.setItem('accent', color || '');
+}
+applyAccent(localStorage.getItem('accent'));
+
 // Farbiges Zeichen eines Workspace
 function badge(ws) {
   const b = el('span', 'badge', wsLabel(ws));

@@ -30,7 +30,7 @@ async function popup() {
   await page.click(`[data-focus="ed:${A}"]`);
   assert.equal(await page.focused(), `name:${A}`);
   const ws = (name) => env.b.local.data.workspaces.find((w) => w.id === env.ids[name]);
-  const types = () => page.sent.map((m) => m.type).filter((t) => !['state', 'token', 'kwinStatus'].includes(t));
+  const types = () => page.sent.map((m) => m.type).filter((t) => !['state', 'token', 'kwinStatus', 'systemAccent'].includes(t));
   return { env, page, A, ws, types };
 }
 
@@ -156,7 +156,7 @@ popupTest('Nach dem Löschen bietet die Liste Rückgängig an, das den Workspace
   assert.deepEqual(env.b.local.data.workspaces.map((w) => w.name), ['A', 'B', 'C']);
   assert.equal(await undoShown(page), false);
   assert.equal(await page.focused(), `ws:${A}`);
-  assert.match(await page.text(`[data-focus="ws:${A}"]`), /1 Tab$/);
+  assert.match(await page.eval(`document.querySelector('[data-focus="ws:${A}"]').ariaLabel`), /1 Tab$/);
 });
 
 test('Nach dem Schließen eines von zwei Fenstern bietet die Liste Rückgängig an, das seine Tabs zurückholt (#395)', { skip }, async () => {
@@ -172,11 +172,11 @@ test('Nach dem Schließen eines von zwei Fenstern bietet die Liste Rückgängig 
   try {
     assert.equal(await undoShown(page), true);
     assert.equal(await page.text('#undo .undo-text'), 'Fenster von „B“ geschlossen');
-    assert.match(await page.text(`[data-focus="ws:${ids.B}"]`), /0 Tabs$/);
+    assert.match(await page.eval(`document.querySelector('[data-focus="ws:${ids.B}"]').ariaLabel`), /0 Tabs$/);
     await page.click('[data-focus="undo"]');
     assert.equal(await undoShown(page), false);
     assert.equal(await page.focused(), `ws:${ids.B}`);
-    assert.match(await page.text(`[data-focus="ws:${ids.B}"]`), /1 Tab$/);
+    assert.match(await page.eval(`document.querySelector('[data-focus="ws:${ids.B}"]').ariaLabel`), /1 Tab$/);
   } finally {
     await page.close();
   }
@@ -353,6 +353,26 @@ test('Kontrast hell und dunkel mindestens 4,5:1: Tabzahl in der aktuellen Zeile,
   }
 });
 
+test('Rechts steht die Taste, die Tabzahl erst unter dem Zeiger oder mit dem Fokus; vorgelesen wird sie immer', { skip }, async () => {
+  const env = await setup({ workspaces: { A: ['a1'], B: ['b1', 'b2'] } });
+  await env.w.request({ type: 'wsKeys', on: true });
+  await env.w.request({ type: 'update', wsId: env.ids.B, patch: { key: '2' } });
+  const page = await browser.open('popup.html', env);
+  const main = `[data-focus="ws:${env.ids.B}"]`;
+  const count = () => page.eval(`document.querySelector('${main} .meta').checkVisibility()`);
+  const key = () => page.eval(`getComputedStyle(document.querySelector('${main}'), '::after').content`);
+  try {
+    assert.equal(await key(), '"2"');
+    assert.equal(await count(), false);
+    assert.equal(await page.eval(`document.querySelector('${main}').ariaLabel`), 'B, 2 Tabs');
+    await page.press('ArrowDown');
+    assert.equal(await page.focused(), `ws:${env.ids.B}`);
+    assert.equal(await count(), true);
+  } finally {
+    await page.close();
+  }
+});
+
 test('↪ verschiebt alle markierten Tabs und sagt das auch', { skip }, async () => {
   const env = await setup({ workspaces: { A: ['a1', 'a2', 'a3'], B: ['b1'] } });
   const { b, win, ids } = env;
@@ -429,23 +449,25 @@ test('Klick auf den eigenen Workspace holt Tabs, die ein zweites Fenster in sein
   }
 });
 
-test('Der Tooltip eines Eintrags zeigt den vollen Namen, bei 1 bis 9 mit der Taste dahinter (#162)', { skip }, async () => {
+test('Der Tooltip eines Eintrags zeigt den vollen Namen, mit eigener Taste auch sie (#162)', { skip }, async () => {
   const long = 'Bachelorarbeit Kapitel 3 Literaturrecherche und Gliederung';
-  const names = [long, 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
-  const env = await setup({ workspaces: Object.fromEntries(names.map((n, i) => [n, [`t${i}`]])) });
+  const env = await setup({ workspaces: { [long]: ['t0'], B: ['t1'] } });
+  await env.w.request({ type: 'wsKeys', on: true });
+  await env.w.request({ type: 'update', wsId: env.ids.B, patch: { key: 'u' } });
   const page = await browser.open('popup.html', env);
   try {
     const title = (n) => page.eval(`document.querySelector('[data-focus="ws:${env.ids[n]}"]').title`);
-    assert.equal(await title(long), `${long}\nTaste 1`);
-    assert.equal(await title('I'), 'I\nTaste 9');
-    assert.equal(await title('J'), 'J');
+    assert.equal(await title(long), long);
+    assert.equal(await title('B'), 'B\nTaste U');
   } finally {
     await page.close();
   }
 });
 
-test('Ziffern wechseln nur ohne Strg und Alt (#293)', { skip }, async () => {
+test('Eigene Tasten wechseln nur ohne Strg und Alt (#293)', { skip }, async () => {
   const env = await setup({ workspaces: { A: ['a1'], B: ['b1'] } });
+  await env.w.request({ type: 'wsKeys', on: true });
+  await env.w.request({ type: 'update', wsId: env.ids.B, patch: { key: '2' } });
   const page = await browser.open('popup.html', env);
   try {
     const shows = () => page.sent.filter((m) => m.type === 'show').length;
@@ -522,10 +544,20 @@ test('Ohne native-host.sh zeigt das Popup nur den Befehl, der alles einrichtet, 
     assert.doesNotMatch(await page.text('#auto-error'), /Ordner des Repositorys/);
     assert.equal(await page.eval(`document.querySelector('#auto-error a')?.href`),
       'https://github.com/Jerry0205dotde/helium-workspaces/blob/main/README.de.md#installation');
-    await page.click('[data-focus="setup-hide"]');
-    assert.deepEqual(page.sent.map((m) => m.type).filter((t) => !['state', 'token', 'kwinStatus'].includes(t)), ['hideSetupHint']);
-    assert.equal(await shownBox(page, 'setup-hint'), false);
-    assert.equal(env.b.local.data.setupHintOff, true);
+    await page.click('[data-focus="setup-toggle"]');
+    assert.deepEqual(page.sent.map((m) => m.type).filter((t) => !['state', 'token', 'kwinStatus', 'systemAccent'].includes(t)), ['setupHint']);
+    // Eingeklappt bleibt stehen, was nicht geht, auch beim nächsten Öffnen
+    assert.equal(await page.eval(`!!document.querySelector('#setup-hint code')`), false);
+    assert.match(await page.text('#setup-hint'), /keine automatische Sicherung/);
+    assert.equal(await page.focused(), 'setup-toggle');
+  } finally {
+    await page.close();
+  }
+  page = await browser.open('popup.html', env);
+  try {
+    assert.equal(await page.eval(`document.querySelector('.setup-toggle').ariaExpanded`), 'false');
+    await page.click('[data-focus="setup-toggle"]');
+    assert.equal(await page.text('#setup-hint code'), SETUP_CMD);
   } finally {
     await page.close();
   }
@@ -551,7 +583,7 @@ test('Hinweis auf fehlende Tastenkürzel: Festlegen öffnet die Einstellung, Nic
     assert.equal(await shownBox(page, 'shortcut-hint'), true);
     assert.match(await page.text('#shortcut-hint'), /Workspace-Liste öffnen \(Alt\+W\), Zuletzt benutzter Workspace \(Alt\+Q\)/);
     await page.click('[data-focus="shortcut-setup"]');
-    assert.deepEqual(page.sent.map((m) => m.type).filter((t) => !['state', 'token', 'kwinStatus'].includes(t)), ['openShortcuts']);
+    assert.deepEqual(page.sent.map((m) => m.type).filter((t) => !['state', 'token', 'kwinStatus', 'systemAccent'].includes(t)), ['openShortcuts']);
     assert.ok(env.b.windows.some((w) => w.tabs.some((t) => t.url === 'chrome://extensions/shortcuts')));
     assert.equal(env.b.local.data.shortcutHint, undefined);
     assert.equal(await page.closed(), true);
@@ -562,7 +594,7 @@ test('Hinweis auf fehlende Tastenkürzel: Festlegen öffnet die Einstellung, Nic
   page = await browser.open('popup.html', env);
   try {
     await page.click('[data-focus="shortcut-hide"]');
-    assert.deepEqual(page.sent.map((m) => m.type).filter((t) => !['state', 'token', 'kwinStatus'].includes(t)), ['hideShortcutHint']);
+    assert.deepEqual(page.sent.map((m) => m.type).filter((t) => !['state', 'token', 'kwinStatus', 'systemAccent'].includes(t)), ['hideShortcutHint']);
     assert.equal(await shownBox(page, 'shortcut-hint'), false);
     assert.equal(env.b.local.data.shortcutHint, undefined);
     assert.equal(env.b.tabsByUrl('chrome://extensions/shortcuts').length, 1);
@@ -576,23 +608,25 @@ test('Die Einstellungen nennen die Tasten, die gerade vergeben sind; Tastenkürz
   const kbd = (page) => page.eval(`[...document.querySelectorAll('#keys kbd')].map((k) => k.textContent)`);
   let page = await browser.open('popup.html', env);
   try {
-    assert.deepEqual(await kbd(page), ['1', '9', '↑', '↓', 'Enter', '/', 'Alt+Shift+↑/↓', 'Alt+Q']);
+    assert.deepEqual(await kbd(page), ['Alt+W', 'Alt+Shift+↑/↓', 'Alt+Q', 'frei', '↑', '↓', 'Enter', '/']);
+    // Getrennt, was überall geht und was nur in der offenen Liste
+    assert.deepEqual(await page.eval(`[...document.querySelectorAll('#keys h2')].map((h) => h.textContent)`), ['Überall im Browser', 'Wenn die Liste offen ist']);
     assert.deepEqual(await page.eval(`[...document.querySelectorAll('#keys dd')].map((l) => l.textContent)`),
-      ['direkt zum Workspace', 'auswählen und öffnen', 'suchen, oder einfach lostippen', 'nächster oder vorheriger Workspace', 'zurück zum zuletzt benutzten']);
+      ['Liste öffnen', 'nächster / vorheriger', 'zurück zum zuletzt benutzten', 'direkt zu Workspace 1–20, Tab verschieben', 'auswählen und öffnen', 'suchen, oder einfach lostippen']);
     // Zusammengefasst nur bei gleichen Zusatztasten
     await page.eval(`renderHint({ 'prev-workspace': 'Alt+↑', 'next-workspace': 'Alt+Shift+↓' })`);
-    assert.deepEqual(await kbd(page), ['1', '9', '↑', '↓', 'Enter', '/', 'Alt+↑ / Alt+Shift+↓']);
+    assert.deepEqual((await kbd(page)).slice(0, 3), ['–', 'Alt+↑ / Alt+Shift+↓', '–']);
   } finally {
     await page.close();
   }
-  // Belegt eine andere Erweiterung ein Kürzel, nennt der Hinweis es nicht
+  // Belegt eine andere Erweiterung ein Kürzel, steht dort ein Strich
   env.b.takenShortcuts = new Set(['last-workspace']);
   page = await browser.open('popup.html', env);
   try {
-    assert.deepEqual(await kbd(page), ['1', '9', '↑', '↓', 'Enter', '/', 'Alt+Shift+↑/↓']);
+    assert.deepEqual((await kbd(page)).slice(0, 3), ['Alt+W', 'Alt+Shift+↑/↓', '–']);
     await page.click('#open-settings');
     await page.click('[data-focus="shortcuts"]');
-    assert.deepEqual(page.sent.map((m) => m.type).filter((t) => !['state', 'token', 'kwinStatus'].includes(t)), ['openShortcuts']);
+    assert.deepEqual(page.sent.map((m) => m.type).filter((t) => !['state', 'token', 'kwinStatus', 'systemAccent'].includes(t)), ['openShortcuts']);
     assert.ok(env.b.windows.some((w) => w.tabs.some((t) => t.url === 'chrome://extensions/shortcuts')));
     assert.equal(await page.closed(), true);
   } finally {
@@ -726,7 +760,7 @@ test('Ziehen setzt die Marke nach der Hälfte des Eintrags, auch über dem Namen
     await page.eval(`window.__marks = [];
       new MutationObserver(() => window.__marks.push(document.querySelector('${li(B)}').className))
         .observe(document.querySelector('${li(B)}'), { attributes: true })`);
-    await drag('dragOver', await below(B, '.meta'));
+    await drag('dragOver', await below(B, '.badge'));
     assert.deepEqual(await page.eval('window.__marks'), [], 'Marke bleibt beim Wechsel zu einem anderen Kind');
     assert.deepEqual(await marks(B), ['drop-after']);
     // Verlässt der Zeiger den Eintrag, verschwindet seine Marke
@@ -970,7 +1004,10 @@ test('Lange Namen: Die Knöpfe einer Zeile liegen auch beim Suchen und ab dem ze
   }
 });
 
-popupTest('Tasten auf den Knöpfen des Editors wechseln nicht und springen nicht in die Suche', async ({ page, A, ws }) => {
+popupTest('Tasten auf den Knöpfen des Editors wechseln nicht und springen nicht in die Suche', async ({ env, page, A, ws }) => {
+  await env.w.request({ type: 'wsKeys', on: true });
+  await env.w.request({ type: 'update', wsId: env.ids.B, patch: { key: '2' } });
+  await page.click(`[data-focus="emojis:${A}"]`);
   await page.click(`[data-focus="pick:${A}:🎓"]`);
   const at = await page.focused();
   await page.press('2');
@@ -981,9 +1018,169 @@ popupTest('Tasten auf den Knöpfen des Editors wechseln nicht und springen nicht
 });
 
 popupTest('Emoji aus der Auswahl anklicken setzt es, das erste Feld nimmt wieder den Anfangsbuchstaben', async ({ page, A, ws }) => {
+  await page.click(`[data-focus="emojis:${A}"]`);
   await page.click(`[data-focus="pick:${A}:🎓"]`);
   assert.equal(ws('A').emoji, '🎓');
   assert.equal(await page.focused(), `pick:${A}:🎓`);
   await page.click(`[data-focus="pick:${A}:"]`);
   assert.equal(ws('A').emoji, '');
+});
+
+popupTest('Eigene Farbe als Hex-Code: auch kurz und ohne #, Ungültiges wird nicht gespeichert', async ({ page, A, ws }) => {
+  const hex = `[data-focus="hex:${A}"]`;
+  const visible = () => page.eval(`document.querySelector('${hex}').checkVisibility()`);
+  assert.equal(await visible(), false);
+  await page.click(`[data-focus="own:${A}"]`);
+  assert.equal(await visible(), true);
+  await page.click(hex);
+  await page.type('blau');
+  await page.press('Enter');
+  assert.equal(ws('A').color, RED);
+  assert.equal(await page.eval(`document.querySelector('${hex}').ariaInvalid`), 'true');
+  await page.type('F80');
+  await page.press('Tab');
+  assert.equal(ws('A').color, '#ff8800');
+  assert.equal(await visible(), true, 'bleibt nach dem Speichern offen');
+  // Die Taste läge sonst unter dem Stift, solange die Maus nicht auf der Zeile ist
+  assert.equal(await page.eval(`getComputedStyle(document.querySelector('li.editing .main'), '::after').color`), 'rgba(0, 0, 0, 0)');
+  assert.equal(await page.eval(`document.querySelector('[data-focus="own:${A}"]').ariaPressed`), 'true');
+  await page.click(hex);
+  await page.type('#12ab9f');
+  await page.press('Enter');
+  assert.equal(ws('A').color, '#12ab9f');
+  assert.equal(await page.focused(), `ed:${A}`);
+});
+
+popupTest('Eigene Farbe im Farbwähler: Ziehen zeigt sie nur, erst das Schließen speichert', async ({ page, A, ws, types }) => {
+  await page.click(`[data-focus="own:${A}"]`);
+  const fire = (type, value) => page.eval(`(() => { const p = document.querySelector('[data-focus="picker:${A}"]'); p.value = '${value}'; p.dispatchEvent(new Event('${type}', { bubbles: true })); })()`);
+  await fire('input', '#abcdef');
+  assert.deepEqual(types(), []);
+  assert.equal(await page.eval(`document.querySelector('[data-focus="hex:${A}"]').value`), '#abcdef');
+  assert.equal(await page.eval(`document.querySelector('li.editing .badge').style.getPropertyValue('--ws')`), '#abcdef');
+  await fire('change', '#fedcba');
+  await page.idle();
+  assert.equal(ws('A').color, '#fedcba');
+});
+
+test('Tasten für Workspaces: aus, bis man sie einschaltet, dann nur für die, die eine bekommen', { skip }, async () => {
+  const env = await setup({ workspaces: { A: ['a1'], B: ['b1'], C: ['c1'] } });
+  const { A, B, C } = env.ids;
+  const keyOf = (id) => env.b.local.data.workspaces.find((w) => w.id === id).key;
+  let page = await browser.open('popup.html', env);
+  const shown = () => page.eval(`[...document.querySelectorAll('#list .main')].map((m) => m.dataset.key || '')`);
+  try {
+    assert.deepEqual(await shown(), ['', '', '']);
+    await page.press('2');
+    assert.equal(await page.eval(`document.getElementById('search').value`), '2', 'ohne Tasten sucht auch eine Ziffer');
+    await page.press('Escape');
+    await page.click(`[data-focus="ed:${B}"]`);
+    assert.equal(await page.eval(`!!document.querySelector('.key-in')`), false);
+    await page.press('Escape');
+    await page.click('#open-settings');
+    await page.click('#ws-keys');
+    assert.equal(env.b.local.data.wsKeys, true);
+    assert.ok((await page.text('#keys-list')).includes('zum Workspace, dem du sie im Stift gibst'));
+    await page.click('#close-settings');
+    assert.deepEqual(await shown(), ['', '', ''], 'keine vorgegeben');
+
+    await page.click(`[data-focus="ed:${B}"]`);
+    await page.click(`[data-focus="key:${B}"]`);
+    await page.type('xU');
+    assert.equal(await page.eval(`document.querySelector('.key-in').value`), 'u', 'nur das letzte Zeichen');
+    await page.press('Enter');
+    assert.equal(keyOf(B), 'u');
+    assert.equal(await page.focused(), `ed:${B}`);
+    assert.deepEqual(await shown(), ['', 'u', '']);
+
+    // Vergibt man sie noch einmal, wandert sie; / und Leerzeichen gehören der Suche und den Knöpfen
+    await page.click(`[data-focus="ed:${C}"]`);
+    await page.click(`[data-focus="key:${C}"]`);
+    await page.type('u');
+    await page.press('Enter');
+    assert.deepEqual([keyOf(B), keyOf(C)], [undefined, 'u']);
+    await env.w.request({ type: 'update', wsId: C, patch: { key: '/' } });
+    assert.equal(keyOf(C), undefined);
+    await env.w.request({ type: 'update', wsId: C, patch: { key: 'b' } });
+    await env.w.request({ type: 'update', wsId: A, patch: { name: 'A' } });
+  } finally {
+    await page.close();
+  }
+  page = await browser.open('popup.html', env);
+  try {
+    assert.deepEqual(await shown(), ['', '', 'b']);
+    // In der Suche tippt sie nur
+    await page.press('/');
+    await page.press('b');
+    assert.equal(await page.eval(`document.getElementById('search').value`), 'b');
+    await page.press('Escape');
+    await page.press('b');
+    assert.equal(env.b.session.data.windowWs[env.win], C);
+  } finally {
+    await page.close();
+  }
+});
+
+test('Farbe der Oberfläche: Standard, die von KDE oder eine eigene, Schrift bleibt in jeder lesbar', { skip }, async () => {
+  const env = await setup({ workspaces: { A: ['a1'] } });
+  const { version } = env.b.chrome.runtime.getManifest();
+  const page = await browser.open('popup.html', env);
+  const options = () => page.eval(`[...document.getElementById('accent').options].map((o) => o.value)`);
+  const tint = () => page.eval(`document.documentElement.classList.contains('tinted') && document.documentElement.style.getPropertyValue('--accent')`);
+  const choose = async (v) => {
+    await page.eval(`(() => { const s = document.getElementById('accent'); s.value = '${v}'; s.dispatchEvent(new Event('change')); })()`);
+    await page.idle();
+  };
+  try {
+    assert.deepEqual(await options(), ['default', 'own'], 'ohne native-host.sh keine Systemfarbe');
+    assert.equal(await tint(), false);
+    env.b.nativeHost = (msg) => (msg.status ? { ok: true, loaded: true, keyKnown: true, version, accent: '#e93a9a' } : { ok: true });
+    await env.w.request({ type: 'kwinStatus' });
+    await page.click('#open-settings');
+    await page.click('#mute-stash');
+    assert.deepEqual(await options(), ['default', 'system', 'own']);
+    await choose('system');
+    assert.equal(env.b.local.data.accent, 'system');
+    assert.equal(await tint(), '#e93a9a');
+    // Die eigene beginnt mit der, die gerade gilt
+    await choose('own');
+    assert.equal(env.b.local.data.accent, '#e93a9a');
+    await page.click('[data-focus="hex:accent"]');
+    await page.type('f80');
+    await page.press('Enter');
+    assert.equal(env.b.local.data.accent, '#ff8800');
+    assert.equal(await tint(), '#ff8800');
+    await env.w.request({ type: 'accent', accent: 'rot' });
+    assert.equal(env.b.local.data.accent, '#ff8800', 'nur gültige Farben');
+
+    // Kontrast in hell und dunkel: Text 4,5:1, Schalter und Fokus 3:1, gefüllte Knöpfe 4,5:1
+    const lowContrast = (scheme) => page.eval(`(() => {
+      const ctx = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
+      const probe = document.body.appendChild(document.createElement('i'));
+      const lum = (v) => {
+        probe.style.color = 'var(' + v + ')';
+        ctx.fillStyle = getComputedStyle(probe).color;
+        ctx.fillRect(0, 0, 1, 1);
+        const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].map((c) => (c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+      const low = [];
+      for (const c of ['#ffff00', '#00ff00', '#00ffff', '#ff0000', '#0000ff', '#ff00ff', '#e93a9a', '#000000', '#ffffff', '#808080']) {
+        applyAccent(c);
+        for (const [a, b, min] of [['--fg', '--bg', 7], ['--fg', '--hover', 7], ['--muted', '--bg', 4.5], ['--muted', '--card', 4.5], ['--muted', '--hover', 4.5], ['--danger', '--bg', 4.5], ['--focus', '--bg', 3], ['--on-fill', '--focus', 4.5]]) {
+          const got = ratio(a, b);
+          if (got < min) low.push(['${scheme}', c, a, b, got.toFixed(2)].join(' '));
+        }
+      }
+      return low;
+    })()`);
+    for (const scheme of ['light', 'dark']) {
+      await page.scheme(scheme);
+      assert.deepEqual(await lowContrast(scheme), []);
+    }
+  } finally {
+    await page.eval(`localStorage.clear()`).catch(() => {});
+    await page.close();
+  }
 });

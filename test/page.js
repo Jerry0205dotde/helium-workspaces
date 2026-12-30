@@ -168,6 +168,7 @@ const KEYS = {
   ArrowUp: { code: 'ArrowUp', windowsVirtualKeyCode: 38 },
   '/': { code: 'Slash', windowsVirtualKeyCode: 191, text: '/' },
   b: { code: 'KeyB', windowsVirtualKeyCode: 66, text: 'b' },
+  1: { code: 'Digit1', windowsVirtualKeyCode: 49, text: '1' },
   2: { code: 'Digit2', windowsVirtualKeyCode: 50, text: '2' },
 };
 
