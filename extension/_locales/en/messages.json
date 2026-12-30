@@ -119,6 +119,33 @@
   "muteStashTitle": {
     "message": "Tabs in workspaces that are not shown play no sound"
   },
+  "wsKeys": {
+    "message": "Keys for workspaces"
+  },
+  "wsKeysTitle": {
+    "message": "Set a key under the pencil of a workspace that switches to it in the open list"
+  },
+  "key": {
+    "message": "Key"
+  },
+  "keyTitle": {
+    "message": "This key switches here in the open list (empty = none)"
+  },
+  "keyLabel": {
+    "message": "Key for switching"
+  },
+  "accent": {
+    "message": "Color"
+  },
+  "accentDefault": {
+    "message": "Default"
+  },
+  "accentSystem": {
+    "message": "System color"
+  },
+  "accentOwn": {
+    "message": "Custom"
+  },
   "unloadAfter": {
     "message": "Unload stashes after"
   },
@@ -906,10 +933,7 @@
     "message": "open the list"
   },
   "keysSwitch": {
-    "message": "go to the workspace with that number"
-  },
-  "keysNumber": {
-    "message": "Number"
+    "message": "to the workspace you give it under the pencil"
   },
   "keysFree": {
     "message": "unset"

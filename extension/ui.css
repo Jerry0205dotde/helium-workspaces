@@ -35,6 +35,24 @@
     --tint-row: 18%;
   }
 }
+/* Eigene Farbe oder die von KDE: Nur Farbton und Sättigung kommen von ihr, die Helligkeit steht
+   fest. So bleibt Schrift auch bei Gelb oder sehr dunklen Farben lesbar. */
+:root.tinted {
+  --focus: oklch(from var(--accent) .51 c h);
+  --bg: oklch(from var(--accent) .985 calc(c * .06) h);
+  --card: oklch(from var(--accent) .96 calc(c * .12) h);
+  --hover: oklch(from var(--accent) .94 calc(c * .16) h);
+  --border: oklch(from var(--accent) .89 calc(c * .2) h);
+}
+@media (prefers-color-scheme: dark) {
+  :root.tinted {
+    --focus: oklch(from var(--accent) .78 min(c, .14) h);
+    --bg: oklch(from var(--accent) .235 calc(c * .14) h);
+    --card: oklch(from var(--accent) .275 calc(c * .18) h);
+    --hover: oklch(from var(--accent) .31 calc(c * .22) h);
+    --border: oklch(from var(--accent) .37 calc(c * .25) h);
+  }
+}
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }

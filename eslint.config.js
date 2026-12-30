@@ -19,14 +19,14 @@ const EXT = path.join(__dirname, 'extension');
 const common = ['chrome', 'console', 'setTimeout', 'clearTimeout', 'URL', 'URLSearchParams', 'Blob', 'TextEncoder', 'btoa', 'crypto', 'navigator', 'OffscreenCanvas', 'indexedDB', 'BroadcastChannel'];
 const ENV = {
   worker: [...common, 'importScripts', 'Response', 'CompressionStream'],
-  page: [...common, 'document', 'window', 'location', 'CSS'],
+  page: [...common, 'document', 'localStorage', 'window', 'location', 'CSS'],
   kwin: ['workspace', 'readConfig', 'QTimer'],
 };
 // Namen, die eine geteilte Datei benutzt, die es aber nicht in jeder Umgebung gibt, in der
 // sie geladen wird: Umgebung → Datei → Namen
 const ALLOW = {
   // localize() setzt die Texte einer Seite, der Service Worker ruft es nie auf
-  worker: { 'i18n.js': ['document'] },
+  worker: { 'i18n.js': ['document', 'localStorage'] },
   // parseSettings() prüft Einstellungen im Service Worker, transfer.html ruft es nie auf
   page: { 'exchange.js': ['UNLOAD_CHOICES', 'AUTO_CHOICES'] },
 };

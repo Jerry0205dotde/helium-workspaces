@@ -182,6 +182,8 @@ const closing = () => preview.current.reduce((n, w) => n + w.open, 0) - (preview
 function settingText({ key, value }) {
   if (key === 'muteStash') return tr('settingValue', tr('muteStash'), value ? tr('settingOn') : tr('settingOff'));
   if (key === 'unloadAfter') return tr('settingValue', tr('unloadAfter'), unloadLabel(value));
+  if (key === 'wsKeys') return tr('settingValue', tr('wsKeys'), value ? tr('settingOn') : tr('settingOff'));
+  if (key === 'accent') return tr('settingValue', tr('accent'), { default: tr('accentDefault'), system: tr('accentSystem') }[value] || value);
   return tr('settingValue', tr('autoHeading'), autoLabel(value));
 }
 

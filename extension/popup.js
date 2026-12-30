@@ -10,6 +10,9 @@ const shortcutHintEl = document.getElementById('shortcut-hint');
 const kwinHintEl = document.getElementById('kwin-hint');
 const storageEl = document.getElementById('storage-warning');
 const muteStashEl = document.getElementById('mute-stash');
+const wsKeysEl = document.getElementById('ws-keys');
+const accentEl = document.getElementById('accent');
+const accentOwnEl = document.getElementById('accent-own');
 const undoEl = document.getElementById('undo');
 const addTabEl = document.getElementById('add-tab');
 const mainView = document.getElementById('main');
@@ -308,6 +311,9 @@ function render(focus) {
   renderStorage();
   renderUndo();
   muteStashEl.checked = state.muteStash;
+  wsKeysEl.checked = state.wsKeys;
+  renderKeysList();
+  renderAccent();
   renderUnload();
   renderAddTab();
   listEl.replaceChildren();
@@ -323,15 +329,18 @@ function render(focus) {
     const main = btn('main', undefined, `ws:${ws.id}`);
     // Der volle Name, weil das Popup lange Namen mit … abschneidet (#162)
     main.title = ws.name;
-    main.title += `\n${tr('keyN', i + 1)}`;
-    if (i < 9) main.setAttribute('aria-keyshortcuts', String(i + 1));
+    const key = state.wsKeys && ws.key;
+    if (key) {
+      main.title += `\n${tr('keyN', key.toUpperCase())}`;
+      main.setAttribute('aria-keyshortcuts', key);
+    }
     if (ws.id === state.current) main.setAttribute('aria-current', 'true');
-    // In Ruhe steht rechts nur die Taste. Die Tabzahl daneben läse sich wie eine zweite Taste,
+    // In Ruhe steht rechts nur die Taste, wenn es eine gibt. Die Tabzahl daneben läse sich wie eine zweite,
     // sie kommt erst unter dem Zeiger oder mit dem Fokus, vorgelesen wird sie immer
     const meta = el('span', ws.elsewhere ? 'meta other' : 'meta', ws.elsewhere ? tr('otherWindow') : plural(ws.count, 'tabs'));
     main.ariaLabel = `${ws.name}, ${meta.textContent}`;
-    // Beim Suchen gehören Ziffern ins Suchfeld, mit nur einem Workspace gibt es nichts zu wechseln
-    if (!words.length && state.workspaces.length > 1) main.dataset.key = i + 1;
+    // Beim Suchen gehören die Zeichen ins Suchfeld
+    if (key && !words.length) main.dataset.key = key;
     const sign = badge(ws);
     sign.ariaHidden = 'true'; // der Name steht daneben
     main.append(sign, highlighted('name', ws.name), meta);
@@ -497,6 +506,40 @@ function failedNote(ws) {
   return box;
 }
 
+// Eine Farbe wählen: Farbwähler des Browsers und Feld für den Hex-Code. show zeigt sie schon beim
+// Ziehen, enter gilt für die Eingabetaste im Feld.
+function colorFields(value, focus, { show, save, enter = save }) {
+  const picker = el('input', 'color-in');
+  picker.type = 'color';
+  picker.dataset.focus = `picker${focus}`;
+  picker.title = picker.ariaLabel = tr('colorPick');
+  picker.value = value;
+  const hexIn = el('input', 'hex-in');
+  hexIn.dataset.focus = `hex${focus}`;
+  hexIn.ariaLabel = tr('colorHex');
+  hexIn.value = value;
+  hexIn.placeholder = '#rrggbb';
+  hexIn.maxLength = 9;
+  hexIn.spellcheck = false;
+  picker.addEventListener('input', () => {
+    hexIn.value = picker.value;
+    show(picker.value);
+  });
+  picker.addEventListener('change', () => saveOnLeave(() => save(picker.value)));
+  const saveHex = (act) => {
+    const color = hexColor(hexIn.value);
+    if (color) return act(color);
+    hexIn.ariaInvalid = 'true';
+    return true;
+  };
+  hexIn.addEventListener('input', () => (hexIn.ariaInvalid = null));
+  hexIn.addEventListener('change', () => saveOnLeave(() => saveHex(save)));
+  hexIn.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') saveHex(enter);
+  });
+  return [picker, hexIn];
+}
+
 function editor(ws, index) {
   const box = el('div', 'editor');
   box.id = `editor-${ws.id}`;
@@ -516,6 +559,13 @@ function editor(ws, index) {
   nameIn.maxLength = NAME_MAX;
   nameIn.placeholder = nameIn.ariaLabel = tr('name');
   line.append(emojiIn, nameIn);
+  const keyIn = el('input', 'key-in');
+  if (state.wsKeys) line.append(keyIn);
+  keyIn.dataset.focus = `key:${ws.id}`;
+  keyIn.placeholder = tr('key');
+  keyIn.title = tr('keyTitle');
+  keyIn.ariaLabel = tr('keyLabel');
+  keyIn.value = ws.key || '';
 
   const save = (patch, done, focus) =>
     run(tr('saving'), tr('saveFailed'), async () => {
@@ -529,6 +579,12 @@ function editor(ws, index) {
   emojiIn.addEventListener('change', () => saveOnLeave(() => save({ emoji: firstChar(emojiIn.value) })));
   emojiIn.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') save({ emoji: firstChar(emojiIn.value) }, () => (editing = null), [`ed:${ws.id}`]);
+  });
+  // Immer nur ein Zeichen: Das zuletzt getippte ersetzt das vorige
+  keyIn.addEventListener('input', () => (keyIn.value = wsKey(keyIn.value)));
+  keyIn.addEventListener('change', () => saveOnLeave(() => save({ key: keyIn.value })));
+  keyIn.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') save({ key: keyIn.value }, () => (editing = null), [`ed:${ws.id}`]);
   });
 
   const sw = el('div', 'palette');
@@ -553,37 +609,15 @@ function editor(ws, index) {
   const ownLine = el('div', 'line');
   ownLine.id = `own-${ws.id}`;
   own.setAttribute('aria-controls', ownLine.id);
-  const picker = el('input', 'color-in');
-  picker.type = 'color';
-  picker.dataset.focus = `picker:${ws.id}`;
-  picker.title = picker.ariaLabel = tr('colorPick');
-  picker.value = ws.color;
-  const hexIn = el('input', 'hex-in');
-  hexIn.dataset.focus = `hex:${ws.id}`;
-  hexIn.ariaLabel = tr('colorHex');
-  hexIn.value = ws.color;
-  hexIn.placeholder = '#rrggbb';
-  hexIn.maxLength = 9;
-  hexIn.spellcheck = false;
-  ownLine.append(picker, hexIn);
   // Beim Ziehen nur zeigen, gespeichert wird erst, wenn der Farbwähler zugeht
-  picker.addEventListener('input', () => {
-    hexIn.value = picker.value;
-    const li = box.closest('li');
-    for (const e of [li, li.querySelector('.badge')]) e.style.setProperty('--ws', picker.value);
-  });
-  picker.addEventListener('change', () => saveOnLeave(() => save({ color: picker.value })));
-  const saveHex = (...args) => {
-    const color = hexColor(hexIn.value);
-    if (color) return save({ color }, ...args);
-    hexIn.ariaInvalid = 'true';
-    return true;
-  };
-  hexIn.addEventListener('input', () => (hexIn.ariaInvalid = null));
-  hexIn.addEventListener('change', () => saveOnLeave(() => saveHex()));
-  hexIn.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') saveHex(() => (editing = null), [`ed:${ws.id}`]);
-  });
+  ownLine.append(...colorFields(ws.color, `:${ws.id}`, {
+    show: (color) => {
+      const li = box.closest('li');
+      for (const e of [li, li.querySelector('.badge')]) e.style.setProperty('--ws', color);
+    },
+    save: (color) => save({ color }),
+    enter: (color) => save({ color }, () => (editing = null), [`ed:${ws.id}`]),
+  }));
 
   // Ein paar Emoji zum Anklicken, erst bei Bedarf aufgeklappt, damit Umbenennen ruhig bleibt.
   // Das erste Feld nimmt wieder den Anfangsbuchstaben; jedes andere passt ins Feld neben dem Namen
@@ -756,6 +790,36 @@ muteStashEl.addEventListener('change', () => {
     send({ type: 'muteStash', on }), { focus: ['mute-stash'] });
 });
 
+wsKeysEl.addEventListener('change', () => {
+  const on = wsKeysEl.checked;
+  run(tr('saving'), tr('settingFailed'), () => send({ type: 'wsKeys', on }), { focus: ['ws-keys'] });
+});
+
+// Farbe der Oberfläche: Standard, die Akzentfarbe von KDE oder eine eigene. Die von KDE kennt nur
+// native-host.sh, ohne ihn steht sie nicht zur Wahl.
+const saveAccent = (accent, focus) =>
+  run(tr('saving'), tr('settingFailed'), () => send({ type: 'accent', accent }), { focus: [focus] });
+function renderAccent() {
+  const { accent, systemAccent } = state;
+  const own = accent.startsWith('#');
+  const color = own ? accent : accent === 'system' ? systemAccent : null;
+  applyAccent(color);
+  const choices = [['default', tr('accentDefault')], ['system', tr('accentSystem')], ['own', tr('accentOwn')]];
+  accentEl.replaceChildren(...choices.filter(([v]) => v !== 'system' || systemAccent || accent === 'system').map(([v, text]) => {
+    const o = el('option', null, text);
+    o.value = v;
+    return o;
+  }));
+  accentEl.value = own ? 'own' : accent;
+  accentOwnEl.replaceChildren(...(own ? colorFields(accent, ':accent', { show: applyAccent, save: (c) => saveAccent(c, 'accent') }) : []));
+}
+accentEl.addEventListener('change', () => {
+  const v = accentEl.value;
+  // Eine eigene Farbe beginnt mit der, die gerade gilt
+  const now = state.accent === 'system' && state.systemAccent;
+  saveAccent(v === 'own' ? now || '#1d5fd6' : v, 'accent');
+});
+
 const arrows = (s) => s.replace(/\bUp\b/g, '↑').replace(/\bDown\b/g, '↓').replace(/\bLeft\b/g, '←').replace(/\bRight\b/g, '→');
 
 // Tastenübersicht in den Einstellungen, getrennt danach, ob die Liste offen sein muss
@@ -766,7 +830,7 @@ function fillKeys(id, rows) {
     return [dt, el('dd', null, text)];
   }));
 }
-fillKeys('keys-list', [[[tr('keysNumber')], tr('keysSwitch')], [['↑', ' ', '↓', ' ', 'Enter'], tr('keysChoose')], [['/'], tr('keysSearch')]]);
+const renderKeysList = () => fillKeys('keys-list', [...(state.wsKeys ? [[[tr('key')], tr('keysSwitch')]] : []), [['↑', ' ', '↓', ' ', 'Enter'], tr('keysChoose')], [['/'], tr('keysSearch')]]);
 
 // Die Kürzel für den ganzen Browser so, wie sie gerade vergeben sind: Man kann sie ändern, und
 // eine andere Erweiterung kann sie belegt haben (#338). Ein Strich steht für keins.
@@ -804,41 +868,14 @@ showKey(document.getElementById('key-value'), document.getElementById('key-copy'
   if (state) renderSetupHint();
 });
 
-// Zahl des Workspace, auch zweistellig: Bei 14 Workspaces wartet die 1 kurz auf eine zweite
-// Ziffer und ist so lange ausgewählt (Enter öffnet sofort), die 2 wechselt gleich.
-let typed = '';
-let typedTimer;
-function forgetNumber() {
-  const was = typed;
-  typed = '';
-  clearTimeout(typedTimer);
-  return was;
-}
-document.addEventListener('pointerdown', forgetNumber, true);
-
-function typeNumber(e, before) {
-  if (e.repeat) return;
-  const nr = before + e.key;
-  const ws = nr[0] === '0' ? null : state.workspaces[nr - 1];
-  if (!ws) return;
-  if (nr * 10 > state.workspaces.length) return switchTo(ws.id);
-  typed = nr;
-  document.querySelector(`[data-focus="${CSS.escape(`ws:${ws.id}`)}"]`)?.focus();
-  typedTimer = setTimeout(() => {
-    forgetNumber();
-    switchTo(ws.id);
-  }, 600);
-}
-
 document.addEventListener('keydown', (e) => {
-  const before = e.repeat ? typed : forgetNumber();
   if (!state || e.defaultPrevented) return;
   if (e.key === 'Escape') {
     // Erst die Einstellungen oder die Suche verlassen, dann schließt Escape das Popup
     if (!settingsView.hidden) showSettings(false);
     else if (searchEl.value) {
       clearSearch();
-      // Wie beim Öffnen: Die Ziffern an den Zeilen wechseln wieder
+      // Wie beim Öffnen: Die Tasten der Workspaces wechseln wieder
       searchEl.blur();
     } else return;
     return e.preventDefault();
@@ -851,7 +888,11 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowUp' || e.key === 'ArrowDown') return moveSelection(e);
   // Strg+1 und Alt+1 sind Browserkürzel, keine Direktwahl
   if (e.target.matches('input') || e.target.closest?.('.editor') || e.altKey || e.ctrlKey || e.metaKey) return;
-  if (!words.length && /^[0-9]$/.test(e.key)) return typeNumber(e, before);
+  const ws = state.wsKeys && !words.length && state.workspaces.find((w) => w.key === e.key.toLowerCase());
+  if (ws) {
+    e.preventDefault();
+    return e.repeat ? undefined : switchTo(ws.id);
+  }
   // Lostippen sucht: Der Buchstabe landet schon im Feld. Die Leertaste löst Knöpfe aus
   if (e.key.length === 1 && e.key !== ' ') searchEl.focus();
 });
@@ -901,6 +942,12 @@ start().then(() =>
     (s) => {
       kwin = s;
       renderKwinHint();
+      // Die Antwort des Hosts brachte womöglich eine neue Akzentfarbe mit
+      send({ type: 'systemAccent' }).then((c) => {
+        if (!state || c === state.systemAccent) return;
+        state.systemAccent = c;
+        renderAccent();
+      }, () => {});
     },
     (e) => console.debug('[workspaces] Zustand des KWin-Skripts unbekannt', e),
   ));

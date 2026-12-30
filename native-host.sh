@@ -14,6 +14,7 @@
 #   install.sh --uninstall liegen.
 # - Zustand: {"status":true,"profile":"<Schlüssel>"} fragt, ob das KWin-Skript läuft, den Schlüssel
 #   kennt und in welcher Version es installiert ist (status unten), ohne etwas zu ändern.
+#   Nennt auch die Akzentfarbe von KDE (accent) für die Einstellung „Farbe“ im Popup.
 # - Reparatur: {"repair":true,"profile":"<Schlüssel>","version":"<Version der Erweiterung>"}
 #   bringt das KWin-Skript in Ordnung, ohne dass jemand ein Terminal öffnen muss: Ist es älter als
 #   die Erweiterung, holt install.sh --update <Version> das passende Release (samt diesem Host),
@@ -114,8 +115,23 @@ kwin_info() {
   fi
 }
 
+# Die Akzentfarbe von KDE als ,"accent":"#rrggbb", sonst leer: die selbst gewählte, sonst die des
+# Farbschemas, unter KDE ohne beides das Blau von Breeze. KDE speichert sie als „61,174,233“.
+accent() {
+  local v
+  command -v kreadconfig6 >/dev/null 2>&1 || return 0
+  v="$(kreadconfig6 --file kdeglobals --group General --key AccentColor 2>/dev/null)"
+  [ -n "$v" ] || v="$(kreadconfig6 --file kdeglobals --group Colors:View --key DecorationFocus 2>/dev/null)"
+  [[ -n "$v" || "${XDG_CURRENT_DESKTOP:-}" != *KDE* ]] || v='#3daee9'
+  if [[ "$v" =~ ^([0-9]{1,3}),([0-9]{1,3}),([0-9]{1,3})(,[0-9]+)?$ ]]; then
+    v="$(printf '#%02x%02x%02x' "$((10#${BASH_REMATCH[1]}))" "$((10#${BASH_REMATCH[2]}))" "$((10#${BASH_REMATCH[3]}))")"
+  fi
+  [[ "$v" =~ ^#[0-9a-fA-F]{6}$ ]] && printf ',"accent":"%s"' "$v"
+  return 0
+}
+
 # Zustand des KWin-Skripts für den Hinweis im Popup (#353), ändert nichts:
-# {"status":true,"profile":"<Schlüssel>"} → {"ok":true,"loaded":…,"keyKnown":…,"version":…,"session":…,"dir":…}.
+# {"status":true,"profile":"<Schlüssel>"} → {"ok":true,"loaded":…,"keyKnown":…,"version":…,"session":…,"dir":…,"accent":…}.
 # keyKnown ohne Schlüssel in der Nachricht oder wenn kreadconfig6 scheitert. Der Schlüssel steht
 # in profile, nicht in key: Ein älterer Host, der status nicht kennt, lehnt die Nachricht so ab,
 # statt den Schlüssel einzutragen. dir ist der Ordner des Repositorys mit install.sh.
@@ -126,7 +142,7 @@ status() {
   if [ -n "${key:-}" ] && keys="$(known_keys)"; then
     case ",$keys," in *",$key,"*) known=true ;; *) known=false ;; esac
   fi
-  reply "{\"ok\":true,\"loaded\":$KWIN_LOADED,\"keyKnown\":$known,\"version\":$KWIN_VERSION,\"session\":$KWIN_SESSION,\"dir\":$(json "$DIR")}"
+  reply "{\"ok\":true,\"loaded\":$KWIN_LOADED,\"keyKnown\":$known,\"version\":$KWIN_VERSION,\"session\":$KWIN_SESSION,\"dir\":$(json "$DIR")$(accent)}"
 }
 
 if [[ "$msg" =~ \"status\":true ]]; then

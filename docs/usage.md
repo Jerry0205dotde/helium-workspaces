@@ -6,12 +6,13 @@ The keyboard shortcuts and the most important actions are in the [README](../REA
 
 ## The workspace list
 
-- The list can be used entirely by keyboard: <kbd>Tab</kbd> to move, <kbd>↑</kbd> / <kbd>↓</kbd> picks a workspace, <kbd>Enter</kbd> switches to it, <kbd>1</kbd>–<kbd>9</kbd> switches directly, <kbd>Esc</kbd> closes the editor. Reordering works in the editor with the arrow buttons.
+- The list can be used entirely by keyboard: <kbd>Tab</kbd> to move, <kbd>↑</kbd> / <kbd>↓</kbd> picks a workspace, <kbd>Enter</kbd> switches to it, <kbd>Esc</kbd> closes the editor. Reordering works in the editor with the arrow buttons.
 - Typing, <kbd>/</kbd> or <kbd>Ctrl</kbd>+<kbd>F</kbd> searches the names of the workspaces and the titles and addresses of the tabs of all workspaces, including those that are only in the backup after a start. <kbd>Enter</kbd> opens the first result, <kbd>↓</kbd> / <kbd>↑</kbd> picks others, <kbd>Esc</kbd> clears the search. A tab from another workspace appears in this window, which switches to that workspace for it. If another window already shows it, that window comes to the front. If nothing matches, you can create a workspace with the name you searched for.
-- Each workspace shows its number on the right. Typing it switches there, with two digits from the tenth on: if there is a workspace 12, <kbd>1</kbd> waits briefly for a second digit, <kbd>Enter</kbd> opens at once. Under the pointer or with the focus, the row shows the number of tabs and the buttons for moving and editing instead.
+- Your own keys: with **Keys for workspaces** in the settings, the pencil gets a **Key** field for one letter or digit. Only workspaces that get one show it on the right of the list, and pressing it in the open list switches there at once. It then no longer starts a search; use <kbd>/</kbd> for that. Under the pointer or with the focus, the row shows the number of tabs and the buttons for moving and editing.
 - The pencil next to a workspace changes its name, emoji and color. The rainbow circle after the preset colors opens a color picker and a field for a hex code such as `#ff8800`.
 - **With this tab** creates a workspace and moves the current tab, together with the tabs selected with it, straight into it.
 - The sliders icon at the top right opens the settings and an overview of the keys. **Customize** leads to the browser page where every shortcut can be changed, including your own for workspaces 1–20.
+- **Color** in the settings tints the popup and the export page: **Default**, **System color** (the accent color of KDE, only if `install.sh` is set up) or **Custom** with a color picker and hex code. Light or dark always follows the system.
 - Pinned tabs belong to all workspaces and always stay in the window.
 - Tab groups survive switching.
 - If you pick a tab from a stash window, for example via the tab search, the last used main window shows its workspace with the selected tab.

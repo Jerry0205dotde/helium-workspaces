@@ -37,6 +37,12 @@ async function updateWs(id, patch) {
   if (typeof patch.name === 'string') ws.name = patch.name;
   if (typeof patch.color === 'string' && HEX_COLOR.test(patch.color)) ws.color = patch.color;
   if (typeof patch.emoji === 'string') ws.emoji = patch.emoji;
+  if (typeof patch.key === 'string') {
+    const key = wsKey(patch.key);
+    // Eine schon vergebene Taste wandert hierher
+    for (const w of cfg.workspaces) if (w === ws || w.key === key) delete w.key;
+    if (key) ws.key = key;
+  }
   ws.name = wsName(ws.name);
   await saveWorkspaces(cfg.workspaces);
   iconCache.clear();
@@ -211,6 +217,8 @@ async function undoDelete() {
   // Rückwärts: Jeder Eintrag kennt seinen Platz in der Liste, wie sie vor ihm aussah.
   // Gibt es den Workspace noch (Löschen abgebrochen), bleibt er, wie er ist.
   for (const d of adding) {
+    // Seine Taste kann seitdem ein anderer haben
+    if (d.ws.key && cfg.workspaces.some((w) => w.key === d.ws.key)) delete d.ws.key;
     cfg.workspaces.splice(Math.min(d.index, cfg.workspaces.length), 0, d.ws);
     backup[d.ws.id] = d.backup;
     first = d.ws.id;

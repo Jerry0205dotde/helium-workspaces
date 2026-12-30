@@ -77,8 +77,8 @@ async function earlierText(at) {
 
 // Die Einstellungen, die der Export mitnimmt (#161)
 async function getSettings() {
-  const { muteStash } = await chrome.storage.local.get('muteStash');
-  return { muteStash: !!muteStash, unloadAfter: await getUnloadAfter(), autoBackup: await getAutoBackup() };
+  const { muteStash, wsKeys, accent = 'default' } = await chrome.storage.local.get(['muteStash', 'wsKeys', 'accent']);
+  return { muteStash: !!muteStash, unloadAfter: await getUnloadAfter(), autoBackup: await getAutoBackup(), wsKeys: !!wsKeys, accent };
 }
 
 // Übernimmt die Einstellungen aus einer Datei und gibt zurück, wie viele sich geändert
@@ -377,7 +377,7 @@ function projectImport(data, all, plan, mode, settings, extOrigin, adopt) {
         const blanks = shown.includes(target) || !imp.tabs.length ? extraWins : extraWins - 1;
         for (let k = 0; k < blanks; k++) entries.push({ url: 'chrome://newtab/', title: '' });
       }
-      return { ws: { id: nextId(imp), name: imp.name, color: imp.color, emoji: imp.emoji }, entries };
+      return { ws: { id: nextId(imp), name: imp.name, color: imp.color, emoji: imp.emoji, key: imp.key }, entries };
     });
   } else {
     const byTarget = new Map(plan.merge.filter((m) => m.target).map((m) => [m.target.ws.id, m]));
@@ -391,7 +391,7 @@ function projectImport(data, all, plan, mode, settings, extOrigin, adopt) {
     for (const m of plan.merge) {
       if (m.target) continue;
       list.push({
-        ws: { id: nextId(m.imp), name: m.imp.name, color: m.imp.color, emoji: m.imp.emoji },
+        ws: { id: nextId(m.imp), name: m.imp.name, color: m.imp.color, emoji: m.imp.emoji, key: m.imp.key },
         entries: importEntries(m.imp.tabs, 'i0'),
       });
     }
@@ -497,7 +497,9 @@ async function importExchange(text, mode, confirmed) {
     let id = imp.id && !taken.has(imp.id) ? imp.id : newId();
     while (taken.has(id)) id = newId();
     taken.add(id);
-    cfg.workspaces.push({ id, name: imp.name, color: imp.color, emoji: imp.emoji });
+    // Beim Zusammenführen behält der vorhandene Workspace eine doppelt vergebene Taste
+    const key = !(mode === 'merge' && cfg.workspaces.some((w) => w.key === imp.key)) && imp.key;
+    cfg.workspaces.push({ id, name: imp.name, color: imp.color, emoji: imp.emoji, ...(key && { key }) });
     backup[id] = { stash: importEntries(imp.tabs, stamp), shown: [] };
     res.created++;
     res.added += imp.tabs.length;

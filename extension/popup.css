@@ -73,9 +73,9 @@ li.drop-after { box-shadow: 0 2px 0 var(--focus); }
 .meta { color: var(--muted); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .badge { width: 24px; height: 24px; border-radius: var(--radius); }
 #list .row:not(:hover, :focus-within) .meta:not(.other) { display: none; }
-/* Rechts die Taste 1–9 zum Wechseln, darüber liegen die Knöpfe der Zeile. Die Spalte ist
+/* Rechts die selbst vergebene Taste zum Wechseln, darüber liegen die Knöpfe der Zeile. Die Spalte ist
    immer so breit wie sie, sonst lägen sie auf dem Ende eines langen Namens */
-#list .main::after { content: attr(data-key); flex: none; width: 48px; color: var(--muted); font-size: 12px; text-align: right; }
+#list .main::after { content: attr(data-key); flex: none; width: 48px; color: var(--muted); font-size: 12px; text-align: right; text-transform: uppercase; }
 .tail { position: relative; display: flex; align-items: center; }
 .tail > .icon-btn { margin-right: 3px; }
 .actions { position: absolute; right: 100%; padding-right: 3px; display: flex; gap: 2px; opacity: 0; }
@@ -112,10 +112,12 @@ mark { background: none; color: inherit; font-weight: 650; text-decoration: unde
 .note:empty { margin: 0; }
 
 .editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 2px 0 6px; padding: 8px; border-radius: var(--radius); background: var(--card); }
-.editor .line { display: flex; align-items: center; gap: 6px; }
-.editor input { min-width: 0; height: 30px; padding: 0 8px; border: 1px solid transparent; border-radius: var(--radius); background: var(--bg); color: var(--fg); font: inherit; }
-.editor input:hover { border-color: var(--border); }
+.line { display: flex; align-items: center; gap: 6px; }
+.line input { min-width: 0; height: 30px; padding: 0 8px; border: 1px solid transparent; border-radius: var(--radius); background: var(--bg); color: var(--fg); font: inherit; }
+.line input:hover { border-color: var(--border); }
 .editor input.name-in { flex: 1; }
+.editor input.key-in { width: 46px; padding: 0; text-align: center; text-transform: uppercase; }
+.key-in::placeholder { text-transform: none; }
 .editor input.emoji-in { width: 38px; padding: 0; text-align: center; font-size: 15px; }
 .palette { display: grid; grid-template-columns: repeat(9, 26px); justify-content: space-between; row-gap: 3px; }
 .palette.emojis { grid-template-columns: repeat(8, 26px); }
@@ -124,11 +126,11 @@ mark { background: none; color: inherit; font-weight: 650; text-decoration: unde
 .swatch::before { content: ""; display: block; width: 16px; height: 16px; margin: auto; border-radius: 50%; background: var(--c); transition: transform .12s; }
 /* Eigene Farbe: Farbkreis, bis eine gewählt ist */
 .swatch.own:not(.sel)::before { background: conic-gradient(#ef4444, #f59e0b, #22c55e, #14b8a6, #3b82f6, #a855f7, #ef4444); }
-.editor input.color-in { width: 38px; padding: 4px; cursor: pointer; }
+.line input.color-in { width: 38px; padding: 4px; cursor: pointer; }
 .color-in::-webkit-color-swatch-wrapper { padding: 0; }
 .color-in::-webkit-color-swatch { border: 0; border-radius: calc(var(--radius) - 4px); }
-.editor input.hex-in { width: 92px; font-variant-numeric: tabular-nums; }
-.editor input[aria-invalid="true"] { border-color: var(--danger); }
+.line input.hex-in { width: 92px; font-variant-numeric: tabular-nums; }
+.line input[aria-invalid="true"] { border-color: var(--danger); }
 .swatch:hover::before { transform: scale(1.12); }
 .swatch.sel::before { box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--fg); }
 .emoji:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); }
@@ -203,6 +205,9 @@ body.searching #main footer { display: none; }
 .switch:checked { background: var(--focus); }
 .switch:checked::after { transform: translateX(12px); }
 .setting select { max-width: 48%; height: 26px; padding: 0 4px 0 6px; border: 1px solid transparent; border-radius: var(--radius); background: transparent; color: var(--muted); font: inherit; font-size: 12px; text-align: right; cursor: pointer; }
+#accent-own input { height: 26px; font-size: 12px; }
+#accent-own .color-in { width: 30px; }
+#accent-own .hex-in { width: 72px; }
 .setting select:hover, .setting select:focus { background: var(--hover); color: var(--fg); }
 .setting select option { background: var(--bg); color: var(--fg); }
 .key { display: block; padding: 0; }

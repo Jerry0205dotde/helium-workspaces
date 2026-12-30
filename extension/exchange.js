@@ -9,7 +9,7 @@
 //   "format": "helium-workspaces",
 //   "version": 1,
 //   "exported": "2026-11-11T12:00:00.000Z",
-//   "settings": { "muteStash": true, "unloadAfter": 30, "autoBackup": 1 },
+//   "settings": { "muteStash": true, "unloadAfter": 30, "autoBackup": 1, "wsKeys": true, "accent": "system" },
 //   "pinned": [{ "url": "…", "title": "…" }],
 //   "workspaces": [{
 //     "id": "k3j9x0aa", "name": "Uni", "color": "#3b82f6", "emoji": "🎓",
@@ -114,7 +114,7 @@ function buildExchange(list, pinned, extOrigin, settings) {
           }
           return t;
         });
-      return { id: ws.id, name: wsName(ws.name), color: ws.color, emoji: clipText(firstChar(ws.emoji || '')), groups, tabs };
+      return { id: ws.id, name: wsName(ws.name), color: ws.color, emoji: clipText(firstChar(ws.emoji || '')), ...(ws.key && { key: ws.key }), groups, tabs };
     }),
   };
 }
@@ -127,12 +127,17 @@ function parseSettings(s) {
   if (typeof s.muteStash === 'boolean') r.muteStash = s.muteStash;
   if (UNLOAD_CHOICES.includes(s.unloadAfter)) r.unloadAfter = s.unloadAfter;
   if (AUTO_CHOICES.includes(s.autoBackup)) r.autoBackup = s.autoBackup;
+  if (typeof s.wsKeys === 'boolean') r.wsKeys = s.wsKeys;
+  if (isAccent(s.accent)) r.accent = s.accent;
   return r;
 }
 
+// Farbe der Oberfläche: 'default', 'system' (Akzentfarbe von KDE) oder ein Hex-Code
+const isAccent = (v) => v === 'default' || v === 'system' || (typeof v === 'string' && HEX_COLOR.test(v));
+
 // Prüft eine Export-Datei vollständig und wirft bei jedem Fehler, bevor irgendetwas
 // geändert wird. Ergebnis: { exported, settings, pinned: [{url, title}], workspaces: [{ id | null,
-// name, color, emoji, groups, tabs }] }, Tabs im Sicherungsformat. Ihr Gruppenschlüssel g
+// name, color, emoji, key, groups, tabs }] }, Tabs im Sicherungsformat. Ihr Gruppenschlüssel g
 // ist "<Workspace-Nr.>:<Gruppen-ID>" und muss beim Übernehmen noch eindeutig gemacht werden.
 function parseExchange(text, extOrigin) {
   if (typeof text !== 'string') throw new Error(tr('exNotJson'));
@@ -201,6 +206,7 @@ function parseExchange(text, extOrigin) {
     const color = str(w.color, where, 'color');
     if (!HEX_COLOR.test(color)) fail(where, tr('exBadColor', color));
     const emoji = firstChar(optStr(w.emoji, where, 'emoji'));
+    const key = wsKey(optStr(w.key, where, 'key'));
     let id = null;
     if (w.id !== undefined) {
       id = str(w.id, where, 'id', 64);
@@ -234,7 +240,7 @@ function parseExchange(text, extOrigin) {
     });
     total += tabs.length;
     if (total > EXCHANGE_LIMITS.tabs) fail('', tr('exTooManyTabs'));
-    return { id, name, color, emoji, groups: new Set(tabs.map((e) => e.g).filter(Boolean)).size, tabs };
+    return { id, name, color, emoji, ...(key && { key }), groups: new Set(tabs.map((e) => e.g).filter(Boolean)).size, tabs };
   });
-  return { exported, settings: parseSettings(data.settings), pinned, workspaces };
+  return { exported, settings: parseSettings(data.settings), pinned, workspaces: uniqueKeys(workspaces) };
 }
