@@ -98,6 +98,9 @@
   "newWorkspace": {
     "message": "New workspace"
   },
+  "newWorkspaceShort": {
+    "message": "New"
+  },
   "openTransfer": {
     "message": "Export / import"
   },
@@ -780,7 +783,10 @@
     "message": "native-host.sh does not respond."
   },
   "setupHint": {
-    "message": "Stash windows and automatic backup are not set up yet"
+    "message": "Stashes not set up yet"
+  },
+  "setupHintCmd": {
+    "message": "Terminal command"
   },
   "setupHintHow": {
     "message": "Copy this command once and run it in a terminal. It sets everything up, there is nothing else to do afterwards:"
@@ -840,7 +846,7 @@
     "message": "The automatic repair did not work, so stashes show up in the taskbar and Alt+Tab. Copy this command and run it in a terminal, it sets everything up again:"
   },
   "searchPlaceholder": {
-    "message": "Search workspaces and tabs"
+    "message": "Search"
   },
   "foundTabs": {
     "message": "Tabs"

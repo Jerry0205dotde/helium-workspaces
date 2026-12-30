@@ -98,6 +98,9 @@
   "newWorkspace": {
     "message": "Neuer Workspace"
   },
+  "newWorkspaceShort": {
+    "message": "Neu"
+  },
   "openTransfer": {
     "message": "Exportieren / Importieren"
   },
@@ -780,7 +783,10 @@
     "message": "native-host.sh antwortet nicht."
   },
   "setupHint": {
-    "message": "Ablage-Fenster und automatische Sicherung sind noch nicht eingerichtet"
+    "message": "Ablagen noch nicht eingerichtet"
+  },
+  "setupHintCmd": {
+    "message": "Befehl fürs Terminal"
   },
   "setupHintHow": {
     "message": "Einmal diesen Befehl kopieren und in einem Terminal ausführen. Er richtet alles ein, danach ist nichts weiter zu tun:"
@@ -840,7 +846,7 @@
     "message": "Die automatische Reparatur hat nicht geklappt, deshalb erscheinen Ablagen in Taskleiste und Alt+Tab. Diesen Befehl kopieren und in einem Terminal ausführen, er richtet alles neu ein:"
   },
   "searchPlaceholder": {
-    "message": "Workspaces und Tabs suchen"
+    "message": "Suchen"
   },
   "foundTabs": {
     "message": "Tabs"

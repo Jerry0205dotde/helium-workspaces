@@ -90,7 +90,7 @@ Do not remove and re-add the extension to update it. When it is removed, Helium 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/popup-en-dark.png">
-  <img src="docs/popup-en-light.png" width="344" alt="The workspace list with the search field on top, the workspaces Me, Uni and Projects, and below them New workspace and With this tab">
+  <img src="docs/popup-en-light.png" width="320" alt="The workspace list with the search field on top, the workspaces Me, Uni and Projects with their keys 1 to 3, and below them New and With this tab">
 </picture>
 
 | Action | How |

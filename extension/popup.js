@@ -20,6 +20,7 @@ let activeTabId;
 let marked = 1; // Anzahl der markierten Tabs, der Pfeil verschiebt sie alle
 let state;
 let editing = null; // id des Workspace, der gerade bearbeitet wird
+let emojiOpen = false; // Emoji-Auswahl im Editor aufgeklappt?
 let busy = false; // läuft gerade eine Aktion?
 let kwin = null; // was am KWin-Skript nicht stimmt (kwinStatus in core.js), null wenn nichts
 
@@ -161,17 +162,21 @@ function renderAutoError() {
   });
 }
 
-// Befehl in einer Zeile mit Knopf zum Kopieren
-function cmdLine(cmd, id) {
-  const code = el('code', null, cmd);
+// Kopierknopf für einen Befehl
+function copyBtn(cmd, id) {
   const copy = btn('btn', tr('copy'), id);
   copy.addEventListener('click', () =>
     navigator.clipboard.writeText(cmd).then(
       () => (copy.textContent = tr('copied')),
       () => (copy.textContent = tr('copyFailed')),
     ));
+  return copy;
+}
+
+// Befehl in einer Zeile mit Knopf zum Kopieren
+function cmdLine(cmd, id) {
   const line = el('div', 'cmd-line');
-  line.append(code, copy);
+  line.append(el('code', null, cmd), copyBtn(cmd, id));
   return line;
 }
 
@@ -187,7 +192,14 @@ function renderSetupHint() {
       run(tr('saving'), tr('settingFailed'), () => send({ type: 'hideSetupHint' }), { focus: ['settings'] }));
     const head = el('div', 'setup-head');
     head.append(el('p', 'msg', tr('setupHint')), hide);
-    return [head, el('p', null, tr('setupHintHow')), cmdLine(SETUP_CMD, 'setup-copy')];
+    // Der volle Befehl liegt eingeklappt bereit, Kopieren geht direkt mit einem Klick
+    const more = el('details', 'cmd-more');
+    const sum = el('summary', null, tr('setupHintCmd'));
+    sum.prepend(icon('chevron'));
+    more.append(sum, el('p', 'detail', tr('setupHintHow')), el('code', null, SETUP_CMD));
+    const bar = el('div', 'setup-bar');
+    bar.append(more, copyBtn(SETUP_CMD, 'setup-copy'));
+    return [head, bar];
   });
 }
 
@@ -314,9 +326,12 @@ function render(focus) {
       main.setAttribute('aria-keyshortcuts', String(i + 1));
     }
     if (ws.id === state.current) main.setAttribute('aria-current', 'true');
-    const meta = el('span', 'meta', ws.elsewhere ? tr('otherWindow') : plural(ws.count, 'tabs'));
+    // In Ruhe steht rechts nur die Taste. Die Tabzahl daneben läse sich wie eine zweite Taste,
+    // sie kommt erst unter dem Zeiger oder mit dem Fokus, vorgelesen wird sie immer
+    const meta = el('span', ws.elsewhere ? 'meta other' : 'meta', ws.elsewhere ? tr('otherWindow') : plural(ws.count, 'tabs'));
+    main.ariaLabel = `${ws.name}, ${meta.textContent}`;
     // Beim Suchen gehören Ziffern ins Suchfeld, mit nur einem Workspace gibt es nichts zu wechseln
-    if (i < 9 && !words.length && state.workspaces.length > 1) meta.dataset.key = i + 1;
+    if (i < 9 && !words.length && state.workspaces.length > 1) main.dataset.key = i + 1;
     const sign = badge(ws);
     sign.ariaHidden = 'true'; // der Name steht daneben
     main.append(sign, highlighted('name', ws.name), meta);
@@ -341,6 +356,7 @@ function render(focus) {
     ed.addEventListener('click', () => {
       const open = editing !== ws.id;
       editing = open ? ws.id : null;
+      emojiOpen = false;
       render([open ? `name:${ws.id}` : `ed:${ws.id}`]);
       showEditor();
     });
@@ -527,11 +543,13 @@ function editor(ws, index) {
     sw.append(b);
   }
 
-  // Ein paar Emoji zum Anklicken, das erste Feld nimmt wieder den Anfangsbuchstaben. Jedes
-  // andere passt ins Feld neben dem Namen
-  const em = el('div', 'palette');
+  // Ein paar Emoji zum Anklicken, erst bei Bedarf aufgeklappt, damit Umbenennen ruhig bleibt.
+  // Das erste Feld nimmt wieder den Anfangsbuchstaben; jedes andere passt ins Feld neben dem Namen
+  const em = el('div', 'palette emojis');
+  em.id = `emojis-${ws.id}`;
   em.role = 'group';
   em.ariaLabel = tr('emoji');
+  em.hidden = !emojiOpen;
   for (const c of ['', ...EMOJI]) {
     const b = btn(`emoji${c ? '' : ' letter'}${c === ws.emoji ? ' sel' : ''}`, c || wsLabel({ name: ws.name }), `pick:${ws.id}:${c}`);
     if (!c) b.title = b.ariaLabel = tr('emojiNone');
@@ -540,14 +558,23 @@ function editor(ws, index) {
     em.append(b);
   }
 
+  const emToggle = btn('editor-toggle', tr('emoji'), `emojis:${ws.id}`);
+  emToggle.prepend(icon('chevron'));
+  emToggle.ariaExpanded = String(emojiOpen);
+  emToggle.setAttribute('aria-controls', em.id);
+  const setEmojiOpen = (open) => {
+    emojiOpen = open;
+    em.hidden = !open;
+    emToggle.ariaExpanded = String(open);
+    if (open) showEditor();
+  };
+  emToggle.addEventListener('click', () => setEmojiOpen(!emojiOpen));
+  emojiIn.addEventListener('click', () => !emojiOpen && setEmojiOpen(true));
+
   const actions = el('div', 'actions-line');
   const moveBox = el('div', 'line');
-  const up = btn('btn square', undefined, `up:${ws.id}`);
-  const down = btn('btn square', undefined, `down:${ws.id}`);
-  up.append(icon('up'));
-  down.append(icon('down'));
-  up.title = up.ariaLabel = tr('moveUp');
-  down.title = down.ariaLabel = tr('moveDown');
+  const up = iconBtn('up', `up:${ws.id}`, tr('moveUp'));
+  const down = iconBtn('down', `down:${ws.id}`, tr('moveDown'));
   up.disabled = index === 0;
   down.disabled = index === state.workspaces.length - 1;
   const move = (d) => {
@@ -558,7 +585,7 @@ function editor(ws, index) {
   };
   up.addEventListener('click', () => move(-1));
   down.addEventListener('click', () => move(1));
-  moveBox.append(up, down);
+  moveBox.append(emToggle, up, down);
 
   const del = btn('btn danger', tr('delete'), `del:${ws.id}`);
   del.disabled = state.workspaces.length < 2;
@@ -568,6 +595,7 @@ function editor(ws, index) {
     run(tr('deleting'), tr('deleteFailed'), async () => {
       await send({ type: 'delete', wsId: ws.id });
       editing = null;
+      emojiOpen = false;
     }, { focus: ['undo'] }));
   actions.append(moveBox, del);
 
@@ -576,13 +604,14 @@ function editor(ws, index) {
     // Sonst schließt Escape das ganze Popup
     e.preventDefault();
     editing = null;
+    emojiOpen = false;
     // Das Neuzeichnen entfernt ein geändertes Feld, dessen change dann speichert.
     // Der Fokus soll auch danach auf dem Stift landen.
     focusKey = `ed:${ws.id}`;
     render([`ed:${ws.id}`]);
   });
 
-  box.append(line, sw, em, actions);
+  box.append(line, sw, actions, em);
   return box;
 }
 
@@ -610,6 +639,7 @@ addBtn.addEventListener('click', async (e) => {
     const ws = await send({ type: 'create' });
     if (words.length) clearSearch();
     editing = ws.id;
+    emojiOpen = false;
     focus.unshift(`name:${ws.id}`);
   }, { focus });
   // Den vorgeschlagenen Namen markieren, damit Tippen ihn ersetzt (#392)

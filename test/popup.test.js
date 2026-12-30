@@ -156,7 +156,7 @@ popupTest('Nach dem Löschen bietet die Liste Rückgängig an, das den Workspace
   assert.deepEqual(env.b.local.data.workspaces.map((w) => w.name), ['A', 'B', 'C']);
   assert.equal(await undoShown(page), false);
   assert.equal(await page.focused(), `ws:${A}`);
-  assert.match(await page.text(`[data-focus="ws:${A}"]`), /1 Tab$/);
+  assert.match(await page.eval(`document.querySelector('[data-focus="ws:${A}"]').ariaLabel`), /1 Tab$/);
 });
 
 test('Nach dem Schließen eines von zwei Fenstern bietet die Liste Rückgängig an, das seine Tabs zurückholt (#395)', { skip }, async () => {
@@ -172,11 +172,11 @@ test('Nach dem Schließen eines von zwei Fenstern bietet die Liste Rückgängig 
   try {
     assert.equal(await undoShown(page), true);
     assert.equal(await page.text('#undo .undo-text'), 'Fenster von „B“ geschlossen');
-    assert.match(await page.text(`[data-focus="ws:${ids.B}"]`), /0 Tabs$/);
+    assert.match(await page.eval(`document.querySelector('[data-focus="ws:${ids.B}"]').ariaLabel`), /0 Tabs$/);
     await page.click('[data-focus="undo"]');
     assert.equal(await undoShown(page), false);
     assert.equal(await page.focused(), `ws:${ids.B}`);
-    assert.match(await page.text(`[data-focus="ws:${ids.B}"]`), /1 Tab$/);
+    assert.match(await page.eval(`document.querySelector('[data-focus="ws:${ids.B}"]').ariaLabel`), /1 Tab$/);
   } finally {
     await page.close();
   }
@@ -348,6 +348,24 @@ test('Kontrast hell und dunkel mindestens 4,5:1: Tabzahl in der aktuellen Zeile,
         assert.ok(ratio >= 4.5, `${scheme} ${sel}: ${ratio}:1`);
       }
     }
+  } finally {
+    await page.close();
+  }
+});
+
+test('Rechts steht die Taste, die Tabzahl erst unter dem Zeiger oder mit dem Fokus; vorgelesen wird sie immer', { skip }, async () => {
+  const env = await setup({ workspaces: { A: ['a1'], B: ['b1', 'b2'] } });
+  const page = await browser.open('popup.html', env);
+  const main = `[data-focus="ws:${env.ids.B}"]`;
+  const count = () => page.eval(`document.querySelector('${main} .meta').checkVisibility()`);
+  const key = () => page.eval(`getComputedStyle(document.querySelector('${main}'), '::after').content`);
+  try {
+    assert.equal(await key(), '"2"');
+    assert.equal(await count(), false);
+    assert.equal(await page.eval(`document.querySelector('${main}').ariaLabel`), 'B, 2 Tabs');
+    await page.press('ArrowDown');
+    assert.equal(await page.focused(), `ws:${env.ids.B}`);
+    assert.equal(await count(), true);
   } finally {
     await page.close();
   }
@@ -726,7 +744,7 @@ test('Ziehen setzt die Marke nach der Hälfte des Eintrags, auch über dem Namen
     await page.eval(`window.__marks = [];
       new MutationObserver(() => window.__marks.push(document.querySelector('${li(B)}').className))
         .observe(document.querySelector('${li(B)}'), { attributes: true })`);
-    await drag('dragOver', await below(B, '.meta'));
+    await drag('dragOver', await below(B, '.badge'));
     assert.deepEqual(await page.eval('window.__marks'), [], 'Marke bleibt beim Wechsel zu einem anderen Kind');
     assert.deepEqual(await marks(B), ['drop-after']);
     // Verlässt der Zeiger den Eintrag, verschwindet seine Marke
@@ -971,6 +989,7 @@ test('Lange Namen: Die Knöpfe einer Zeile liegen auch beim Suchen und ab dem ze
 });
 
 popupTest('Tasten auf den Knöpfen des Editors wechseln nicht und springen nicht in die Suche', async ({ page, A, ws }) => {
+  await page.click(`[data-focus="emojis:${A}"]`);
   await page.click(`[data-focus="pick:${A}:🎓"]`);
   const at = await page.focused();
   await page.press('2');
@@ -981,6 +1000,7 @@ popupTest('Tasten auf den Knöpfen des Editors wechseln nicht und springen nicht
 });
 
 popupTest('Emoji aus der Auswahl anklicken setzt es, das erste Feld nimmt wieder den Anfangsbuchstaben', async ({ page, A, ws }) => {
+  await page.click(`[data-focus="emojis:${A}"]`);
   await page.click(`[data-focus="pick:${A}:🎓"]`);
   assert.equal(ws('A').emoji, '🎓');
   assert.equal(await page.focused(), `pick:${A}:🎓`);

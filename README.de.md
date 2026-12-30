@@ -90,7 +90,7 @@ Die Erweiterung zum Aktualisieren nicht entfernen und neu hinzufügen. Beim Entf
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/popup-de-dark.png">
-  <img src="docs/popup-de-light.png" width="344" alt="Die Workspace-Liste mit dem Suchfeld oben, den Workspaces Ich, Uni und Projekte und darunter Neuer Workspace und Mit diesem Tab">
+  <img src="docs/popup-de-light.png" width="320" alt="Die Workspace-Liste mit dem Suchfeld oben, den Workspaces Ich, Uni und Projekte mit ihren Tasten 1 bis 3 und darunter Neu und Mit diesem Tab">
 </picture>
 
 | Aktion | So geht's |
