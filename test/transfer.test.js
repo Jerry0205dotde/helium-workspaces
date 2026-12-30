@@ -125,7 +125,14 @@ pageTest('Eine ungültige Datei zeigt einen Fehler und ändert nichts', async ({
   assert.equal(await p.eval('document.getElementById("preview").hidden'), true);
   assert.match(await p.text('#error'), /^Diese Datei kann nicht importiert werden\. Es wurde nichts geändert\./);
   assert.equal(await p.eval('document.getElementById("import").disabled'), false, 'Bedienung wieder frei');
+  assert.equal(await p.eval('!!document.querySelector("#error [data-focus=report]")'), false, 'eine falsche Datei ist kein Fehler zum Melden');
   assert.deepEqual(names(), ['A', 'B']);
+});
+
+pageTest('Ein unerwarteter Fehler beim Import lässt sich melden', async ({ p }) => {
+  p.overrides.import = () => ({ ok: false, error: 'Error: No window with id: 7.' });
+  await p.click('#import');
+  assert.match(await p.text('#error'), /No window with id: 7\..*Auf GitHub melden/s);
 });
 
 pageTest('Ohne Einstellungen in der Datei nennt die Vorschau keine', async ({ p }) => {
@@ -225,7 +232,7 @@ test('Abgebrochener oder gescheiterter Download meldet keinen Erfolg, ein offene
 
     p.download = { state: 'interrupted', error: 'FILE_NO_SPACE' };
     await p.click('#export');
-    assert.equal(await p.text('#export-result'), 'Export fehlgeschlagen: Die Datei wurde nicht gespeichert (FILE_NO_SPACE).');
+    assert.equal(await p.text('#export-result'), 'Export fehlgeschlagen: Die Datei wurde nicht gespeichert (FILE_NO_SPACE). Auf GitHub melden');
 
     // Solange der Speicherdialog offen ist, bleibt der Export offen und die Seite gesperrt
     p.download = { state: 'in_progress' };
@@ -408,6 +415,25 @@ test('Kontrast hell und dunkel mindestens 4,5:1 auf den gefüllten Knöpfen (#39
         assert.ok(ratio >= 4.5, `${scheme} ${sel}: ${ratio}:1`);
       }
     }
+  } finally {
+    await p.close();
+  }
+});
+
+test('Ein gescheiterter Export lässt sich melden, ein abgebrochener nicht', { skip }, async () => {
+  const env = await setup({ workspaces: { A: ['a1'] } });
+  const p = await browser.open('transfer.html', env);
+  try {
+    await p.eval('void (window.open = (u) => { window.__opened = u; return null; })');
+    p.download = { state: 'interrupted', error: 'USER_CANCELED' };
+    await p.click('#export');
+    assert.equal(await p.eval('!!document.querySelector("#export-result [data-focus=report]")'), false);
+    p.download = { state: 'interrupted', error: 'FILE_NO_SPACE' };
+    await p.click('#export');
+    await p.click('#export-result [data-focus=report]');
+    const q = new URL(await p.eval('window.__opened')).searchParams;
+    assert.equal(q.get('title'), 'Export fehlgeschlagen');
+    assert.match(q.get('body'), /FILE_NO_SPACE/);
   } finally {
     await p.close();
   }

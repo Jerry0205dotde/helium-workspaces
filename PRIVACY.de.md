@@ -6,7 +6,7 @@ Diese Erklärung gilt für die Browser-Erweiterung Helium Workspaces (im Chrome 
 
 ## Kurz gesagt
 
-Alles bleibt auf deinem Rechner. Die Erweiterung hat keinen Server, stellt keine Netzwerkanfragen, enthält keine Statistik und keine Werbung und gibt keine Daten weiter, auch nicht an den Entwickler.
+Alles bleibt auf deinem Rechner. Die Erweiterung hat keinen Server, stellt keine Netzwerkanfragen, enthält keine Statistik und keine Werbung und gibt von sich aus keine Daten weiter, auch nicht an den Entwickler. Nur wenn du selbst ein Problem meldest, öffnet sie GitHub (siehe [Probleme melden](#probleme-melden)).
 
 ## Was die Erweiterung speichert
 
@@ -31,6 +31,10 @@ Nichts davon verlässt deinen Rechner.
 ## Downloads von GitHub
 
 `install.sh` lädt beim Einrichten und Aktualisieren das Release-Paket von `github.com/Jerry0205dotde/helium-workspaces` herunter. Dasselbe tut `native-host.sh`, wenn die Erweiterung eine neuere Version hat als das KWin-Skript. Dabei geht nur die Anfrage nach dem Paket an GitHub, keine Daten der Erweiterung. GitHub sieht wie bei jedem Download deine IP-Adresse. Lesen können diese Dateien nur Programme, die unter deinem Benutzerkonto laufen, wie bei jeder anderen Datei von dir.
+
+## Probleme melden
+
+**Problem melden** und **Auf GitHub melden** öffnen in einem neuen Tab ein vorausgefülltes Issue auf `github.com`. Das geschieht nur, wenn du darauf klickst. Beim Öffnen gehen die Angaben darin an GitHub: die Fehlermeldung, die Version der Erweiterung, Browser und Betriebssystem und der Zustand des KWin-Skripts. Adressen, Dateipfade, der Schlüssel und Namen in Anführungszeichen, etwa von Workspaces, werden vorher aus der Fehlermeldung entfernt. Öffentlich wird das Issue erst, wenn du es auf GitHub abschickst; vorher kannst du alles ändern.
 
 ## Wofür die Daten genutzt werden
 

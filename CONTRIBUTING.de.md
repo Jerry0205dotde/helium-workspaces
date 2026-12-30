@@ -45,7 +45,7 @@ KWin prüfen die Tests nicht. Nach Änderungen daran kurz von Hand:
     [`restore.js`](./extension/restore.js) (Wiederherstellen aus der Sicherung), [`reconcile.js`](./extension/reconcile.js) (Abgleich nach Neustart),
     [`workspaces.js`](./extension/workspaces.js), [`find.js`](./extension/find.js) (Tabs finden und zeigen), [`export-import.js`](./extension/export-import.js), [`autobackup.js`](./extension/autobackup.js) (automatische Sicherung als Datei), [`unload.js`](./extension/unload.js) (Entladen),
     [`sound.js`](./extension/sound.js) (Ton), [`icons.js`](./extension/icons.js) (Symbole) und [`menus.js`](./extension/menus.js) (Kontextmenü)
-  - [`popup.html`](./extension/popup.html) / [`popup.js`](./extension/popup.js) / [`search.js`](./extension/search.js): die Workspace-Liste und ihre Suche, [`ui.css`](./extension/ui.css) / [`ui.js`](./extension/ui.js): was sie mit der Exportseite teilt
+  - [`popup.html`](./extension/popup.html) / [`popup.js`](./extension/popup.js) / [`search.js`](./extension/search.js): die Workspace-Liste und ihre Suche, [`ui.css`](./extension/ui.css) / [`ui.js`](./extension/ui.js), [`report.js`](./extension/report.js) (Problem auf GitHub melden): was sie mit der Exportseite teilt
   - [`transfer.html`](./extension/transfer.html) / [`transfer.js`](./extension/transfer.js): Export und Import, [`exchange.js`](./extension/exchange.js): das Dateiformat und seine Prüfung
   - [`stash.html`](./extension/stash.html) / [`stash.js`](./extension/stash.js): die Seite, die ein Fenster als Ablage markiert
   - [`label.js`](./extension/label.js): das Zeichen im Symbol eines Workspace

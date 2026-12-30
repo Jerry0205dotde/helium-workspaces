@@ -13,6 +13,7 @@ The keyboard shortcuts and the most important actions are in the [README](../REA
 - **With this tab** creates a workspace and moves the current tab, together with the tabs selected with it, straight into it.
 - The sliders icon at the top right opens the settings and an overview of the keys. **Customize** leads to the browser page where every shortcut can be changed, including your own for workspaces 1–20.
 - **Color** in the settings tints the popup and the export page: **Default**, **System color** (the accent color of KDE, only if `install.sh` is set up) or **Custom** with a color picker and hex code. Light or dark always follows the system.
+- **Report a problem** in the settings and **Report on GitHub** next to an unexpected error message open a prefilled issue on GitHub, with the error message, version, browser and state of the KWin script. It is only submitted there, which needs a GitHub account.
 - Pinned tabs belong to all workspaces and always stay in the window.
 - Tab groups survive switching.
 - If you pick a tab from a stash window, for example via the tab search, the last used main window shows its workspace with the selected tab.

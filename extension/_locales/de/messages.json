@@ -952,5 +952,59 @@
   },
   "keysLast": {
     "message": "zurück zum zuletzt benutzten"
+  },
+  "reportProblem": {
+    "message": "Problem melden"
+  },
+  "reportOnGithub": {
+    "message": "Auf GitHub melden"
+  },
+  "reportTitle": {
+    "message": "Öffnet ein vorausgefülltes Issue auf GitHub. Abgeschickt wird es erst dort, dafür ist ein GitHub-Konto nötig."
+  },
+  "reportPublic": {
+    "message": "Dieses Issue ist öffentlich. Bitte keine privaten Adressen, Namen oder Schlüssel eintragen."
+  },
+  "reportWhat": {
+    "message": "Was ist passiert?"
+  },
+  "reportSteps": {
+    "message": "Wie lässt es sich nachstellen?"
+  },
+  "reportError": {
+    "message": "Fehlermeldung"
+  },
+  "reportSystem": {
+    "message": "System"
+  },
+  "reportExtension": {
+    "message": "Erweiterung"
+  },
+  "reportBrowser": {
+    "message": "Browser"
+  },
+  "reportKwin": {
+    "message": "KWin-Skript"
+  },
+  "reportKwinOk": {
+    "message": "kein Problem erkannt"
+  },
+  "reportKwinMissing": {
+    "message": "unbekannt, native-host.sh antwortet nicht"
+  },
+  "reportUnknown": {
+    "message": "unbekannt"
+  },
+  "reportRemoved": {
+    "message": "[entfernt]"
+  },
+  "backupFailing": {
+    "message": "Sicherung scheitert"
+  },
+  "exportFailedShort": {
+    "message": "Export fehlgeschlagen"
+  },
+  "autoFailing": {
+    "message": "Automatische Sicherung fehlgeschlagen"
   }
 }
