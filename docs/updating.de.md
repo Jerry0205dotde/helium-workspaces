@@ -2,45 +2,68 @@
 
 [English](./updating.md) · **Deutsch** · [Zurück zur README](../README.de.md)
 
-Wie Updates ablaufen, steht in der [README](../README.de.md#aktualisieren). Mit der Erweiterung aus dem Chrome Web Store ist nichts zu tun.
+## Aktualisieren
 
-## Beim Neuladen
+Es ist nichts zu tun. Der Chrome Web Store aktualisiert die Erweiterung, meist ein paar Tage nach einem Release, weil Google sie erst prüft. Die Erweiterung bringt danach das KWin-Skript auf dieselbe Version.
 
-Beim Neuladen schließt Chromium alle Seiten der Erweiterung, auch die Ablage-Markierungen. Die Ablage-Fenster tauchen dann kurz in der Taskleiste auf, bis die Erweiterung sie nach ein bis zwei Sekunden wieder markiert. Die Tabs bleiben dabei, wo sie sind.
+Von Hand aktualisierst du das KWin-Skript so:
 
-## Einmalig: vor dem Update auf Helium 0.22
+```bash
+~/.local/share/helium-workspaces/app/install.sh --update
+```
 
-Helium ab 0.22 teilt angeheftete Tabs zwischen allen Fenstern. Ältere Versionen der Erweiterung hefteten die Ablage-Markierung an, die Helium dann in jedes Fenster legt; Ablagen und Wechsel funktionieren so nicht mehr. Deshalb zuerst die Erweiterung aktualisieren und unter `chrome://extensions` neu laden, erst danach Helium. Zeigt Helium 0.22 schon in jedem Fenster Ablage-Markierungen (`chrome-extension://…/stash.html#…`) als angeheftete Tabs, diese lösen und schließen, dann die Erweiterung aktualisieren und neu laden. Sind die Workspaces danach durcheinander, den Export oder die neueste automatische Sicherung mit **Ersetzen** importieren.
+Das installiert das neueste Release. Mit einer Version dahinter, etwa `--update 0.3.69`, kommt genau diese.
 
-## Einmalig: Umstieg auf die feste Erweiterungs-ID (ab Version 0.3.0)
+Hast du die Erweiterung aus einem Klon des Repositorys geladen, steht das Vorgehen unter [Mitmachen](../CONTRIBUTING.de.md#aus-dem-repository-starten).
 
-Bis Version 0.2.23 hing die ID der Erweiterung vom Pfad ihres Ordners ab. Seit 0.3.0 legt das Feld `key` in `manifest.json` sie fest. Beim ersten Neuladen danach bekommt sie deshalb einmalig die neue ID `jchklfejnmfphkbcpnhdejmeoncejjbe`, und Helium behandelt sie wie eine neu installierte Erweiterung mit leerem Speicher: Workspaces, Sicherung, Einstellungen und Schlüssel fehlen, und Chromium schließt die Ablage-Seiten. Die Tabs bleiben in ihren Fenstern, die alten Ablagen sind danach normale minimierte Fenster. So kommt alles zurück:
+> [!WARNING]
+> Entferne die Erweiterung nicht, um sie zu aktualisieren. Der Browser löscht dabei deine Workspaces und die Sicherung im Browser. Übrig bleiben nur deine Exporte und die [automatischen Sicherungen](./usage.de.md#automatisch-sichern).
 
-1. **Vor dem Update exportieren:** In den Einstellungen der Workspace-Liste **Exportieren / Importieren** öffnen und den Export speichern. Fehlt er, geht auch die neueste Datei der automatischen Sicherung aus `Downloads/helium-workspaces/`, die mit dem jüngsten Änderungsdatum.
-2. **Aktualisieren** wie in der [README](../README.de.md#aktualisieren) beschrieben: `./install.sh --update`, dann in `chrome://extensions` auf **Neu laden**. Diesen Umstieg gibt es nur mit der entpackten Erweiterung aus dem Repository-Ordner. Die Workspace-Liste zeigt danach nur „Standard“. Helium bis nach dem Import nicht neu starten, sonst stellt es die alten Ablagen als normale Fenster wieder her, und sie bleiben auch danach sichtbar.
-3. **Importieren mit Ersetzen:** **Exportieren / Importieren** öffnen, die Datei aus Schritt 1 wählen, **Ersetzen** wählen und **Importieren** zweimal anklicken. Fenster, deren Tabs alle zu einem Workspace der Datei gehören, übernimmt die Erweiterung samt Tabs und Verlauf: Das sichtbare Fenster zeigt wieder seinen Workspace, die minimierten werden wieder Ablagen. Was darin fehlt, kommt aus der Datei dazu.
-4. **Neuen Schlüssel eintragen:** **Exportieren / Importieren** öffnen, unter **Schlüssel für install.sh** auf **Kopieren** klicken und den Befehl in einem Terminal ausführen. Bis dahin stehen die Ablage-Fenster in der Taskleiste. `install.sh` nennt danach den alten und den neuen Schlüssel, den alten trägt `~/.local/share/helium-workspaces/app/install.sh --remove <alter Schlüssel>` aus.
-5. **Einstellungen prüfen:** **Ablagen stummschalten**, **Ablagen entladen nach** und **Automatisch sichern** übernimmt der Import aus einer Datei von Version 0.2.22 oder neuer, sonst neu setzen. Selbst festgelegte Tastenkürzel unter `chrome://extensions/shortcuts` neu festlegen. Automatische Sicherungen mit Datum im Namen in `Downloads/helium-workspaces/`, von Versionen vor 0.3.5, räumt die Erweiterung nicht mehr auf, sie lassen sich von Hand löschen.
+## Umstieg auf die Store-Version
 
-In den Einstellungen des Profils bleibt danach ein Eintrag mit der alten ID und demselben Ordner. Beim nächsten Start von Helium verhindert er, dass die Erweiterung lädt: Die Ablage-Seiten zeigen „… ist gesperrt“ mit `ERR_BLOCKED_BY_CLIENT`, das Symbol der Erweiterung fehlt. In `chrome://extensions` taucht der Eintrag nicht auf. Deshalb nach dem Import Helium beenden und `./install.sh` im Repository-Ordner ausführen (die Schlüssel bleiben). Es entfernt den alten Eintrag, siehe [Probleme beheben](./troubleshooting.de.md#nach-einem-neustart-ist-die-erweiterung-weg-und-ablagen-zeigen-err_blocked_by_client).
+Die Store-Version hat eine andere ID als die entpackte Erweiterung aus dem Repository und beginnt leer. Helium bekommt sie nur dann von selbst, wenn die entpackte nicht installiert ist. Füge sie also aus dem [Chrome Web Store](https://chromewebstore.google.com/detail/lgbjnmadobikjaclledhpooneefdojao) hinzu.
 
-## Einmalig: von einer Version mit `extension/token.js`
+1. Die Workspaces in der entpackten Erweiterung exportieren.
+2. Die Datei in der Store-Version mit **Ersetzen** importieren.
+3. Die entpackte Erweiterung entfernen.
+4. Fehlen Tastenkürzel, sie unter `chrome://extensions/shortcuts` festlegen. Bis dahin hatte sie die entpackte Erweiterung.
 
-Einmalig beim Update von einer Version, in der der Schlüssel noch in `extension/token.js` stand: Nach dem Neuladen legt die Erweiterung einen neuen Schlüssel an, und die Ablage-Fenster sind sichtbar. Nach dem Neuladen deshalb **Exportieren / Importieren** öffnen, unter **Schlüssel für install.sh** auf **Kopieren** klicken und den Befehl in einem Terminal ausführen. Eine alte `extension/token.js` im Repository-Ordner löscht `./install.sh` dort beim nächsten Aufruf.
+## Update von alten Versionen
+
+### Von vor 0.3.0
+
+Version 0.3.0 hat der entpackten Erweiterung eine feste ID gegeben. Der Browser behandelt sie wie eine neue Erweiterung mit leerem Speicher, deshalb musst du deine Workspaces mitnehmen:
+
+1. **Zuerst exportieren**, unter **Exportieren / Importieren**. Ohne Export geht auch die neueste Datei aus `Downloads/helium-workspaces/`.
+2. Im Repository-Ordner `./install.sh --update` ausführen und in `chrome://extensions` auf **Neu laden** klicken. Helium noch nicht neu starten, sonst kommen die alten Ablagen als normale Fenster wieder.
+3. Die Datei mit **Ersetzen** importieren. Fenster, die zu einem Workspace der Datei passen, bleiben samt Verlauf erhalten.
+4. Unter **Exportieren / Importieren → Schlüssel für install.sh** den Befehl kopieren und ausführen. Er versteckt die Ablagen wieder und nennt auch den alten Schlüssel, den `./install.sh --remove <alter Schlüssel>` austrägt.
+5. Einstellungen prüfen und eigene Tastenkürzel neu festlegen.
+6. Helium beenden und im Repository-Ordner `./install.sh` ausführen. Das entfernt den Eintrag mit der alten ID, der sonst [verhindert, dass die Erweiterung lädt](./troubleshooting.de.md#nach-einem-neustart-ist-die-erweiterung-weg-und-ablagen-zeigen-err_blocked_by_client).
+
+Auch Versionen, die den Schlüssel in `extension/token.js` hatten, brauchen nach dem Update Schritt 4.
+
+### Vor dem Update auf Helium 0.22
+
+Zuerst die Erweiterung aktualisieren, dann Helium. Alte Versionen der Erweiterung haben den ersten Tab jeder Ablage angeheftet, und Helium 0.22 zeigt angeheftete Tabs in jedem Fenster.
+
+Ist es schon passiert, die Tabs mit der Adresse `chrome-extension://…/stash.html#…` lösen und schließen, dann die Erweiterung aktualisieren und neu laden. Sind die Workspaces durcheinander, die neueste Sicherung mit **Ersetzen** importieren.
 
 ## Deinstallieren
 
-Ohne die Erweiterung verlieren die Ablage-Fenster ihre Markierung, ihre Tabs bleiben aber in den Fenstern. Damit keine Tabs unsichtbar weiterlaufen:
+In dieser Reihenfolge, damit keine Tabs in versteckten Fenstern weiterlaufen:
 
-1. **Sichern.** In den Einstellungen der Workspace-Liste **Exportieren / Importieren** öffnen und den Export speichern.
-2. **Alle Workspaces einmal anzeigen.** Einmal durch alle Workspaces wechseln, damit jeder als Fenster existiert. Workspaces, die nur in der Sicherung stehen (zum Beispiel nach einem Start mit neuer Tab-Seite), werden dabei angelegt. Hinweise „Tabs nicht wiederhergestellt“ mit **Erneut versuchen** erledigen.
-3. **KWin-Skript entfernen.**
+1. **Exportieren**, wenn du deine Workspaces behalten willst.
+2. **Einmal zu jedem Workspace wechseln**, damit jeder ein Fenster hat. Zeigt die Liste „Tabs nicht wiederhergestellt“, auf **Erneut versuchen** klicken.
+3. **Das KWin-Skript entfernen**, in einem Terminal in der Plasma-Sitzung:
 
    ```bash
    ~/.local/share/helium-workspaces/app/install.sh --uninstall
    ```
 
-   Das holt die Ablage-Fenster zurück in Taskleiste und Alt+Tab, entlädt dann das Skript, entfernt es und löscht seine Einträge aus `kwinrc`. Wie beim Installieren in einem Terminal in der Plasma-Sitzung ausführen. Erreicht es KWin nicht, bricht es ab, ohne etwas zu entfernen. Zum Schluss löscht es `~/.local/share/helium-workspaces/app/` samt `install.sh` und `native-host.sh` und meldet `native-host.sh` bei den Browsern ab.
-4. **Erweiterung entfernen.** In `chrome://extensions` bei „Workspaces für KDE Plasma“ auf **Entfernen** klicken. Das löscht die Workspaces und die Sicherung aus dem Profil. Helium merkt sich das und installiert sie nicht wieder. Einen Klon des Repositorys kann man danach löschen. Die automatischen Sicherungen in `~/.local/share/helium-workspaces/backups/` bleiben, bis man sie selbst löscht.
+   Die Ablagen kommen zurück in die Taskleiste. Danach entfernt das Skript das KWin-Skript, `native-host.sh` und sich selbst.
+4. **Die Erweiterung entfernen**: „Workspaces für KDE Plasma“ in `chrome://extensions`. Das löscht die Workspaces aus dem Profil. Helium installiert sie nicht wieder.
 
-Die Ablage-Fenster bleiben minimiert, bis man sie anklickt. Jedes enthält die Tabs eines Workspace. Die Tabs nach Wunsch zusammenführen oder schließen. Übrig gebliebene Tabs mit der Adresse `chrome-extension://…/stash.html#…` sind leer und können zu. Bleibt doch ein Fenster unsichtbar, Helium beenden und neu starten.
+Die Ablagen bleiben minimiert, bis du sie anklickst. Jede enthält die Tabs eines Workspace. Leere Tabs mit der Adresse `chrome-extension://…/stash.html#…` können zu. Bleibt ein Fenster unsichtbar, den Browser neu starten.
+
+Die automatischen Sicherungen unter `~/.local/share/helium-workspaces/backups/` bleiben, bis du sie löschst.
