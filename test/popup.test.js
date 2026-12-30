@@ -1007,3 +1007,40 @@ popupTest('Emoji aus der Auswahl anklicken setzt es, das erste Feld nimmt wieder
   await page.click(`[data-focus="pick:${A}:"]`);
   assert.equal(ws('A').emoji, '');
 });
+
+popupTest('Eigene Farbe als Hex-Code: auch kurz und ohne #, Ungültiges wird nicht gespeichert', async ({ page, A, ws }) => {
+  const hex = `[data-focus="hex:${A}"]`;
+  const visible = () => page.eval(`document.querySelector('${hex}').checkVisibility()`);
+  assert.equal(await visible(), false);
+  await page.click(`[data-focus="own:${A}"]`);
+  assert.equal(await visible(), true);
+  await page.click(hex);
+  await page.type('blau');
+  await page.press('Enter');
+  assert.equal(ws('A').color, RED);
+  assert.equal(await page.eval(`document.querySelector('${hex}').ariaInvalid`), 'true');
+  await page.type('F80');
+  await page.press('Tab');
+  assert.equal(ws('A').color, '#ff8800');
+  assert.equal(await visible(), true, 'bleibt nach dem Speichern offen');
+  // Die Taste 1–9 läge sonst unter dem Stift, solange die Maus nicht auf der Zeile ist
+  assert.equal(await page.eval(`getComputedStyle(document.querySelector('li.editing .main'), '::after').color`), 'rgba(0, 0, 0, 0)');
+  assert.equal(await page.eval(`document.querySelector('[data-focus="own:${A}"]').ariaPressed`), 'true');
+  await page.click(hex);
+  await page.type('#12ab9f');
+  await page.press('Enter');
+  assert.equal(ws('A').color, '#12ab9f');
+  assert.equal(await page.focused(), `ed:${A}`);
+});
+
+popupTest('Eigene Farbe im Farbwähler: Ziehen zeigt sie nur, erst das Schließen speichert', async ({ page, A, ws, types }) => {
+  await page.click(`[data-focus="own:${A}"]`);
+  const fire = (type, value) => page.eval(`(() => { const p = document.querySelector('[data-focus="picker:${A}"]'); p.value = '${value}'; p.dispatchEvent(new Event('${type}', { bubbles: true })); })()`);
+  await fire('input', '#abcdef');
+  assert.deepEqual(types(), []);
+  assert.equal(await page.eval(`document.querySelector('[data-focus="hex:${A}"]').value`), '#abcdef');
+  assert.equal(await page.eval(`document.querySelector('li.editing .badge').style.getPropertyValue('--ws')`), '#abcdef');
+  await fire('change', '#fedcba');
+  await page.idle();
+  assert.equal(ws('A').color, '#fedcba');
+});

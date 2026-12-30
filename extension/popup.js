@@ -20,7 +20,7 @@ let activeTabId;
 let marked = 1; // Anzahl der markierten Tabs, der Pfeil verschiebt sie alle
 let state;
 let editing = null; // id des Workspace, der gerade bearbeitet wird
-let emojiOpen = false; // Emoji-Auswahl im Editor aufgeklappt?
+let unfolded = null; // im Editor aufgeklappt: 'emoji', 'color' (eigene Farbe) oder nichts
 let busy = false; // läuft gerade eine Aktion?
 let kwin = null; // was am KWin-Skript nicht stimmt (kwinStatus in core.js), null wenn nichts
 
@@ -37,6 +37,13 @@ const COLOR_NAMES = {
   '#14b8a6': tr('colorTeal'),
   '#64748b': tr('colorGray'),
 };
+
+// Hex-Code aus einer Eingabe, auch ohne # und in der Kurzform „f80“; sonst null
+function hexColor(text) {
+  const hex = text.trim().replace(/^#/, '').toLowerCase();
+  if (/^[0-9a-f]{3}$/.test(hex)) return '#' + hex.replace(/./g, '$&$&');
+  return /^[0-9a-f]{6}$/.test(hex) ? '#' + hex : null;
+}
 
 // Häufige Themen von Workspaces, zusammen mit dem Anfangsbuchstaben zwei Reihen zu acht
 const EMOJI = ['🏠', '💼', '🎓', '💻', '📚', '🛠️', '🎨', '🎵', '🎮', '🛒', '✈️', '💰', '📰', '💬', '⭐'];
@@ -356,7 +363,7 @@ function render(focus) {
     ed.addEventListener('click', () => {
       const open = editing !== ws.id;
       editing = open ? ws.id : null;
-      emojiOpen = false;
+      unfolded = null;
       render([open ? `name:${ws.id}` : `ed:${ws.id}`]);
       showEditor();
     });
@@ -543,13 +550,54 @@ function editor(ws, index) {
     sw.append(b);
   }
 
+  // Eigene Farbe: im Farbwähler des Browsers oder als Hex-Code
+  const isOwn = !state.colors.includes(ws.color);
+  const own = btn('swatch own' + (isOwn ? ' sel' : ''), undefined, `own:${ws.id}`);
+  if (isOwn) own.style.setProperty('--c', ws.color);
+  own.title = own.ariaLabel = tr('colorOwn');
+  own.ariaPressed = String(isOwn);
+  sw.append(own);
+  const ownLine = el('div', 'line');
+  ownLine.id = `own-${ws.id}`;
+  own.setAttribute('aria-controls', ownLine.id);
+  const picker = el('input', 'color-in');
+  picker.type = 'color';
+  picker.dataset.focus = `picker:${ws.id}`;
+  picker.title = picker.ariaLabel = tr('colorPick');
+  picker.value = ws.color;
+  const hexIn = el('input', 'hex-in');
+  hexIn.dataset.focus = `hex:${ws.id}`;
+  hexIn.ariaLabel = tr('colorHex');
+  hexIn.value = ws.color;
+  hexIn.placeholder = '#rrggbb';
+  hexIn.maxLength = 9;
+  hexIn.spellcheck = false;
+  ownLine.append(picker, hexIn);
+  // Beim Ziehen nur zeigen, gespeichert wird erst, wenn der Farbwähler zugeht
+  picker.addEventListener('input', () => {
+    hexIn.value = picker.value;
+    const li = box.closest('li');
+    for (const e of [li, li.querySelector('.badge')]) e.style.setProperty('--ws', picker.value);
+  });
+  picker.addEventListener('change', () => saveOnLeave(() => save({ color: picker.value })));
+  const saveHex = (...args) => {
+    const color = hexColor(hexIn.value);
+    if (color) return save({ color }, ...args);
+    hexIn.ariaInvalid = 'true';
+    return true;
+  };
+  hexIn.addEventListener('input', () => (hexIn.ariaInvalid = null));
+  hexIn.addEventListener('change', () => saveOnLeave(() => saveHex()));
+  hexIn.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') saveHex(() => (editing = null), [`ed:${ws.id}`]);
+  });
+
   // Ein paar Emoji zum Anklicken, erst bei Bedarf aufgeklappt, damit Umbenennen ruhig bleibt.
   // Das erste Feld nimmt wieder den Anfangsbuchstaben; jedes andere passt ins Feld neben dem Namen
   const em = el('div', 'palette emojis');
   em.id = `emojis-${ws.id}`;
   em.role = 'group';
   em.ariaLabel = tr('emoji');
-  em.hidden = !emojiOpen;
   for (const c of ['', ...EMOJI]) {
     const b = btn(`emoji${c ? '' : ' letter'}${c === ws.emoji ? ' sel' : ''}`, c || wsLabel({ name: ws.name }), `pick:${ws.id}:${c}`);
     if (!c) b.title = b.ariaLabel = tr('emojiNone');
@@ -560,16 +608,23 @@ function editor(ws, index) {
 
   const emToggle = btn('editor-toggle', tr('emoji'), `emojis:${ws.id}`);
   emToggle.prepend(icon('chevron'));
-  emToggle.ariaExpanded = String(emojiOpen);
   emToggle.setAttribute('aria-controls', em.id);
-  const setEmojiOpen = (open) => {
-    emojiOpen = open;
-    em.hidden = !open;
-    emToggle.ariaExpanded = String(open);
-    if (open) showEditor();
+  // Höchstens eins von beiden ist aufgeklappt
+  const unfold = (what) => {
+    unfolded = what;
+    em.hidden = what !== 'emoji';
+    emToggle.ariaExpanded = String(!em.hidden);
+    ownLine.hidden = what !== 'color';
+    own.ariaExpanded = String(!ownLine.hidden);
   };
-  emToggle.addEventListener('click', () => setEmojiOpen(!emojiOpen));
-  emojiIn.addEventListener('click', () => !emojiOpen && setEmojiOpen(true));
+  unfold(unfolded);
+  const toggle = (what) => {
+    unfold(unfolded === what ? null : what);
+    if (unfolded) showEditor();
+  };
+  emToggle.addEventListener('click', () => toggle('emoji'));
+  emojiIn.addEventListener('click', () => unfolded !== 'emoji' && toggle('emoji'));
+  own.addEventListener('click', () => toggle('color'));
 
   const actions = el('div', 'actions-line');
   const moveBox = el('div', 'line');
@@ -595,7 +650,7 @@ function editor(ws, index) {
     run(tr('deleting'), tr('deleteFailed'), async () => {
       await send({ type: 'delete', wsId: ws.id });
       editing = null;
-      emojiOpen = false;
+      unfolded = null;
     }, { focus: ['undo'] }));
   actions.append(moveBox, del);
 
@@ -604,14 +659,14 @@ function editor(ws, index) {
     // Sonst schließt Escape das ganze Popup
     e.preventDefault();
     editing = null;
-    emojiOpen = false;
+    unfolded = null;
     // Das Neuzeichnen entfernt ein geändertes Feld, dessen change dann speichert.
     // Der Fokus soll auch danach auf dem Stift landen.
     focusKey = `ed:${ws.id}`;
     render([`ed:${ws.id}`]);
   });
 
-  box.append(line, sw, actions, em);
+  box.append(line, sw, ownLine, actions, em);
   return box;
 }
 
@@ -639,7 +694,7 @@ addBtn.addEventListener('click', async (e) => {
     const ws = await send({ type: 'create' });
     if (words.length) clearSearch();
     editing = ws.id;
-    emojiOpen = false;
+    unfolded = null;
     focus.unshift(`name:${ws.id}`);
   }, { focus });
   // Den vorgeschlagenen Namen markieren, damit Tippen ihn ersetzt (#392)

@@ -9,6 +9,7 @@ The keyboard shortcuts and the most important actions are in the [README](../REA
 - The list can be used entirely by keyboard: <kbd>Tab</kbd> to move, <kbd>↑</kbd> / <kbd>↓</kbd> picks a workspace, <kbd>Enter</kbd> switches to it, <kbd>1</kbd>–<kbd>9</kbd> switches directly, <kbd>Esc</kbd> closes the editor. Reordering works in the editor with the arrow buttons.
 - Typing, <kbd>/</kbd> or <kbd>Ctrl</kbd>+<kbd>F</kbd> searches the names of the workspaces and the titles and addresses of the tabs of all workspaces, including those that are only in the backup after a start. <kbd>Enter</kbd> opens the first result, <kbd>↓</kbd> / <kbd>↑</kbd> picks others, <kbd>Esc</kbd> clears the search. A tab from another workspace appears in this window, which switches to that workspace for it. If another window already shows it, that window comes to the front. If nothing matches, you can create a workspace with the name you searched for.
 - Next to each workspace is its key <kbd>1</kbd>–<kbd>9</kbd>. Under the pointer or with the focus, the row shows the number of tabs and the buttons for moving and editing instead.
+- The pencil next to a workspace changes its name, emoji and color. The rainbow circle after the preset colors opens a color picker and a field for a hex code such as `#ff8800`.
 - **With this tab** creates a workspace and moves the current tab, together with the tabs selected with it, straight into it.
 - The sliders icon at the top right opens the settings and an overview of the keys.
 - Pinned tabs belong to all workspaces and always stay in the window.

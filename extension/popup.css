@@ -80,7 +80,7 @@ li.drop-after { box-shadow: 0 2px 0 var(--focus); }
 .tail > .icon-btn { margin-right: 4px; }
 .actions { position: absolute; right: 100%; padding-right: 4px; display: flex; gap: 2px; opacity: 0; }
 .row:hover .actions, .row:focus-within .actions, li.editing .actions { opacity: 1; }
-#list .row:is(:hover, :focus-within) .main::after, li.editing .main::after { color: transparent; }
+#list .row:is(:hover, :focus-within) .main::after, #list li.editing .main::after { color: transparent; }
 .icon-btn {
   flex: none;
   display: grid;
@@ -117,10 +117,18 @@ mark { background: none; color: inherit; font-weight: 650; text-decoration: unde
 .editor input:hover { border-color: var(--border); }
 .editor input.name-in { flex: 1; }
 .editor input.emoji-in { width: 38px; padding: 0; text-align: center; font-size: 15px; }
-.palette { display: grid; grid-template-columns: repeat(8, 1fr); justify-items: center; row-gap: 3px; }
+.palette { display: grid; grid-template-columns: repeat(9, 1fr); justify-items: center; row-gap: 3px; }
+.palette.emojis { grid-template-columns: repeat(8, 1fr); }
 .swatch, .emoji { width: 26px; height: 26px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--fg); font: inherit; font-size: 15px; line-height: 1; cursor: pointer; }
 .swatch { border-radius: 50%; }
 .swatch::before { content: ""; display: block; width: 16px; height: 16px; margin: auto; border-radius: 50%; background: var(--c); transition: transform .12s; }
+/* Eigene Farbe: Farbkreis, bis eine gewählt ist */
+.swatch.own:not(.sel)::before { background: conic-gradient(#ef4444, #f59e0b, #22c55e, #14b8a6, #3b82f6, #a855f7, #ef4444); }
+.editor input.color-in { width: 38px; padding: 4px; cursor: pointer; }
+.color-in::-webkit-color-swatch-wrapper { padding: 0; }
+.color-in::-webkit-color-swatch { border: 0; border-radius: 4px; }
+.editor input.hex-in { width: 92px; font-variant-numeric: tabular-nums; }
+.editor input[aria-invalid="true"] { border-color: var(--danger); }
 .swatch:hover::before { transform: scale(1.12); }
 .swatch.sel::before { box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--fg); }
 .emoji:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); }

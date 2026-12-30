@@ -305,6 +305,15 @@
   "color": {
     "message": "Color"
   },
+  "colorOwn": {
+    "message": "Custom color"
+  },
+  "colorPick": {
+    "message": "Pick a color"
+  },
+  "colorHex": {
+    "message": "Hex code of the color"
+  },
   "moveUp": {
     "message": "Move up"
   },
