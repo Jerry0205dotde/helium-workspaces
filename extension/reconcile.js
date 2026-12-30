@@ -812,6 +812,11 @@ async function onWindowRemoved(winId) {
   for (const [k, v] of Object.entries(s.swappedTo)) if (v === winId) delete s.swappedTo[k];
   await saveSess(s);
   const { stash, mains } = await scan();
+  // Mitten in einem Wechsel geschlossen, kennt das Abbild auch Tabs, die in einer Ablage liegen
+  if (img) {
+    const alive = new Set([...stash.values(), ...mains].flatMap((w) => w.tabs.map((t) => t.id)));
+    img.win = { ...img.win, tabs: img.win.tabs.filter((t) => !alive.has(t.id)) };
+  }
   // Workspace und URLs merken, damit das Fenster nach Strg+Shift+T wieder seinen Workspace
   // zeigt (assignWindows). Die URLs stammen aus dem letzten Snapshot; neue Tab-Seiten
   // zählen wie beim Abgleich nicht mit.
