@@ -12,7 +12,7 @@ Von Hand aktualisierst du das KWin-Skript so:
 ~/.local/share/helium-workspaces/app/install.sh --update
 ```
 
-Das installiert das neueste Release. Mit einer Version dahinter, etwa `--update 0.3.69`, kommt genau diese.
+Das installiert das neueste Release. Mit einer Version dahinter, etwa `--update 0.3.87`, kommt genau diese.
 
 Hast du die Erweiterung aus einem Klon des Repositorys geladen, steht das Vorgehen unter [Mitmachen](../CONTRIBUTING.de.md#aus-dem-repository-starten).
 
@@ -21,12 +21,14 @@ Hast du die Erweiterung aus einem Klon des Repositorys geladen, steht das Vorgeh
 
 ## Umstieg auf die Store-Version
 
-Die Store-Version hat eine andere ID als die entpackte Erweiterung aus dem Repository und beginnt leer. Helium bekommt sie nur dann von selbst, wenn die entpackte nicht installiert ist. Füge sie also aus dem [Chrome Web Store](https://chromewebstore.google.com/detail/lgbjnmadobikjaclledhpooneefdojao) hinzu.
+Die Store-Version hat eine andere ID als die entpackte Erweiterung aus dem Repository und beginnt leer. Den Browser erst nach Schritt 4 wieder neu starten.
 
 1. Die Workspaces in der entpackten Erweiterung exportieren.
-2. Die Datei in der Store-Version mit **Ersetzen** importieren.
-3. Die entpackte Erweiterung entfernen.
-4. Fehlen Tastenkürzel, sie unter `chrome://extensions/shortcuts` festlegen. Bis dahin hatte sie die entpackte Erweiterung.
+2. Die entpackte Erweiterung in `chrome://extensions` ausschalten, aber noch nicht entfernen. Die Ablagen tauchen in der Taskleiste auf, lass sie offen.
+3. Die Store-Version aus dem [Chrome Web Store](https://chromewebstore.google.com/detail/lgbjnmadobikjaclledhpooneefdojao) hinzufügen.
+4. Die Datei dort mit **Ersetzen** importieren. Sie übernimmt die offenen Fenster samt Verlauf.
+5. Die entpackte Erweiterung entfernen.
+6. Fehlen Tastenkürzel, sie unter `chrome://extensions/shortcuts` festlegen.
 
 ## Update von alten Versionen
 

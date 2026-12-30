@@ -12,7 +12,7 @@ To update the KWin script by hand:
 ~/.local/share/helium-workspaces/app/install.sh --update
 ```
 
-This installs the latest release. Add a version, such as `--update 0.3.69`, to get exactly that one.
+This installs the latest release. Add a version, such as `--update 0.3.87`, to get exactly that one.
 
 If you loaded the extension from a clone of the repository, see [Contributing](../CONTRIBUTING.md#running-from-the-repository).
 
@@ -21,12 +21,14 @@ If you loaded the extension from a clone of the repository, see [Contributing](.
 
 ## Switching to the store version
 
-The store version has a different ID than the unpacked extension from the repository and starts empty. Helium only gets it by itself if the unpacked one is not installed, so add it from the [Chrome Web Store](https://chromewebstore.google.com/detail/lgbjnmadobikjaclledhpooneefdojao).
+The store version has a different ID than the unpacked extension from the repository and starts empty. Do not restart the browser before step 4 is done.
 
 1. Export your workspaces in the unpacked extension.
-2. Import the file in the store version with **Replace**.
-3. Remove the unpacked extension.
-4. Set the shortcuts at `chrome://extensions/shortcuts` if they are missing. The unpacked extension held them until now.
+2. Switch the unpacked extension off in `chrome://extensions`, but do not remove it yet. The stashes show up in the taskbar; leave them open.
+3. Add the store version from the [Chrome Web Store](https://chromewebstore.google.com/detail/lgbjnmadobikjaclledhpooneefdojao).
+4. Import the file there with **Replace**. It takes over the open windows with their history.
+5. Remove the unpacked extension.
+6. Set the shortcuts at `chrome://extensions/shortcuts` if they are missing.
 
 ## Updating from old versions
 

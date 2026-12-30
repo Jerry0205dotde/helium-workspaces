@@ -56,4 +56,11 @@ Then set the list. It replaces the default, so name every browser you use:
 ~/.local/share/helium-workspaces/app/install.sh --browsers helium,opera
 ```
 
+`install.sh` does not know the profiles of other browsers, so do two more things there yourself:
+
+- Run the command from **Export / import → Key for install.sh** once. Without the key, the stashes stay visible.
+- Turn on "Continue where you left off" in the browser settings.
+
+The automatic backup does not work in these browsers.
+
 Updates keep the list. `--browsers ''` restores the default. Flatpak versions may report a different class than the system package.

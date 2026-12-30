@@ -22,7 +22,7 @@ Open it with <kbd>Alt</kbd>+<kbd>W</kbd> or the toolbar button. The pencil next 
 
 ## Moving tabs
 
-- **By mouse:** right-click the page → **Move tab to workspace** or **Move group to workspace**. From Helium 0.22 this also works by right-clicking the tab itself. In the list, use the arrow next to the target workspace.
+- **By mouse:** right-click the page → **Move tab to workspace** or **Move group to workspace**. From Helium 0.22 you can also right-click the tab itself → **Move to workspace**. In the list, use the arrow next to the target workspace.
 - **Several tabs:** select them with <kbd>Ctrl</kbd> or <kbd>Shift</kbd> first. Groups you select completely stay groups.
 - **To a new workspace:** **＋ New workspace** in the context menu, or **With this tab** in the list.
 - **Links:** right-click → **Open link in workspace**. The tab opens in the background.

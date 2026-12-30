@@ -22,7 +22,7 @@ Eine **Ablage** ist das versteckte Fenster mit den Tabs eines Workspace, den du 
 
 ## Tabs verschieben
 
-- **Mit der Maus:** Rechtsklick auf die Seite → **Tab in Workspace verschieben** oder **Gruppe in Workspace verschieben**. Ab Helium 0.22 geht das auch per Rechtsklick auf den Tab selbst. In der Liste geht es mit dem Pfeil neben dem Ziel.
+- **Mit der Maus:** Rechtsklick auf die Seite → **Tab in Workspace verschieben** oder **Gruppe in Workspace verschieben**. Ab Helium 0.22 geht auch ein Rechtsklick auf den Tab selbst → **In Workspace verschieben**. In der Liste geht es mit dem Pfeil neben dem Ziel.
 - **Mehrere Tabs:** vorher mit <kbd>Strg</kbd> oder <kbd>Shift</kbd> markieren. Ganz markierte Gruppen bleiben Gruppen.
 - **In einen neuen Workspace:** **＋ Neuer Workspace** im Kontextmenü oder **Mit diesem Tab** in der Liste.
 - **Links:** Rechtsklick → **Link in Workspace öffnen**. Der Tab öffnet sich im Hintergrund.
