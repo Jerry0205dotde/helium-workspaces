@@ -53,7 +53,7 @@ li { border-radius: 8px; }
 }
 .main:focus-visible { outline-offset: -2px; }
 /* Aktueller Workspace: schmale Farblinie links und dezente Tönung statt vollem Balken */
-li.current > .row { background: color-mix(in srgb, var(--ws) 7%, var(--bg)); }
+li.current > .row { background: color-mix(in srgb, var(--ws) var(--tint-row), var(--bg)); }
 li.current > .row::before {
   content: "";
   position: absolute;
@@ -71,8 +71,7 @@ li.drop-before { box-shadow: 0 -2px 0 var(--focus); }
 li.drop-after { box-shadow: 0 2px 0 var(--focus); }
 .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 450; }
 .meta { color: var(--muted); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-/* Ruhiger Kreis ohne harten Rahmen statt farbiger Kachel */
-.badge { width: 24px; height: 24px; border-radius: 50%; background: color-mix(in srgb, var(--ws) 16%, var(--bg)); box-shadow: none; font-size: 13px; font-weight: 600; }
+.badge { width: 24px; height: 24px; border-radius: 7px; }
 #list .row:not(:hover, :focus-within) .meta:not(.other) { display: none; }
 /* Rechts die Taste 1–9 zum Wechseln, darüber liegen die Knöpfe der Zeile. Die Spalte ist
    immer so breit wie sie, sonst lägen sie auf dem Ende eines langen Namens */
@@ -102,7 +101,7 @@ header .icon-btn { width: 30px; height: 30px; border-radius: 8px; }
 
 .section-title { margin: 8px 9px 3px; color: var(--muted); font-size: 11px; font-weight: 500; letter-spacing: .03em; }
 .tab .main { min-height: 36px; padding: 4px 8px 4px 9px; gap: 8px; }
-.tab .badge { width: 18px; height: 18px; font-size: 10px; }
+.tab .badge { width: 18px; height: 18px; border-radius: 5px; font-size: 10px; }
 .tab-text { flex: 1; min-width: 0; display: grid; }
 .tab-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tab-text .where { color: var(--muted); font-size: 11px; }
@@ -246,8 +245,6 @@ kbd { display: inline-block; padding: 0; border: 0; background: none; color: var
 body.busy :is(button, input, select, label) { cursor: progress; }
 
 @media (prefers-color-scheme: dark) {
-  li.current > .row { background: color-mix(in srgb, var(--ws) 12%, var(--bg)); }
-  .badge { background: color-mix(in srgb, var(--ws) 26%, var(--bg)); }
   .error { background: color-mix(in srgb, var(--danger) 12%, var(--bg)); }
   .warning { background: color-mix(in srgb, var(--warn) 12%, var(--bg)); }
 }
