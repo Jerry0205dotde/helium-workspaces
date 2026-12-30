@@ -6,7 +6,7 @@ Eine **Ablage** ist das versteckte Fenster mit den Tabs eines Workspace, den du 
 
 ## Die Workspace-Liste
 
-Öffnen mit <kbd>Alt</kbd>+<kbd>W</kbd> oder dem Button in der Symbolleiste. Der Stift neben einem Workspace ändert Name, Farbe und Emoji oder löscht ihn. Die Reihenfolge änderst du durch Ziehen. Das Reglersymbol oben rechts öffnet die Einstellungen und eine Übersicht der Tasten.
+Öffnen mit <kbd>Alt</kbd>+<kbd>W</kbd> oder dem Button in der Symbolleiste. Der Stift neben einem Workspace ändert Name, Farbe und Emoji oder löscht ihn. Die Reihenfolge änderst du durch Ziehen oder mit den Pfeilknöpfen hinter dem Stift. Das Reglersymbol oben rechts öffnet die Einstellungen und eine Übersicht der Tasten.
 
 | Taste | Wirkung |
 | --- | --- |

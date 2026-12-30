@@ -39,7 +39,7 @@ If you use a browser that is not in the default list, [add it](./how-it-works.md
 | `Download failed` | GitHub was not reachable. Try again later. |
 | `Invalid key` | The key was incomplete. Copy the whole command from **Export / import → Key for install.sh**. |
 | `Could not connect to D-Bus server`, `Service 'org.kde.KWin' does not exist.` or `Cannot find 'org.kde.kwin.Scripting.isScriptLoaded' …` | KWin is not reachable, for example over SSH. Run the command in a terminal inside your Plasma session. |
-| `KWin script was not loaded` | Run the command again. If that does not help, check in System Settings under *Window Management → KWin Scripts* whether the script can be turned on. |
+| `KWin script was not loaded` | Run the command again. If that does not help, check in System Settings under *Window Management → KWin Scripts* whether the script can be turned on. It is listed there as “Helium Workspaces”. |
 
 Except for the last one, nothing was changed when these messages appear.
 

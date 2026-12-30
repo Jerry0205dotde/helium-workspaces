@@ -6,7 +6,7 @@ A **stash** is the hidden window that holds the tabs of a workspace you are not 
 
 ## The workspace list
 
-Open it with <kbd>Alt</kbd>+<kbd>W</kbd> or the toolbar button. The pencil next to a workspace renames it, changes its color or emoji, or deletes it. Drag workspaces to reorder them. The sliders icon at the top right opens the settings and an overview of the keys.
+Open it with <kbd>Alt</kbd>+<kbd>W</kbd> or the toolbar button. The pencil next to a workspace renames it, changes its color or emoji, or deletes it. Drag workspaces to reorder them, or use the arrow buttons behind the pencil. The sliders icon at the top right opens the settings and an overview of the keys.
 
 | Key | Effect |
 | --- | --- |

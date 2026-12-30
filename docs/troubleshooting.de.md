@@ -39,7 +39,7 @@ Steht dein Browser nicht in der Standardliste, [trage ihn ein](./how-it-works.de
 | `Herunterladen fehlgeschlagen` | GitHub war nicht erreichbar. Später noch einmal versuchen. |
 | `Ungültiger Schlüssel` | Der Schlüssel war unvollständig. Den ganzen Befehl unter **Exportieren / Importieren → Schlüssel für install.sh** kopieren. |
 | `Could not connect to D-Bus server`, `Service 'org.kde.KWin' does not exist.` oder `Cannot find 'org.kde.kwin.Scripting.isScriptLoaded' …` | KWin ist nicht erreichbar, etwa über SSH. Den Befehl in einem Terminal in der Plasma-Sitzung ausführen. |
-| `KWin-Skript wurde nicht geladen` | Den Befehl erneut ausführen. Hilft das nicht, in den Systemeinstellungen unter *Fensterverwaltung → KWin-Skripte* prüfen, ob sich das Skript einschalten lässt. |
+| `KWin-Skript wurde nicht geladen` | Den Befehl erneut ausführen. Hilft das nicht, in den Systemeinstellungen unter *Fensterverwaltung → KWin-Skripte* prüfen, ob sich das Skript einschalten lässt. Es heißt dort „Helium Workspaces“. |
 
 Außer bei der letzten Meldung wurde noch nichts geändert.
 
