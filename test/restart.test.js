@@ -891,6 +891,12 @@ test('kwinStatus: fragt native-host.sh nach dem Eintragen des Schlüssels, läss
 
   assert.deepEqual(await reply({ ok: true, loaded: false, keyKnown: false, version: '0.1.0' }), { problem: 'notLoaded' });
   assert.deepEqual(b.nativeSent.map((m) => m.msg), [{ status: true, profile: token }, { repair: true, profile: token, version }]);
+  // „Auf GitHub melden“ fragt nur nach dem Zustand, eine Reparatur könnte ein Release herunterladen
+  later();
+  b.nativeSent.length = 0;
+  assert.deepEqual({ ...(await ok(env.w.request({ type: 'kwinStatus', repair: false }))) }, { problem: 'notLoaded' });
+  assert.deepEqual(b.nativeSent.map((m) => m.msg), [{ status: true, profile: token }]);
+  await status();
   // Gleich danach noch einmal: keine neue Reparatur, nur der Hinweis
   b.nativeSent.length = 0;
   assert.deepEqual({ ...(await status()) }, { problem: 'notLoaded' });

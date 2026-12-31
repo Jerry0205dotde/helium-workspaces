@@ -11,48 +11,48 @@ const EXPECTED = ['limitWorkspaces', 'limitTabs', 'limitSize', 'fileTooLarge', '
 const EXPECTED_FILE = ['exNotJson', 'exNotText', 'exTooLong', 'exNotList', 'exBadUrl', 'exJavascript', 'exOwnPage', 'exNotExport', 'exBadVersion',
   'exNewerVersion', 'exNotObject', 'exNoWorkspaces', 'exTooManyWorkspaces', 'exTooManyTabs', 'exBadColor', 'exBadId', 'exDupId', 'exEmptyId',
   'exDupGroupId', 'exBadGroupColor', 'exBadCollapsed', 'exUnknownGroup'];
+const OWN = [...EXPECTED, ...EXPECTED_FILE, 'exportInterrupted', 'autoBackupWriteFailed', 'autoBackupHostFailed', 'autoBackupTimeout'];
+// Hier setzt die Erweiterung selbst die Werte ein: Feldnamen, Versionen, feste Fehlercodes
+const HARMLESS_VALUES = ['exNotText', 'exTooLong', 'exNotList', 'exNewerVersion', 'exportInterrupted', 'autoBackupHostFailed'];
 
-// Fehler kommen nur als Text aus der Hintergrundlogik, deshalb am Text erkannt. Vor einer Meldung zur
-// Datei kann die Stelle darin stehen („Workspace 1: …“). Einen früheren Stand hat die Erweiterung
-// selbst geschrieben: Ist er ungültig, ist das ein Fehler.
-function isExpected(title, err) {
-  const text = errorText(err);
-  const matches = (key) => {
-    const parts = tr(key, '\u0001', '\u0001').split('\u0001').map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-    return new RegExp(`^(?:.*: )?${parts.join('.*')}$`, 's').test(text);
-  };
-  return EXPECTED.some(matches) || (title !== tr('earlierRejected') && EXPECTED_FILE.some(matches));
+// Erkennt eigene Meldungen am Text: Die Teile der Vorlage stehen der Reihe nach darin. msg ist sie ohne
+// die Stelle davor („Workspace 1 („Name“): …“). Kein RegExp: Ein Name aus der Datei kann lang sein.
+function ownMessage(text) {
+  for (const key of OWN) {
+    const parts = tr(key, '\u0001', '\u0001').split('\u0001');
+    const msg = [text, text.slice(text.lastIndexOf(`: ${parts[0]}`) + 2)].find((m) => {
+      let i = 0;
+      return m.startsWith(parts[0]) && m.endsWith(parts.at(-1)) && parts.every((p) => (i = m.indexOf(p, i) + p.length) >= p.length);
+    });
+    if (msg) return { key, msg };
+  }
+  return {};
 }
 
-// Punkte im Wort, die bleiben dürfen, weil sie keine Adresse und kein Dateiname von jemandem sind:
-// unsere Skripte, Versionen und die Aufrufe der Erweiterungs-API in Meldungen von Chromium
-const HARMLESS = /^\p{P}*(?:(?:native-host|install)\.sh|\d+(?:\.\d+){1,2}|(?:chrome\.)?(?:action|alarms|contextMenus|downloads|runtime|scripting|sessions|storage|tabGroups|tabs|windows)(?:\.[a-z]+)+\([\w|]*)\p{P}*$/iu;
-const CODE = /^ is not (?:a function|a constructor|iterable)\b/;
+// Einen früheren Stand hat die Erweiterung selbst geschrieben: Ist er ungültig, ist das ein Fehler
+function isExpected(title, err) {
+  const { key } = ownMessage(errorText(err));
+  return EXPECTED.includes(key) || (title !== tr('earlierRejected') && EXPECTED_FILE.includes(key));
+}
 
-// Nimmt aus einer Fehlermeldung, was privat sein kann, im Zweifel lieber zu viel. Namen stehen in
-// den Meldungen in Anführungszeichen; bis zum letzten schließenden, denn ein Name kann selbst welche
-// enthalten. Fehlt das schließende, und bei Pfaden und Adressen, die Leerzeichen und Umbrüche
-// enthalten können, verschwindet alles bis zum Ende.
+// In Meldungen von Chromium harmlos: Wörter, 'Bezeichner', kurze Zahlen, net::ERR_FAILED, chrome.tabs.move
+const HARMLESS = /^[([]*(?:\p{L}{1,30}(?:-\p{L}{1,30})*|\p{L}+['’]\p{L}{1,2}|'[a-z]+'|\d{1,10}|\d+(?:\.\d+){1,2}|(?:[a-z]+::)?[a-z]+(?:_[A-Z]+)*|[^\p{L}\p{N}]|(?:chrome\.)?(?:tabs|tabGroups|windows|storage|sessions|runtime|downloads|alarms|contextMenus|commands|action)\.(?:(?:local|session)\.)?(?:clear|create|discard|download|get|group|move|query|remove|search|send|set|ungroup|update)[a-z]*(?:\([a-z|]*)?)[\])}.,:;!?]*$/iu;
+// Ab hier fehlt der ganze Rest, denn Namen, Pfade und Adressen können Leerzeichen enthalten
+const PRIVATE = /["„“”«»‚‘‹›`]|(?<!\S)[^\s/\\]*[/\\]|(?<![\p{L}\p{N}])'(?!(?<=(?:reading|setting|property|expected|got) ')[a-z]+')/iu;
+
+// Die Fehlermeldung ohne Privates: eigene ohne ihre Werte, von allen anderen nur harmlose Wörter
 function scrub(text) {
   const gone = tr('reportRemoved');
-  return text
-    .replace(/["„“”«»](?:.*["“”«»](?=$|[\s.,;:!?)\]])|.*)/gsu, gone)
-    // Ein Apostroph wie in „doesn't“ ist kein Anführungszeichen
-    .replace(/(?<![\p{L}\p{N}])['‚‘’‹›`](?:.*['‘’‹›`](?=$|[\s.,;:!?)\]])|.*)/gsu, gone)
-    // Pfade und Adressen, auch relativ oder kodiert; dann Adressen ohne Schrägstrich wie about:blank
-    .replace(/(?<!\S)[^\s/\\%]*(?:%(?!2F|5C|3A)[^\s/\\%]*)*(?:[/\\]|%2F|%5C|%3A).*/gis, gone)
-    .replace(/(?<!\S)(?!\W*\d+:\d)\S*[a-z0-9]:(?![\s:]).*/gis, gone)
-    // E-Mail-Adressen, dann Adressen und Dateien ohne alles davor wie example.org
-    .replace(/(?<!\S)\S+@\S+/g, gone)
-    .replace(/(?<!\S)\S*[\p{L}\p{N}_-]\.[\p{L}\p{N}_-]\S*/gu, (m, at, all) => (HARMLESS.test(m) || CODE.test(all.slice(at + m.length)) ? m : gone))
-    // Der Schlüssel, auch mitten in einem Wort
-    .replace(/[0-9a-f]{24,}/gi, gone)
-    .slice(0, DETAIL_MAX);
+  const { key, msg } = ownMessage(text);
+  if (key) return HARMLESS_VALUES.includes(key) ? msg : tr(key, gone, gone);
+  const at = text.search(PRIVATE);
+  const kept = (at < 0 ? text : text.slice(0, at)).replace(/\S+/g, (w) => (HARMLESS.test(w) ? w : gone));
+  return kept.slice(0, DETAIL_MAX) + (at < 0 ? '' : gone);
 }
 
-// Zustand des KWin-Skripts, je Seite einmal gefragt: Die Antwort kann eine Reparatur anstoßen
+// Je Seite einmal gefragt. Reparieren lässt nur das Popup, denn das kann ein Release herunterladen
 let kwinAsked;
-const askKwin = () => (kwinAsked ??= send({ type: 'kwinStatus' }));
+const askKwin = (repair = false) => (kwinAsked ??= send({ type: 'kwinStatus', repair }));
 
 async function kwinText() {
   const [k, { nativeHost }] = await Promise.all([askKwin(), send({ type: 'token' })]);

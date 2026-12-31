@@ -16,7 +16,8 @@ function load(locale, { answers = {}, navigator = { userAgent: 'Test/1' } } = {}
   const ctx = vm.createContext({
     tr: (key, ...subs) => i18n.getMessage(table, key, subs.map(String)),
     errorText: (err) => String(err?.message || err || '').replace(/^Error:\s*/, ''),
-    send: async ({ type }) => {
+    send: async ({ type, repair }) => {
+      assert.ok(type !== 'kwinStatus' || repair === false, 'der Bericht darf nichts reparieren lassen');
       if (answers[type] instanceof Error) throw answers[type];
       return answers[type];
     },
@@ -70,12 +71,22 @@ for (const locale of ['de', 'en']) {
       `„a“ und „${secret}`,
       `'a' und '${secret}`,
       `'${secret}'x`,
+      // Vor einer eigenen Meldung steht der Name des Workspace, in ihr ein Wert aus der Datei
+      `${tr('exWhereWsNamed', 2, secret)}: ${tr('exBadGroupColor', secret, 'x')}`,
+      tr('exUnknownGroup', `a: „${secret}`),
+      // Kennungen und Adressen aus Ziffern und Buchstaben
+      `550e8400-e29b-41d4-a716-${secret}`,
+      `ghp_${secret}1234567890`,
+      `[2001:0db8::1]:8080/${secret}`,
+      `${secret}%2Ejson`,
+      `id'${secret}'`,
+      `secret.${secret}.internal is not a function`,
     ]) {
       const out = ctx.scrub(s);
       assert.ok(!out.includes(secret), `${s} → ${out}`);
       assert.ok(out.includes(tr('reportRemoved')), out);
     }
-    for (const s of ['Key 0123456789abcdef01234567 unknown', 'key_0123456789abcdef01234567', 'xyz0123456789ABCDEF01234567']) {
+    for (const s of ['2001:0db8:85a3:0000:0000:8a2e:0123456789:7334', 'Key 0123456789abcdef01234567 unknown', 'key_0123456789abcdef01234567', 'xyz0123456789ABCDEF01234567']) {
       assert.ok(!ctx.scrub(s).includes('0123456789'), s);
     }
   });
@@ -83,9 +94,20 @@ for (const locale of ['de', 'en']) {
 
 test('Gewöhnliche Fehlermeldungen bleiben lesbar', () => {
   const { ctx, tr } = load('de');
-  for (const s of ['No tab with id: 42.', "Couldn't move the tab, it doesn't exist", 'ws.tabs.map is not a function', 'net::ERR_FAILED',
-    'Error in invocation of tabs.move(integer|array tabIds): No matching signature.', tr('autoBackupTimeout'), 'Version 0.3.89', tr('limitTabs', 5000, 5001), tr('exportInterrupted', 'FILE_NO_SPACE')]) assert.equal(ctx.scrub(s), s);
+  for (const s of ['No tab with id: 42.', "Couldn't move the tab, it doesn't exist", 'net::ERR_FAILED', 'chrome.storage.local.set failed',
+    "Cannot read properties of undefined (reading 'tabs')", "Invalid value for argument 1. Property 'url': Expected 'string' but got 'undefined'.",
+    'Error in invocation of tabs.move(integer|array tabIds): No matching signature.', tr('autoBackupTimeout'), 'Version 0.3.89', tr('exJavascript'), tr('exTooLong', 'title'), tr('autoBackupHostFailed', 'install'), tr('exportInterrupted', 'FILE_NO_SPACE')]) assert.equal(ctx.scrub(s), s);
   assert.equal(ctx.scrub('x '.repeat(5000)).length, 1000);
+  assert.equal(ctx.scrub(`${tr('exWhereWsNamed', 1, 'Geheim: „x')}: ${tr('exTooLong', 'title')}`), tr('exTooLong', 'title'), 'ohne die Stelle');
+});
+
+test('Ein langer Wert aus einer Importdatei hält die Seite nicht auf', () => {
+  const { ctx, tr } = load('de');
+  const [a, b] = tr('limitWorkspaces', '\u0001', '\u0001').split('\u0001');
+  const msg = tr('exBadGroupColor', `: ${a}${b}`.repeat(20000), 'x');
+  const start = performance.now();
+  assert.ok(ctx.isExpected(tr('fileRejected'), msg));
+  assert.ok(performance.now() - start < 1000, `${performance.now() - start} ms`);
 });
 
 const params = async (ctx, ...args) => {

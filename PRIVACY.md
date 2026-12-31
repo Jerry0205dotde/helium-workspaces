@@ -30,11 +30,11 @@ None of this leaves your computer.
 
 ## Downloads from GitHub
 
-`install.sh` downloads the release package from `github.com/Jerry0205dotde/helium-workspaces` when setting up and updating. `native-host.sh` does the same when the extension has a newer version than the KWin script. Only the request for the package goes to GitHub, no data of the extension. As with any download, GitHub sees your IP address. Only programs running under your user account can read these files, as with any other file of yours.
+`install.sh` downloads the release package from `github.com/Jerry0205dotde/helium-workspaces` when setting up and updating. `native-host.sh` does the same when the extension has a newer version than the KWin script. Only the request for the package goes to GitHub, no data of the extension. As with any download, GitHub sees your IP address. The downloaded program files contain no data of yours. The automatic backups, in contrast, can only be read by your own user account.
 
 ## Reporting problems
 
-**Report a problem** and **Report on GitHub** open a prefilled issue on `github.com` in a new tab. This only happens when you click them. Opening it sends the details in it to GitHub: the error message, the extension's version, browser and operating system, and the state of the KWin script. Addresses, file paths, the key and names in quotation marks, such as those of workspaces, are removed from the error message first. The issue only becomes public when you submit it on GitHub; you can change everything before that.
+**Report a problem** and **Report on GitHub** open a prefilled issue on `github.com` in a new tab. This only happens when you click them. Opening it sends the details in it to GitHub: the error message, the extension's version, browser and operating system, and the state of the KWin script. Addresses, file paths, the key and names, such as those of workspaces, are removed from the error message first. The issue only becomes public when you submit it on GitHub; you can change everything before that.
 
 ## Use of the data
 
