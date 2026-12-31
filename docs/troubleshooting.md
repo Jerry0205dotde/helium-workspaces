@@ -11,7 +11,7 @@ These windows have a title like `HWS-Ablage 3f9c… · Uni`.
 > [!CAUTION]
 > Do not close them. That closes the tabs of the workspace.
 
-1. If the workspace list shows a notice with a command, copy it and run it in a terminal. Expand "Stashes not set up yet" to see it. Otherwise run the [install command](../README.md#installation) again. Then restart the browser.
+1. If the workspace list shows a notice with a command, copy it and run it in a terminal. If "Stashes not set up yet" is collapsed, expand it first. Otherwise run the [install command](../README.md#installation) again. Then restart the browser.
 2. If they are still visible, open **Export / import**, copy the command under **Key for install.sh** and run it. The stashes should disappear after one or two seconds.
 3. Check whether the KWin script is running. This must print `true`:
 
@@ -61,7 +61,7 @@ Click **Reload** on "Workspaces for KDE Plasma" in `chrome://extensions`. Your t
 
 If you loaded it from the repository and it is switched off, turn on **Developer mode** and enable it again.
 
-For a bug report, copy the messages that start with `[workspaces]`. You find them under **Errors** or **service worker**.
+For a bug report, copy the messages that start with `[workspaces]`. With **Developer mode** on, you find them under **Errors** or **service worker**.
 
 ## After a restart the extension is gone and stashes show `ERR_BLOCKED_BY_CLIENT`
 

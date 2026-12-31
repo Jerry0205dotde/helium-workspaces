@@ -61,6 +61,6 @@ Die Profile anderer Browser kennt `install.sh` nicht, deshalb dort noch zwei Din
 - Einmal den Befehl unter **Exportieren / Importieren → Schlüssel für install.sh** ausführen. Ohne den Schlüssel bleiben die Ablagen sichtbar.
 - In den Browser-Einstellungen „Dort weitermachen, wo ich aufgehört habe“ einschalten.
 
-Die automatische Sicherung funktioniert in diesen Browsern nicht.
+Automatische Sicherung, Systemfarbe und die selbstständige Reparatur des KWin-Skripts funktionieren in diesen Browsern nicht.
 
 Updates behalten die Liste. `--browsers ''` stellt den Standard wieder her. Flatpak-Fassungen können eine andere Klasse melden als das Systempaket.

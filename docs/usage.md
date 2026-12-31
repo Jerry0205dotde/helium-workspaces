@@ -13,9 +13,9 @@ Open it with <kbd>Alt</kbd>+<kbd>W</kbd> or the toolbar button. Point at a works
 | <kbd>↑</kbd> / <kbd>↓</kbd>, then <kbd>Enter</kbd> | pick a workspace and switch to it |
 | Typing, <kbd>/</kbd> or <kbd>Ctrl</kbd>+<kbd>F</kbd> | search |
 | <kbd>Tab</kbd> | move through the controls |
-| <kbd>Esc</kbd> | clear the search or close the editor |
+| <kbd>Esc</kbd> | clear the search, close the editor or the settings |
 
-**Search** covers workspace names and the titles and addresses of all tabs. If the tab you pick is in another workspace, this window switches to it. If another window already shows that workspace, that window comes to the front instead. If nothing matches, you can create a workspace with that name.
+**Search** covers workspace names and the titles and addresses of all tabs. If the tab you pick is in another workspace, this window switches to it. If another window already shows that workspace, that window comes to the front instead. If no workspace name matches, you can create a workspace named after your search.
 
 **Undo** at the top of the list brings back a deleted workspace until the browser restarts. Its tabs reload when you switch to it.
 
@@ -26,7 +26,7 @@ Open it with <kbd>Alt</kbd>+<kbd>W</kbd> or the toolbar button. Point at a works
 
 ## Moving tabs
 
-- **By mouse:** right-click the page → **Move tab to workspace** or **Move group to workspace**. From Helium 0.22 you can also right-click the tab itself → **Move to workspace**. In the list, use the arrow next to the target workspace.
+- **By mouse:** right-click the page → **Move tab to workspace** or **Move group to workspace**. From Helium 0.22 and Chromium 150 on you can also right-click the tab itself → **Move to workspace**. In the list, use the arrow next to the target workspace.
 - **Several tabs:** select them with <kbd>Ctrl</kbd> or <kbd>Shift</kbd> first. Groups you select completely stay groups.
 - **To a new workspace:** **＋ New workspace** in the context menu, or **With this tab** in the list.
 - **Links:** right-click → **Open link in workspace**. The tab opens in the background.
@@ -52,7 +52,7 @@ If one of these windows switches away, its tabs of that workspace go to the stas
 
 **Unload stashes after** in the settings frees the memory of tabs that have been in a stash for that long. The default is **never**.
 
-Unloaded tabs keep their address, title, group and back history. They reload when you switch back, which loses scroll position, unsaved input and playing videos.
+Unloaded tabs keep their address, title, group and back history. They reload once you view them, which loses scroll position, unsaved input and playing videos.
 
 These tabs stay loaded:
 
@@ -71,7 +71,7 @@ In the settings under **Export / import**. The export is a JSON file with all wo
 
 Before importing, the page shows what is in the file and which settings will change. Then choose:
 
-- **Merge** adds missing workspaces and tabs. Workspaces with the same name are combined.
+- **Merge** adds missing workspaces and tabs. Workspaces with the same name are combined, as are those you renamed since the export.
 - **Replace** deletes the current workspaces first and asks before it does. Windows whose tabs match a workspace in the file stay open and keep their history. Until the browser restarts, **Undo** brings the deleted workspaces back.
 
 > [!WARNING]

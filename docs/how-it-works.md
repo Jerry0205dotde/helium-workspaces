@@ -61,6 +61,6 @@ Then set the list. It replaces the default, so name every browser you use:
 - Run the command from **Export / import → Key for install.sh** once. Without the key, the stashes stay visible.
 - Turn on "Continue where you left off" in the browser settings.
 
-The automatic backup does not work in these browsers.
+The automatic backup, the system color and the automatic repair of the KWin script do not work in these browsers.
 
 Updates keep the list. `--browsers ''` restores the default. Flatpak versions may report a different class than the system package.

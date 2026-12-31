@@ -11,7 +11,7 @@ Diese Fenster haben einen Titel wie `HWS-Ablage 3f9c… · Uni`.
 > [!CAUTION]
 > Nicht schließen. Sonst sind die Tabs dieses Workspace zu.
 
-1. Zeigt die Workspace-Liste einen Hinweis mit einem Befehl, ihn kopieren und in einem Terminal ausführen. „Ablagen noch nicht eingerichtet“ dafür aufklappen. Sonst den [Installationsbefehl](../README.de.md#installation) erneut ausführen. Danach den Browser neu starten.
+1. Zeigt die Workspace-Liste einen Hinweis mit einem Befehl, ihn kopieren und in einem Terminal ausführen. Ist „Ablagen noch nicht eingerichtet“ eingeklappt, vorher aufklappen. Sonst den [Installationsbefehl](../README.de.md#installation) erneut ausführen. Danach den Browser neu starten.
 2. Sind sie immer noch zu sehen, **Exportieren / Importieren** öffnen, den Befehl unter **Schlüssel für install.sh** kopieren und ausführen. Nach ein bis zwei Sekunden sollten die Ablagen verschwinden.
 3. Prüfen, ob das KWin-Skript läuft. Hier muss `true` stehen:
 
@@ -61,7 +61,7 @@ In `chrome://extensions` bei „Workspaces für KDE Plasma“ auf **Neu laden** 
 
 Hast du sie aus dem Repository geladen und sie ist ausgeschaltet, den **Entwicklermodus** einschalten und sie wieder aktivieren.
 
-Für einen Fehlerbericht die Meldungen kopieren, die mit `[workspaces]` beginnen. Sie stehen unter **Fehler** oder **Service Worker**.
+Für einen Fehlerbericht die Meldungen kopieren, die mit `[workspaces]` beginnen. Sie stehen bei eingeschaltetem **Entwicklermodus** unter **Fehler** oder **Service Worker**.
 
 ## Nach einem Neustart ist die Erweiterung weg und Ablagen zeigen `ERR_BLOCKED_BY_CLIENT`
 

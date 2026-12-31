@@ -13,9 +13,9 @@ Eine **Ablage** ist das versteckte Fenster mit den Tabs eines Workspace, den du 
 | <kbd>↑</kbd> / <kbd>↓</kbd>, dann <kbd>Enter</kbd> | Workspace auswählen und dorthin wechseln |
 | Lostippen, <kbd>/</kbd> oder <kbd>Strg</kbd>+<kbd>F</kbd> | suchen |
 | <kbd>Tab</kbd> | durch die Bedienelemente springen |
-| <kbd>Esc</kbd> | Suche leeren oder Editor schließen |
+| <kbd>Esc</kbd> | Suche leeren, Editor oder Einstellungen schließen |
 
-**Die Suche** findet Workspace-Namen sowie Titel und Adressen aller Tabs. Liegt der gewählte Tab in einem anderen Workspace, wechselt dieses Fenster dorthin. Zeigt schon ein anderes Fenster den Workspace, kommt stattdessen dieses nach vorn. Passt nichts, kannst du einen Workspace mit dem Namen anlegen.
+**Die Suche** findet Workspace-Namen sowie Titel und Adressen aller Tabs. Liegt der gewählte Tab in einem anderen Workspace, wechselt dieses Fenster dorthin. Zeigt schon ein anderes Fenster den Workspace, kommt stattdessen dieses nach vorn. Passt kein Workspace-Name, kannst du einen Workspace mit dem Suchtext als Namen anlegen.
 
 **Rückgängig** oben in der Liste holt einen gelöschten Workspace bis zum nächsten Browserstart zurück. Seine Tabs laden neu, wenn du dorthin wechselst.
 
@@ -26,7 +26,7 @@ Eine **Ablage** ist das versteckte Fenster mit den Tabs eines Workspace, den du 
 
 ## Tabs verschieben
 
-- **Mit der Maus:** Rechtsklick auf die Seite → **Tab in Workspace verschieben** oder **Gruppe in Workspace verschieben**. Ab Helium 0.22 geht auch ein Rechtsklick auf den Tab selbst → **In Workspace verschieben**. In der Liste geht es mit dem Pfeil neben dem Ziel.
+- **Mit der Maus:** Rechtsklick auf die Seite → **Tab in Workspace verschieben** oder **Gruppe in Workspace verschieben**. Ab Helium 0.22 und Chromium 150 geht auch ein Rechtsklick auf den Tab selbst → **In Workspace verschieben**. In der Liste geht es mit dem Pfeil neben dem Ziel.
 - **Mehrere Tabs:** vorher mit <kbd>Strg</kbd> oder <kbd>Shift</kbd> markieren. Ganz markierte Gruppen bleiben Gruppen.
 - **In einen neuen Workspace:** **＋ Neuer Workspace** im Kontextmenü oder **Mit diesem Tab** in der Liste.
 - **Links:** Rechtsklick → **Link in Workspace öffnen**. Der Tab öffnet sich im Hintergrund.
@@ -52,7 +52,7 @@ Wechselt eines dieser Fenster weg, kommen seine Tabs des Workspace in die Ablage
 
 **Ablagen entladen nach** in den Einstellungen gibt den Arbeitsspeicher von Tabs frei, die so lange in einer Ablage liegen. Standard ist **nie**.
 
-Entladene Tabs behalten Adresse, Titel, Gruppe und Zurück-Verlauf. Beim Zurückwechseln laden sie neu, Scrollposition, ungespeicherte Eingaben und laufende Videos sind dann weg.
+Entladene Tabs behalten Adresse, Titel, Gruppe und Zurück-Verlauf. Sie laden neu, sobald du sie anzeigst, Scrollposition, ungespeicherte Eingaben und laufende Videos sind dann weg.
 
 Geladen bleiben:
 
@@ -71,7 +71,7 @@ In den Einstellungen unter **Exportieren / Importieren**. Der Export ist eine JS
 
 Vor dem Import zeigt die Seite, was in der Datei steht und welche Einstellungen sich ändern. Dann wählst du:
 
-- **Zusammenführen** ergänzt fehlende Workspaces und Tabs. Workspaces mit gleichem Namen werden zusammengelegt.
+- **Zusammenführen** ergänzt fehlende Workspaces und Tabs. Workspaces mit gleichem Namen werden zusammengelegt, ebenso solche, die du seit dem Export umbenannt hast.
 - **Ersetzen** löscht vorher die bisherigen Workspaces und fragt deshalb nach. Fenster, deren Tabs zu einem Workspace der Datei passen, bleiben offen und behalten ihren Verlauf. Bis zum nächsten Browserstart holt **Rückgängig** die gelöschten Workspaces zurück.
 
 > [!WARNING]
