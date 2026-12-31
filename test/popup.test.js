@@ -1189,7 +1189,7 @@ test('Farbe der Oberfläche: Standard, die von KDE oder eine eigene, Schrift ble
       const ctx = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
       const probe = document.body.appendChild(document.createElement('i'));
       const lum = (v) => {
-        probe.style.color = 'var(' + v + ')';
+        probe.style.color = v.startsWith('--') ? 'var(' + v + ')' : v;
         ctx.fillStyle = getComputedStyle(probe).color;
         ctx.fillRect(0, 0, 1, 1);
         const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].map((c) => (c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -1197,9 +1197,11 @@ test('Farbe der Oberfläche: Standard, die von KDE oder eine eigene, Schrift ble
       };
       const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
       const low = [];
-      for (const c of ['#ffff00', '#00ff00', '#00ffff', '#ff0000', '#0000ff', '#ff00ff', '#e93a9a', '#000000', '#ffffff', '#808080']) {
+      const off = document.querySelector('.switch:not(:checked)');
+      off.style.transition = 'none';
+      for (const c of [null, '#ffff00', '#00ff00', '#00ffff', '#ff0000', '#0000ff', '#ff00ff', '#e93a9a', '#000000', '#ffffff', '#808080']) {
         applyAccent(c);
-        for (const [a, b, min] of [['--fg', '--bg', 7], ['--fg', '--hover', 7], ['--muted', '--bg', 4.5], ['--muted', '--card', 4.5], ['--muted', '--hover', 4.5], ['--danger', '--bg', 4.5], ['--focus', '--bg', 3], ['--on-fill', '--focus', 4.5]]) {
+        for (const [a, b, min] of [['--fg', '--bg', 7], ['--fg', '--hover', 7], ['--muted', '--bg', 4.5], ['--muted', '--card', 4.5], ['--muted', '--hover', 4.5], ['--danger', '--bg', 4.5], ['--focus', '--bg', 3], ['--on-fill', '--focus', 4.5], [getComputedStyle(off).backgroundColor, '--bg', 3]]) {
           const got = ratio(a, b);
           if (got < min) low.push(['${scheme}', c, a, b, got.toFixed(2)].join(' '));
         }
