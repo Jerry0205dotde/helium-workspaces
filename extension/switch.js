@@ -107,9 +107,30 @@ async function getPending() {
 
 // Fenster vor dem laufenden Wechsel ({ win, ws, stash, groups }): win zeigte ws, stash nennt die
 // Ablagen beider Workspaces. Geht das Fenster mittendrin zu, sichert onWindowRemoved() diesen
-// Stand. Kennt ein neuer Service Worker ihn nicht, gilt die Sicherung, wenn sie zu Beginn aktuell
-// war (current im Vermerk).
+// Stand. Er gilt nur, solange der Wechsel läuft: Danach bleiben beim Schließen die Ablagen offen,
+// und nichts wird überschrieben. Endete der Service Worker mittendrin, gilt die Sicherung, wenn sie
+// zu Beginn aktuell war (current im Vermerk) und seither nichts geschah.
 let before = null;
+
+// Ein gescheiterter Wechsel bleibt vermerkt, bis der Abgleich ihn abschließt: Bis dahin kann der
+// Nutzer die Tabs ändern. Es genügt, wenn einer der beiden Speicher das festhält
+async function distrustPending() {
+  const p = await getPending();
+  if (!p?.current) return;
+  const pendingSwitch = { ...p, current: false };
+  await Promise.allSettled([setSession({ pendingSwitch }), chrome.storage.local.set({ pendingSwitch })]);
+}
+
+// Nach einem Wechsel: Schließt keins seiner Fenster gerade, ist er gescheitert
+async function dropBefore() {
+  if (!before) return;
+  const ids = [before.win, ...before.stash.map(([, w]) => w)].filter(Boolean).map((w) => w.id);
+  const open = await chrome.windows.getAll().catch(() => null);
+  if (!ids.some(isClosing) && (!open || ids.every((id) => open.some((w) => w.id === id)))) {
+    before = null;
+    await distrustPending();
+  }
+}
 
 // Das Fenster geht mitten im Wechsel zu: Der Vermerk bleibt für onWindowRemoved() stehen
 function stopIfClosed(open, ...ids) {
@@ -161,6 +182,7 @@ async function resumeSwitch() {
   const p = await getPending();
   if (!p) return !!(await resumeFeed()) || resumed;
   console.info('[workspaces] setze unterbrochenen Wechsel fort:', p.from, '→', p.to);
+  await distrustPending();
   const r = await finishSwitch();
   console.info('[workspaces] Ergebnis:', r);
   // Die Tabs des Ziels tragen sonst das Symbol des alten Workspace
@@ -463,7 +485,15 @@ async function swapTo(main, tStash, fStash, stTo, stFrom, cur, targetWs, s, oldT
 
 // shown() meldet, dass der Wechsel zu sehen ist (userActionShown). read: der schon nach
 // resumeSwitch() gelesene Laufzeitzustand s (showWs).
-async function switchTo(windowId, targetWs, shown = () => {}, read = null) {
+async function switchTo(...args) {
+  try {
+    return await runSwitch(...args);
+  } finally {
+    await dropBefore();
+  }
+}
+
+async function runSwitch(windowId, targetWs, shown = () => {}, read = null) {
   if (!read) await resumeSwitch();
   const [cfg, s] = await Promise.all([getConfig(), read?.s ? Promise.resolve(read.s) : sess()]);
   if (!cfg.workspaces.some((w) => w.id === targetWs)) return;

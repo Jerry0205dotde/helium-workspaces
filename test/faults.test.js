@@ -1029,25 +1029,38 @@ test('Link in Workspace öffnen scheitert: Er steht nicht in der Sicherung', asy
   assert.deepEqual(b.local.data.backup[ids.A].shown.map((e) => e.url), ['a1', 'a2', 'a3', 'a4'].map(url));
 });
 
-for (const fails of [false, true]) {
-  test(`Gescheiterter Wechsel, neuer Tab, letztes Fenster zu${fails ? ', Sicherung scheitert' : ''}: Der Tab oder die Ablagen bleiben`, async () => {
-    const env = await setup(SPEC);
-    const { b, win } = env;
-    await env.w.settle();
-    b.fail('tabs.move', { times: Infinity });
-    const f = b.fail('storage.session.set', { when: (o) => 'snapshotDue' in o });
-    show(env, 'B');
-    await env.w.advance(5);
-    assert.ok(f.hits);
-    assert.ok(b.session.data.pendingSwitch, 'Testfehler: kein Vermerk mehr');
-    await newTab(env, 'n1');
-    await env.w.advance(5);
-    if (fails) b.fail('storage.local.set', { when: (o) => 'backup' in o });
-    await b.closeWindowByX(win);
-    await env.w.settle();
-    if (fails) assert.ok(b.windows.length, 'die Ablagen sind zu');
-    assert.deepEqual(missing(b, fails ? NAMES : [...NAMES, 'n1']), []);
-  });
+// Ein gescheiterter Wechsel bleibt vermerkt, bis der Abgleich ihn abschließt. Ändert der Nutzer
+// vorher Tabs und schließt das letzte Fenster, ist weder der Stand vor dem Wechsel noch die Sicherung
+// aktuell: Die Ablagen bleiben offen, und die Sicherung bleibt, wie sie ist.
+for (const kill of [false, true]) {
+  for (const [name, change] of [
+    ['neuer Tab', (env) => newTab(env, 'n1')],
+    ['Tab lädt eine andere Adresse', ({ b, win }) => b.chrome.tabs.update(b.windows.find((w) => w.id === win).tabs.at(-1).id, { url: url('n1') })],
+  ]) {
+    test(`Gescheiterter Wechsel${kill ? ', Service Worker endet' : ''}, ${name}, letztes Fenster zu: Die Ablagen bleiben offen`, async () => {
+      const env = await setup(SPEC);
+      const { b, win } = env;
+      await env.w.settle();
+      const saved = backupJson(env);
+      const move = b.fail('tabs.move', { times: Infinity });
+      const f = b.fail('storage.session.set', { when: (o) => 'snapshotDue' in o });
+      show(env, 'B');
+      await env.w.advance(5);
+      assert.ok(f.hits);
+      assert.ok(b.session.data.pendingSwitch, 'Testfehler: kein Vermerk mehr');
+      if (kill) b.worker.kill();
+      await change(env);
+      if (kill) b.startWorker(null);
+      await env.w.advance(5);
+      await b.closeWindowByX(win);
+      await env.w.advance(100); // vor dem Abgleich
+      assert.ok(b.windows.length, 'die Ablagen sind zu');
+      assert.equal(backupJson(env), saved);
+      move.left = 0;
+      await env.w.settle();
+      assert.deepEqual(missing(b, NAMES), []);
+    });
+  }
 }
 
 test('Eins von zwei Fenstern mitten im Wechsel zu, Sicherung scheitert: „Rückgängig“ kennt auch den neuen Tab', async () => {

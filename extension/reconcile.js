@@ -794,23 +794,19 @@ async function onWindowRemoved(winId) {
   let ws = s.windowWs[winId];
   const pm = await getPendingMove();
   const pending = await getPending();
-  // Mitten in einem Wechsel geschlossen: Es gilt der Stand davor
-  const mid = [pending?.windowId, pending?.swap?.into].includes(winId);
-  let current = mid && pending.current; // enthielt die Sicherung den Stand davor?
+  // Mitten in einem laufenden Wechsel geschlossen: Es gilt der Stand davor (before). Endete auch der
+  // Service Worker, gilt die Sicherung, wenn seither nachweislich nichts geschah (distrustPending)
+  const own = [pending?.windowId, pending?.swap?.into].includes(winId);
+  const mid =
+    own &&
+    (!!before || (!changes && !!pending.current && (await chrome.storage.local.get('pendingSwitch')).pendingSwitch?.current !== false));
   if (mid) {
-    // Tabs, die erst nach dem Stand davor dazukamen (ein gescheiterter Wechsel bleibt vermerkt)
-    // und nicht aus der Sicherung des Ziels stammen
-    const known = new Set([before?.win, ...(before?.stash || []).map(([, w]) => w)].flatMap((w) => w?.tabs.map((t) => t.id) || []));
-    const made = new Set(savedOf((await getBackup()).backup[pending.to]).map((e) => e.url));
-    const extra = (img?.win.tabs || []).filter((t) => !known.has(t.id) && !isStashTab(t) && !made.has(urlOf(t)));
-    if (before && extra.length) current = false;
-    img = before && { ...before, win: { ...before.win, tabs: [...before.win.tabs, ...extra] }, groups: (await before.groups).map((g) => [g.id, g]) };
+    img = before && { ...before, groups: (await before.groups).map((g) => [g.id, g]) };
     before = null;
     ws ??= pending.to;
   }
   if (
-    pending?.windowId === winId ||
-    pending?.swap?.into === winId ||
+    own ||
     pending?.swap?.spare === winId ||
     pm?.fromWindowId === winId ||
     pm?.targetWindowId === winId
@@ -859,14 +855,14 @@ async function onWindowRemoved(winId) {
     // Die Zähler gelten nur seit dem Start des Service Workers. Scheiterte die Sicherung davor
     // oder steht sie aus, weiß das nur noch storage.session (#343).
     const { backupError, snapshotDue } = await chrome.storage.session.get(['backupError', 'snapshotDue']);
-    if (mid || changes > savedChanges || backupError || snapshotDue) {
+    if (own || changes > savedChanges || backupError || snapshotDue) {
       // Sichert snapshot() wegen eines unterbrochenen Ablaufs nichts, gilt das wie ein Fehler,
       // ebenso ein fehlendes Abbild. Mitten im Wechsel gilt dann die Sicherung davor, wenn sie
       // aktuell war.
       const saved = (img && await snapshot({ ws, ...img }).catch((e) => {
         console.warn('[workspaces] Sicherung beim Schließen, Ablagen bleiben offen', e);
         return false;
-      })) || current;
+      })) || (mid && pending.current);
       if (!saved) {
         // Ohne Sicherung gingen die Tabs der Ablagen verloren. Sie bleiben deshalb offen
         // und verlieren den Schlüssel im Titel, damit das KWin-Skript sie wieder in die
