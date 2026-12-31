@@ -392,37 +392,6 @@ test('Entlade-Wecker ohne Fälliges: kein Lauf, bis die erste Ablage fällig ist
   within(counts, { windowsGetAll: 0, sessionGet: 0, sessionSet: 0, localGet: 0, localSet: 0, discard: 0 });
 });
 
-test('Fenstertausch (KWin Wayland, geteilte Pins): 0 windows.getAll, höchstens 2 tabs.move, 0 tabGroups.move (#306)', async () => {
-  const N = 20;
-  const spec = {
-    pinned: ['p1', 'p2'],
-    workspaces: {
-      A: [...many('a', N - 2), { url: 'ag1', group: 'G1', color: 'blue' }, { url: 'ag2', group: 'G1', color: 'blue' }],
-      B: [...many('b', N - 2), { url: 'bg1', group: 'G2', color: 'red' }, { url: 'bg2', group: 'G2', color: 'red' }],
-    },
-  };
-  const env = await setup(spec, { sharedPins: true });
-  const { b, w, ids } = env;
-  b.enableKwin();
-  await w.settle();
-  const main1 = b.mains()[0].id;
-  const n = counter(b);
-  await ok(w.request({ type: 'switch', windowId: main1, wsId: ids.B }));
-  await w.settle();
-  const main2 = b.mains()[0].id;
-  assert.notEqual(main2, main1, 'Fenstertausch hat stattgefunden');
-  check(env, { ...spec.workspaces, pinned: spec.pinned });
-  within(
-    {
-      windowsGetAll: n('windows.getAll'),
-      tabsMove: n('tabs.move'),
-      tabGroupsMove: n('tabGroups.move'),
-      backups: backups(n),
-    },
-    { windowsGetAll: 0, tabsMove: 2, tabGroupsMove: 0, backups: 1 },
-  );
-});
-
 test('Abgleich: jede Fensterabfrage nur einmal, auch ohne angeheftete Ablage-Seite', async () => {
   const count = async (act) => {
     const env = await setup({ workspaces: { A: ['a1', 'a2', 'a3'], B: ['b1', 'b2', 'b3'], C: ['c1'] } });

@@ -112,8 +112,8 @@ async function getPending() {
 let before = null;
 
 // Das Fenster geht mitten im Wechsel zu: Der Vermerk bleibt für onWindowRemoved() stehen
-function stopIfClosed(open, ...ids) {
-  if (!open || ids.some(isClosing)) throw new Error('Fenster mitten im Wechsel geschlossen');
+function stopIfClosed(open, windowId) {
+  if (!open || isClosing(windowId)) throw new Error('Fenster mitten im Wechsel geschlossen');
 }
 
 // Tabs scheitern auch, weil ihr Fenster zugeht. Sie gehören dann nicht nach failed
@@ -127,7 +127,7 @@ async function stopIfFailed(r, windowId) {
 async function setPending(p, also = {}) {
   if (!p) await chrome.storage.local.remove('pendingSwitch');
   if (p) await setSession({ ...also, pendingSwitch: p });
-  else await removeSession('pendingSwitch');
+  else await chrome.storage.session.remove('pendingSwitch');
   if (p) await chrome.storage.local.set({ pendingSwitch: p });
   else before = null;
 }
@@ -164,86 +164,17 @@ async function resumeSwitch() {
   const r = await finishSwitch();
   console.info('[workspaces] Ergebnis:', r);
   // Die Tabs des Ziels tragen sonst das Symbol des alten Workspace
-  if (r === 'forward') await updateIcons(p.swap ? p.swap.into : p.windowId);
+  if (r === 'forward') await updateIcons(p.windowId);
   return true;
 }
-
-// Mindestzahl der Tabs beider Workspaces zusammen für den Fenstertausch (KWin Wayland):
-// Darunter ist das gezielte Verschieben (aktiver Tab zuerst) mindestens genauso schnell
-// und behält dieselbe Fenster-ID.
-const SWAP_MIN_TABS = 30;
-const SWAP_FALLBACK_MS = 350;
-const swapFallbacks = new Map(); // intoId → { fromId, state, timer }
 
 // Eine leere neue Tab-Seite (etwa von Strg+N) hält nichts fest: schließen statt ablegen (#219)
 const isBlankNewTab = (t) => isNewTab(t) && (!t.pendingUrl || isNewTab({ url: t.pendingUrl }));
 
-// Nach einem Fenstertausch zeigt eine ältere Fenster-ID (z. B. aus schnellen Tastenkürzeln #300)
-// noch auf das weggelegte Fenster. Folgt der Kette, solange das Fenster selbst kein Hauptfenster ist.
-function resolveWindowId(windowId, s) {
-  let id = windowId;
-  const seen = new Set();
-  while (!s.windowWs[id] && s.swappedTo?.[id] !== undefined && !seen.has(id)) {
-    seen.add(id);
-    id = s.swappedTo[id];
-  }
-  return id;
-}
-
-// Prüft, ob KWin den Fenstertausch abgeschlossen hat. Bei Erfolg wird unter Wayland der
-// Chrome-Zustand der weggelegten Ablage auf 'minimized' nachgezogen (xdg-shell meldet
-// KWin-Minimieren nicht an den Browser). Scheiterte KWin, holt die Erweiterung das Ziel selbst
-// nach vorn und schaltet den Fenstertausch für den Rest der Sitzung ab (#306).
-async function checkSwapFallback(intoId, entry) {
-  const s = await sess();
-  if (!s.windowWs[intoId]) return;
-  const [w, old] = await Promise.all([
-    chrome.windows.get(intoId).catch(() => null),
-    chrome.windows.get(entry.fromId).catch(() => null),
-  ]);
-  if (!w) return;
-  if (w.state !== 'minimized' && (!old || !old.focused)) {
-    if (old && !s.windowWs[entry.fromId] && old.state !== 'minimized') {
-      await chrome.windows.update(entry.fromId, { state: 'minimized' }).catch(() => {});
-    }
-    return;
-  }
-  await chrome.windows.update(intoId, { state: entry.state === 'maximized' ? 'maximized' : 'normal', focused: true }).catch(() => {});
-  await chrome.windows.update(entry.fromId, { state: 'minimized' }).catch(() => {});
-  await setSession({ kwinSwap: false, kwinSwapDisabled: true }).catch(() => {});
-}
-
-// Sicherheitsnetz für den Fenstertausch: Hat KWin das Zielfenster nach SWAP_FALLBACK_MS nicht
-// eingeblendet (z. B. Skript während der Sitzung entladen), greift checkSwapFallback ein.
-function scheduleSwapFallback(intoId, fromId, state) {
-  const prev = swapFallbacks.get(intoId);
-  if (prev) clearTimeout(prev.timer);
-  const entry = { fromId, state, timer: null };
-  entry.timer = setTimeout(() => {
-    if (swapFallbacks.get(intoId) === entry) swapFallbacks.delete(intoId);
-    serial(() => checkSwapFallback(intoId, entry));
-  }, SWAP_FALLBACK_MS);
-  swapFallbacks.set(intoId, entry);
-}
-
-// KWin hat das Zielfenster fokussiert (windows.onFocusChanged): Sicherheitsnetz nicht mehr
-// nötig, und Chrome-Zustand der weggelegten Ablage gleich auf 'minimized' nachziehen.
-async function onSwapFocused(winId) {
-  const entry = swapFallbacks.get(winId);
-  if (!entry) return;
-  clearTimeout(entry.timer);
-  swapFallbacks.delete(winId);
-  const s = await sess();
-  if (!s.windowWs[entry.fromId]) {
-    const old = await chrome.windows.get(entry.fromId).catch(() => null);
-    if (old && old.state !== 'minimized') await chrome.windows.update(entry.fromId, { state: 'minimized' }).catch(() => {});
-  }
-}
-
 // Sucht nur die 2–3 am Wechsel beteiligten Fenster anhand von stashWins statt über windows.getAll.
 // Stimmt ein Eintrag nicht (fehlende oder doppelte Ablage, anderes Fenster), fällt der Aufrufer
 // auf scan() zurück.
-async function findSwitchWindows(windowId, targetWs, cur, s) {
+async function findSwitchWindows(windowId, targetWs, cur) {
   const { stashWins } = await getStashMeta();
   let tId = null;
   let fId = null;
@@ -265,27 +196,7 @@ async function findSwitchWindows(windowId, targetWs, cur, s) {
   if (!main || main.type !== 'normal' || main.incognito !== INCOGNITO || stashWsOf(main)) return null;
   if (!tStash || tStash.type !== 'normal' || tStash.incognito !== INCOGNITO || stashWsOf(tStash) !== targetWs) return null;
   if (fId !== null && (!fStash || fStash.incognito !== INCOGNITO || stashWsOf(fStash) !== cur)) return null;
-  const otherMainShowsTarget = Object.entries(s.windowWs).some(([id, ws]) => Number(id) !== windowId && ws === targetWs);
-  return { main, tStash, fStash, otherMainShowsTarget };
-}
-
-// Prüft, ob der Wechsel per Fenstertausch (Dreiertausch unter KWin Wayland) laufen darf (#306).
-// Unter Wayland meldet xdg-shell ein von KWin minimiertes Fenster nicht als 'minimized' an
-// Chrome (weder nach einem Tausch noch nach ensureStash); bei aktiver Ablage-Seite mit Schlüssel
-// und laufendem KWin-Skript genügt deshalb !focused.
-async function canSwap(main, tStash, fStash, oldTabs, targetTabs, otherMainShowsTarget) {
-  if (!(await kwinSwapKept.get())) return null;
-  if (!main.focused || (main.state !== 'normal' && main.state !== 'maximized')) return null;
-  const hiddenStash = (w) => w && (w.state === 'minimized' || (!w.focused && w.state !== 'fullscreen'));
-  if (!hiddenStash(tStash)) return null;
-  if (!hiddenStash(fStash) || stashTabsOf(fStash).length) return null;
-  if (otherMainShowsTarget || !targetTabs.length || !oldTabs.some((t) => !isBlankNewTab(t))) return null;
-  if (oldTabs.length + targetTabs.length < SWAP_MIN_TABS) return null;
-  if (await keepShownKept.get()) return null;
-  const stTo = tStash.tabs.find(isStashTab);
-  const stFrom = fStash.tabs.find(isStashTab);
-  if (!stTo?.active || urlOf(stTo).includes(`?${SHOWN}#`) || !stFrom?.active) return null;
-  return { stTo, stFrom };
+  return { main, tStash, fStash };
 }
 
 // Fragt am Ende eines Wechsels nur die 2–3 beteiligten Fenster samt ihrer Gruppen ab (ohne windows.getAll)
@@ -303,170 +214,12 @@ async function querySwitchEnd(mainId, fromStashId, toStashId) {
   return { mainTabs, fromTabs, toTabs, mainGroups, groups };
 }
 
-// Pfad 1: Wechsel per Dreiertausch (M = aktuelles Hauptfenster, W = Zielablage, E = leere
-// Quellablage). Nur die zwei Ablage-Seiten wechseln das Fenster, die Tabs bleiben in M und W;
-// das KWin-Skript tauscht W und M atomar ohne Flackern (#306).
-async function swapTo(main, tStash, fStash, stTo, stFrom, cur, targetWs, s, oldTabs, targetTabs, shown) {
-  const prevFb = swapFallbacks.get(main.id);
-  if (prevFb) {
-    clearTimeout(prevFb.timer);
-    swapFallbacks.delete(main.id);
-    if (prevFb.fromId !== tStash.id && prevFb.fromId !== fStash.id && !s.windowWs[prevFb.fromId]) {
-      chrome.windows.update(prevFb.fromId, { state: 'minimized' }).catch(() => {});
-    }
-  }
-  const active = main.tabs.find((t) => t.active);
-  const fromActive = active && !active.pinned && !isBlankNewTab(active) ? active.id : null;
-  if (fromActive !== null) s.lastTab[cur] = fromActive;
-  const want = s.lastTab[targetWs];
-  let showTab = targetTabs.find((t) => t.id === want);
-  if (!showTab) showTab = markedTab(savedOf((await getBackup()).backup[targetWs]), targetTabs) || targetTabs[0];
-
-  // Helium ab 0.22 teilt angeheftete Tabs mit allen Fenstern: W hat sie schon. In Chrome/Chromium
-  // gehören sie nur M und gehen vor dem Umschalten mit nach W.
-  const mPins = main.tabs.filter((t) => t.pinned);
-  const wPinUrls = new Set(tStash.tabs.filter((t) => t.pinned).map(urlOf));
-  const movePins = mPins.length && !mPins.every((t) => wPinUrls.has(urlOf(t))) ? mPins : [];
-  const blanks = oldTabs.filter(isBlankNewTab);
-
-  const p = {
-    windowId: main.id,
-    from: cur,
-    to: targetWs,
-    oldTabs: oldTabs.map((t) => t.id),
-    swap: {
-      into: tStash.id,
-      spare: fStash.id,
-      stTo: stTo.id,
-      stFrom: stFrom.id,
-      state: main.state,
-      pins: movePins.map((t) => t.id),
-      show: showTab.id,
-      fromActive,
-    },
-  };
-
-  let failed = null;
-  let done;
-  let endState = null;
-  let saved = false;
-  const startAt = changes;
-  try {
-    try {
-      await moving(async () => {
-        try {
-          await setPending(p);
-
-          // Reihenfolge p3 vor p4 ist zwingend: E aktiviert stTo, bevor stFrom E verlässt, damit
-          // E seine KWin-Markierung nie kurz verliert (sonst bricht KWin wegen 2 Kandidaten ab).
-          // Angeheftete Tabs (Chrome) und leere Seiten folgen erst nach shown(), damit das
-          // Zielfenster sofort sichtbar wird.
-          const ePins = fStash.tabs.filter((t) => t.pinned).length;
-          const p1 = chrome.tabs.update(showTab.id, { active: true });
-          const p2 = chrome.tabs.move(stTo.id, { windowId: fStash.id, index: ePins });
-          const p3 = chrome.tabs.update(stTo.id, { active: true });
-          const p4 = chrome.tabs.move(stFrom.id, { windowId: main.id, index: mPins.length });
-          const p5 = chrome.tabs.update(stFrom.id, { active: true });
-          await Promise.all([p1, p2, p3, p4, p5]);
-          await loadIfDiscarded(showTab.id);
-
-          // Ab jetzt ist W das Hauptfenster
-          delete s.windowWs[main.id];
-          s.windowWs[tStash.id] = targetWs;
-          delete s.prevWs[main.id];
-          s.prevWs[tStash.id] = cur;
-          delete s.swappedTo[tStash.id];
-          s.swappedTo[main.id] = tStash.id;
-          await setSession({
-            windowWs: s.windowWs,
-            prevWs: s.prevWs,
-            lastTab: s.lastTab,
-            swappedTo: s.swappedTo,
-            lastMain: tStash.id,
-            snapshotDue: true,
-          });
-          shown();
-
-          if (movePins.length) {
-            await chrome.tabs.move(
-              movePins.map((t) => t.id),
-              { windowId: tStash.id, index: 0 },
-            );
-            await Promise.all(movePins.map((t) => chrome.tabs.update(t.id, { pinned: true })));
-          }
-          if (blanks.length) await chrome.tabs.remove(blanks.map((t) => t.id)).catch(() => {});
-
-          const endAt = changes;
-          const { mainTabs: wTabs, fromTabs: mTabs, toTabs: eTabs, mainGroups: wGroups, groups } = await querySwitchEnd(
-            tStash.id,
-            main.id,
-            fStash.id,
-          );
-          if (wTabs.length) remember([{ id: tStash.id, incognito: INCOGNITO, tabs: wTabs }], wGroups);
-          const { stashedAt = {} } = await chrome.storage.session.get('stashedAt');
-          await chrome.storage.session.set({ stashedAt: { ...stashedAt, [cur]: Date.now() } });
-          const { stashWins, backupWindows } = await getStashMeta();
-          delete stashWins[tStash.id];
-          if (stashWsOf({ tabs: mTabs }) === cur) stashWins[main.id] = { ws: cur, tabs: stashTabsOf({ tabs: mTabs }).map((t) => t.id) };
-          if (stashWsOf({ tabs: eTabs }) === targetWs) stashWins[fStash.id] = { ws: targetWs, tabs: stashTabsOf({ tabs: eTabs }).map((t) => t.id) };
-          const wins = backupWindows.filter((e) => e.id !== main.id && e.id !== tStash.id);
-          if (wTabs.length) wins.push({ id: tStash.id, ws: targetWs, urls: movableTabsOf({ tabs: wTabs }).map(urlOf) });
-          await setLocal({ lastWs: targetWs, stashWins, backupWindows: wins });
-          noteStashWins(stashWins);
-          stopIfClosed(wTabs.length && mTabs.length, tStash.id, main.id);
-          await setPending(null);
-          done = 'forward';
-          endState = { wTabs, mTabs, eTabs, groups, at: endAt };
-        } catch (err) {
-          console.warn('[workspaces] Fenstertausch unterbrochen, schließe ihn anhand der Fenster ab:', err);
-          failed = err;
-          try {
-            await markSnapshotDue();
-            done = await finishSwitch();
-            if (done === 'forward') shown();
-          } catch (err2) {
-            scheduleReconcile();
-            throw err2;
-          }
-        }
-      }, true);
-    } finally {
-      if (done === 'forward') {
-        scheduleSwapFallback(tStash.id, main.id, main.state);
-        await updateIcons(tStash.id, undefined, endState ? { wsId: targetWs, tabs: endState.wTabs } : null);
-      } else {
-        await updateIcons(main.id);
-      }
-    }
-    if (done === 'forward' && endState) {
-      saved = await scopedSnapshot({
-        from: cur,
-        to: targetWs,
-        oldMainId: main.id,
-        mainWin: { id: tStash.id, incognito: INCOGNITO, tabs: endState.wTabs },
-        fromStashWin: stashWsOf({ tabs: endState.mTabs }) === cur ? { id: main.id, incognito: INCOGNITO, tabs: endState.mTabs } : null,
-        toStashWin: stashWsOf({ tabs: endState.eTabs }) === targetWs ? { id: fStash.id, incognito: INCOGNITO, tabs: endState.eTabs } : null,
-        groups: endState.groups,
-        startAt,
-        at: endState.at,
-      });
-      setMuteHint({ toMute: stashTabsOf({ tabs: endState.mTabs }), toUnmute: movableTabsOf({ tabs: endState.wTabs }) });
-    } else {
-      saved = await snapshot();
-    }
-  } finally {
-    movedSaved(saved);
-  }
-  if (failed && done !== 'forward') throw failed;
-}
-
 // shown() meldet, dass der Wechsel zu sehen ist (userActionShown). read: der schon nach
 // resumeSwitch() gelesene Laufzeitzustand s (showWs).
 async function switchTo(windowId, targetWs, shown = () => {}, read = null) {
   if (!read) await resumeSwitch();
   const [cfg, s] = await Promise.all([getConfig(), read?.s ? Promise.resolve(read.s) : sess()]);
   if (!cfg.workspaces.some((w) => w.id === targetWs)) return;
-  windowId = resolveWindowId(windowId, s);
   const cur = s.windowWs[windowId] || cfg.lastWs;
   if (cur === targetWs) return;
 
@@ -476,9 +229,9 @@ async function switchTo(windowId, targetWs, shown = () => {}, read = null) {
   let stashMap = null;
   let mainsList = null;
   let otherMainShowsTarget = false;
-  const fast = await findSwitchWindows(windowId, targetWs, cur, s);
+  const fast = await findSwitchWindows(windowId, targetWs, cur);
   if (fast) {
-    ({ main, tStash, fStash, otherMainShowsTarget } = fast);
+    ({ main, tStash, fStash } = fast);
   } else {
     const found = await scan();
     stashMap = found.stash;
@@ -494,19 +247,13 @@ async function switchTo(windowId, targetWs, shown = () => {}, read = null) {
   const targetTabs = tStash ? stashTabsOf(tStash) : [];
   before = { win: main, ws: cur, stash: [[cur, fStash], [targetWs, tStash]], groups: chrome.tabGroups.query({}).catch(() => []) };
 
-  // Pfad 1: KWin-Fenstertausch, sobald alle Bedingungen erfüllt sind (#306)
-  const swapMarks = await canSwap(main, tStash, fStash, oldTabs, targetTabs, otherMainShowsTarget);
-  if (swapMarks) {
-    return swapTo(main, tStash, fStash, swapMarks.stTo, swapMarks.stFrom, cur, targetWs, s, oldTabs, targetTabs, shown);
-  }
-
   // Mehrere Fenster dürfen denselben Workspace zeigen (z. B. nach Strg+N).
   // Die Ablage eines Workspace landet immer im Fenster, das zu ihm wechselt.
   const active = main.tabs.find((t) => t.active);
   // lastTab speichert setPending() unten mit dem Vermerk
   if (active && !active.pinned) s.lastTab[cur] = active.id;
 
-  // Pfad 2 (E1 + D): Liegt das Ziel in einer Ablage mit Tabs, zuerst nur den aktiven Tab
+  // Liegt das Ziel in einer Ablage mit Tabs, zuerst nur den aktiven Tab
   // (bzw. seine Gruppe) holen und anzeigen, dann alte Tabs wegräumen, danach den Rest in
   // Originalreihenfolge nachziehen. So schwillt die Tab-Leiste nie auf 2N an.
   if (tStash && targetTabs.length) {
@@ -734,144 +481,6 @@ async function switchTo(windowId, targetWs, shown = () => {}, read = null) {
   if (failed && done !== 'forward') throw failed;
 }
 
-// Schließt einen unterbrochenen Fenstertausch (pendingSwitch.swap) anhand des tatsächlichen
-// Zustands der drei Fenster ab – nach Service-Worker-Ende oder Neuladen der Erweiterung.
-async function finishSwap(p) {
-  return moving(async () => {
-    const sw = p.swap;
-    const [s, M, W, E] = await Promise.all([
-      sess(),
-      chrome.windows.get(p.windowId, { populate: true }).catch(() => null),
-      chrome.windows.get(sw.into, { populate: true }).catch(() => null),
-      chrome.windows.get(sw.spare, { populate: true }).catch(() => null),
-    ]);
-    stopIfClosed(!before || (M && W), p.windowId, sw.into);
-    if (!W) {
-      await keepMissing(p);
-      await setPending(null);
-      return M ? 'back' : 'gone';
-    }
-    const stToInW = W.tabs.find((t) => t.id === sw.stTo);
-    const stFromInM = M?.tabs.find((t) => t.id === sw.stFrom);
-    const pinsMoved = sw.pins?.length > 0 && W.tabs.some((t) => sw.pins.includes(t.id));
-    // Noch gar nichts passiert (z. B. Speichern von pendingSwitch gescheitert) → zurückrollen
-    if (M && stToInW && stToInW.active && !stFromInM && !pinsMoved && W.state === 'minimized') {
-      await setPending(null);
-      return 'back';
-    }
-
-    // Vorwärts abschließen: idempotent über jeden möglichen Abbruchpunkt (auch nach Reload,
-    // wenn Chromium alle stash.html-Tabs geschlossen hat).
-    if (sw.fromActive) s.lastTab[p.from] = sw.fromActive;
-    if (M && sw.pins?.length) {
-      const mPinStill = sw.pins.filter((id) => M.tabs.some((t) => t.id === id));
-      if (mPinStill.length) await chrome.tabs.move(mPinStill, { windowId: W.id, index: 0 });
-      const wNow = await chrome.tabs.query({ windowId: W.id });
-      await Promise.all(
-        sw.pins
-          .filter((id) => wNow.some((t) => t.id === id && !t.pinned))
-          .map((id) => chrome.tabs.update(id, { pinned: true }).catch(() => {})),
-      );
-    }
-
-    const wTabsNow = await chrome.tabs.query({ windowId: W.id });
-    const show = wTabsNow.find((t) => t.id === sw.show) || movableTabsOf({ tabs: wTabsNow })[0];
-    if (show && !show.active) await chrome.tabs.update(show.id, { active: true }).catch(() => {});
-    if (show) await loadIfDiscarded(show.id);
-
-    // Ablage-Seite des Ziels (stTo) in die leere Ablage E bringen bzw. nach Reload neu anlegen
-    const wStTo = wTabsNow.find((t) => t.id === sw.stTo || (isStashTab(t) && stashWsOf({ tabs: [t] }) === p.to));
-    if (E) {
-      const eTabsNow = await chrome.tabs.query({ windowId: E.id });
-      const ePins = eTabsNow.filter((t) => t.pinned).length;
-      const eStTo = eTabsNow.find((t) => t.id === sw.stTo || (isStashTab(t) && stashWsOf({ tabs: [t] }) === p.to));
-      if (wStTo) {
-        await chrome.tabs.move(wStTo.id, { windowId: E.id, index: ePins });
-        await chrome.tabs.update(wStTo.id, { active: true });
-      } else if (eStTo) {
-        if (!eStTo.active) await chrome.tabs.update(eStTo.id, { active: true });
-      } else {
-        await chrome.tabs.create({ windowId: E.id, url: `${STASH_PAGE}#${p.to}`, index: ePins, active: true });
-      }
-      // Nach einem Reload legte Chromium womöglich eine neue Tab-Seite in das leere E
-      const eAfter = await chrome.tabs.query({ windowId: E.id });
-      const eBlanks = movableTabsOf({ tabs: eAfter }).filter(isBlankNewTab);
-      if (eBlanks.length) await chrome.tabs.remove(eBlanks.map((t) => t.id)).catch(() => {});
-      if (E.state !== 'minimized') await chrome.windows.update(E.id, { state: 'minimized' }).catch(() => {});
-    } else if (wStTo) {
-      await chrome.tabs.remove(wStTo.id).catch(() => {});
-    }
-
-    // Ablage-Seite der Quelle (stFrom) nach M bringen bzw. nach Reload neu anlegen
-    if (M) {
-      const mTabsNow = await chrome.tabs.query({ windowId: M.id });
-      const mPinsCount = mTabsNow.filter((t) => t.pinned).length;
-      const mStFrom = mTabsNow.find((t) => t.id === sw.stFrom || (isStashTab(t) && stashWsOf({ tabs: [t] }) === p.from));
-      const eTabsForFrom = E ? await chrome.tabs.query({ windowId: E.id }).catch(() => []) : [];
-      const eStFrom = eTabsForFrom.find((t) => t.id === sw.stFrom || (isStashTab(t) && stashWsOf({ tabs: [t] }) === p.from));
-      if (eStFrom) {
-        await chrome.tabs.move(eStFrom.id, { windowId: M.id, index: mPinsCount });
-        await chrome.tabs.update(eStFrom.id, { active: true });
-      } else if (mStFrom) {
-        if (!mStFrom.active) await chrome.tabs.update(mStFrom.id, { active: true });
-      } else {
-        await chrome.tabs.create({ windowId: M.id, url: `${STASH_PAGE}#${p.from}`, index: mPinsCount, active: true });
-      }
-      const oldSet = new Set(p.oldTabs);
-      const mBlanks = (await chrome.tabs.query({ windowId: M.id })).filter((t) => oldSet.has(t.id) && isBlankNewTab(t));
-      if (mBlanks.length) await chrome.tabs.remove(mBlanks.map((t) => t.id)).catch(() => {});
-    }
-
-    // Sichtbarkeit absichern (nach Absturz/Reload hat KWin seinen Kandidaten womöglich verworfen)
-    const wInfo = await chrome.windows.get(W.id).catch(() => null);
-    if (wInfo && (wInfo.state === 'minimized' || !wInfo.focused)) {
-      await chrome.windows.update(W.id, { state: sw.state === 'maximized' ? 'maximized' : 'normal', focused: true }).catch(() => {});
-    }
-    if (M) {
-      const mInfo = await chrome.windows.get(M.id).catch(() => null);
-      if (mInfo && mInfo.state !== 'minimized') await chrome.windows.update(M.id, { state: 'minimized' }).catch(() => {});
-    }
-
-    delete s.windowWs[p.windowId];
-    s.windowWs[W.id] = p.to;
-    delete s.prevWs[p.windowId];
-    s.prevWs[W.id] = p.from;
-    delete s.swappedTo[W.id];
-    s.swappedTo[p.windowId] = W.id;
-    const { stashedAt = {} } = await chrome.storage.session.get('stashedAt');
-    await setSession({
-      windowWs: s.windowWs,
-      prevWs: s.prevWs,
-      lastTab: s.lastTab,
-      swappedTo: s.swappedTo,
-      lastMain: W.id,
-      stashedAt: { ...stashedAt, [p.from]: Date.now() },
-    });
-
-    const { mainTabs: wTabs, fromTabs: mTabs, toTabs: eTabs, mainGroups: wGroups } = await querySwitchEnd(
-      W.id,
-      M?.id,
-      E?.id,
-    );
-    if (wTabs.length) {
-      image.delete(p.windowId);
-      remember([{ id: W.id, incognito: INCOGNITO, tabs: wTabs }], wGroups);
-    }
-    const { stashWins, backupWindows } = await getStashMeta();
-    delete stashWins[W.id];
-    if (M && stashWsOf({ tabs: mTabs }) === p.from) stashWins[M.id] = { ws: p.from, tabs: stashTabsOf({ tabs: mTabs }).map((t) => t.id) };
-    if (E && stashWsOf({ tabs: eTabs }) === p.to) stashWins[E.id] = { ws: p.to, tabs: stashTabsOf({ tabs: eTabs }).map((t) => t.id) };
-    const wins = backupWindows.filter((e) => e.id !== p.windowId && e.id !== W.id);
-    if (wTabs.length) wins.push({ id: W.id, ws: p.to, urls: movableTabsOf({ tabs: wTabs }).map(urlOf) });
-    await setLocal({ lastWs: p.to, stashWins, backupWindows: wins });
-    noteStashWins(stashWins);
-    stopIfClosed(wTabs.length && (!M || mTabs.length), W.id, p.windowId);
-    if (!M) await keepMissing(p);
-    await setPending(null);
-    return 'forward';
-  });
-}
-
 // Zu einem Wechsel, dessen Fenster mittendrin zuging, während der Browser weiterläuft: Tabs, die
 // laut Sicherung zu einem der beiden Workspaces gehören und in keinem seiner Fenster mehr
 // liegen, kommen nach later, und feedLater() legt sie neu an. Hat ein Workspace kein Fenster
@@ -896,7 +505,6 @@ async function keepMissing(p) {
 async function finishSwitch() {
   const p = await getPending();
   if (!p) return null;
-  if (p.swap) return finishSwap(p);
   return moving(async () => {
     const [s, { stash, mains }] = await Promise.all([sess(), scan()]);
     const main = mains.find((w) => w.id === p.windowId);
@@ -1015,7 +623,6 @@ async function finishSwitch() {
 async function showWs(windowId, wsId, shown) {
   await resumeSwitch();
   const s = await sess();
-  windowId = resolveWindowId(windowId, s);
   const here = s.windowWs[windowId] === wsId;
   // Zeigt laut windowWs kein Fenster den Workspace, wechselt dieses ohne Abfrage aller Fenster
   if (!here && !Object.entries(s.windowWs).some(([id, ws]) => Number(id) !== windowId && ws === wsId)) {
@@ -1040,7 +647,6 @@ async function showWs(windowId, wsId, shown) {
 
 async function switchRelative(windowId, step) {
   const [cfg, s] = await Promise.all([getConfig(), sess()]);
-  windowId = resolveWindowId(windowId, s);
   const cur = s.windowWs[windowId] || cfg.lastWs;
   const i = cfg.workspaces.findIndex((w) => w.id === cur);
   const n = cfg.workspaces.length;
@@ -1051,17 +657,14 @@ async function switchRelative(windowId, step) {
 
 // Workspace an Stelle i der Liste (Tastenkürzel 1–9)
 async function switchToIndex(windowId, i) {
-  const [cfg, s] = await Promise.all([getConfig(), sess()]);
-  const ws = cfg.workspaces[i];
-  if (ws) await switchTo(resolveWindowId(windowId, s), ws.id);
+  const ws = (await getConfig()).workspaces[i];
+  if (ws) await switchTo(windowId, ws.id);
 }
 
 // Zurück zum Workspace, den das Fenster vor dem jetzigen zeigte (wie Alt+Tab)
 async function switchToLast(windowId) {
-  const s = await sess();
-  const id = resolveWindowId(windowId, s);
-  const prev = s.prevWs[id];
-  if (prev) await switchTo(id, prev);
+  const prev = (await sess()).prevWs[windowId];
+  if (prev) await switchTo(windowId, prev);
 }
 
 // ---------------------------------------------------------------- Tab verschieben

@@ -6,7 +6,6 @@
 // und kommen aus dem Fenster des Popups. Neue Tab-Seiten sucht niemand.
 async function tabIndex(windowId) {
   const [cfg, s, { stash, mains }, { backup }] = await Promise.all([getConfig(), sess(), scan(), getBackup()]);
-  windowId = resolveWindowId(windowId, s);
   const out = [];
   const add = (ws, t, ref) => {
     if (urlOf(t) && !isNewTab(t)) out.push({ ws, ...ref, url: urlOf(t), title: t.title || '' });

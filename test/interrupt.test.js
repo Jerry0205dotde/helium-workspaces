@@ -351,29 +351,56 @@ everywhere('Wechsel mit aktivem Tab in der Mitte (E1)', {
   },
 });
 
-// Pfad 1: Fenstertausch (Dreiertausch unter KWin Wayland) an jeder Stelle abgebrochen (#306)
-// b_first vor der eingeklappten Gruppe, damit sie beim Aufbau eingeklappt bleibt
-const SWAP_SPEC = {
-  pinned: ['p1'],
-  workspaces: {
-    A: ['a_first', { url: 'ag1', group: 'Mathe', color: 'blue' }, { url: 'ag2', group: 'Mathe', color: 'blue' }, ...Array.from({ length: 13 }, (_, i) => `a${i}`)],
-    B: ['b_first', { url: 'bg1', group: 'Lesen', color: 'red', collapsed: true }, { url: 'bg2', group: 'Lesen', color: 'red', collapsed: true }, ...Array.from({ length: 13 }, (_, i) => `b${i}`)],
-  },
-};
-const SWAP_ALL = { ...SWAP_SPEC.workspaces, pinned: SWAP_SPEC.pinned };
-for (const sharedPins of [false, true]) {
-  everywhere(`Wechsel per Fenstertausch (${sharedPins ? 'geteilte Pins' : 'Chrome-Pins'})`, {
-    make: async () => {
-      const env = await setup(SWAP_SPEC, { sharedPins });
-      env.b.enableKwin();
-      await env.w.settle();
-      return env;
-    },
-    act: (env) => env.w.send({ type: 'show', windowId: env.b.mains()[0].id, wsId: env.ids.B }),
-    outcomes: { 'unverändert oder getauscht': SWAP_ALL },
-    done: (env) => {
-      assert.equal(shows(env, env.b.mains()[0].id), 'B');
-      check(env, SWAP_ALL);
-    },
+// Bis 0.3.91 tauschte ein Wechsel mit vielen Tabs zwei Fenster statt Tabs (#306): W, die Ablage des
+// Ziels, wurde Hauptfenster, M die Ablage der Quelle, E, deren leere Ablage, die des Ziels. Lädt
+// das Update mittendrin, hat KWin M oder W versteckt, und der Vermerk (swap) steht noch da.
+for (const [name, { pinsMoved = false, noted = false, sharedPins = false }] of Object.entries({
+  'gerade begonnen': {},
+  'angeheftete Tabs schon im anderen Fenster': { pinsMoved: true },
+  'Ablagen schon vermerkt': { pinsMoved: true, noted: true },
+  'geteilte Pins': { sharedPins: true },
+})) {
+  test(`Update mitten in einem Fenstertausch, ${name}: kein Tab fehlt, ein Fenster ist vorn (#306)`, async () => {
+    const env = await setup(SPEC, { sharedPins });
+    const { b, w, win: M, ids } = env;
+    await w.settle();
+    const of = (id) => b.windows.find((x) => b.stashOf(x) === id);
+    const [W, E] = [of(ids.B), of(ids.A)];
+    const mark = (x) => x.tabs.find((t) => t.url.startsWith(b.origin)).id;
+    const [stTo, stFrom] = [mark(W), mark(E)];
+    const main = b.findWin(M);
+    const tabs = (x) => x.tabs.filter((t) => !t.pinned && !t.url.startsWith(b.origin)).map((t) => t.id);
+    const pins = sharedPins ? [] : main.tabs.filter((t) => t.pinned).map((t) => t.id);
+    const active = main.tabs.find((t) => t.active).id;
+    w.kill();
+    b.local.data.pendingSwitch = {
+      windowId: M, from: ids.A, to: ids.B, oldTabs: tabs(main),
+      swap: { into: W.id, spare: E.id, stTo, stFrom, state: 'maximized', pins, show: tabs(W)[0], fromActive: active },
+    };
+    await b.chrome.tabs.update(tabs(W)[0], { active: true });
+    await b.chrome.tabs.move(stTo, { windowId: E.id, index: -1 });
+    await b.chrome.tabs.update(stTo, { active: true });
+    await b.chrome.tabs.move(stFrom, { windowId: M, index: main.tabs.filter((t) => t.pinned).length });
+    await b.chrome.tabs.update(stFrom, { active: true });
+    if (pinsMoved) await b.chrome.tabs.move(pins, { windowId: W.id, index: 0 });
+    if (noted) {
+      Object.assign(b.local.data, {
+        lastWs: ids.B,
+        stashWins: { [M]: { ws: ids.A, tabs: tabs(main) }, [E.id]: { ws: ids.B, tabs: [] } },
+        backupWindows: [{ id: W.id, ws: ids.B, urls: W.tabs.filter((t) => !t.pinned).map((t) => t.url) }],
+      });
+    }
+    await b.chrome.windows.update(M, { state: 'minimized' });
+
+    b.reloadExtension();
+    await b.worker.settle();
+    check(env, ALL);
+    assert.deepEqual(b.mains().map((x) => [x.id, x.state, x.focused]), [[noted ? W.id : M, 'maximized', true]]);
+    assert.equal(shows(env, b.mains()[0].id), noted ? 'B' : 'A');
+    for (const n of ['A', 'B', 'A']) {
+      await ok(b.worker.request({ type: 'show', windowId: b.mains()[0].id, wsId: ids[n] }));
+      await b.worker.settle();
+      check(env, ALL);
+    }
   });
 }
