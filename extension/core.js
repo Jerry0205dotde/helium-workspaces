@@ -556,35 +556,35 @@ const windowsOf = (wsId, s, stash, mains) => ({
 
 // ---------------------------------------------------------------- Tabs bewegen
 
+// Wartet auf alle gleichzeitigen Aufrufe und wirft danach den ersten Fehler. Mit Promise.all
+// begänne das Aufräumen, während der Browser noch Tabs verschiebt.
+async function allDone(calls) {
+  const failed = (await Promise.allSettled(calls)).find((r) => r.status === 'rejected');
+  if (failed) throw failed.reason;
+}
+
 // Verschiebt Tabs in ihrer Reihenfolge an startIndex (-1 = ans Ende) von windowId.
 // Gruppen werden als Ganzes verschoben, damit Titel/Farbe erhalten bleiben. Gibt die Tab-IDs zurück.
+// Die Aufrufe gehen alle auf einmal hinaus, der Browser führt sie der Reihe nach aus. An einem
+// festen Index von hinten nach vorn: Jedes Stück landet vor dem vorigen, auch wenn eins scheitert.
+// Mit weitergezähltem Index käme ein späteres dann zu weit nach hinten, womöglich in eine Gruppe.
 async function moveOrdered(tabs, windowId, startIndex = -1) {
   const sorted = [...tabs].sort((a, b) => a.index - b.index);
-  const ids = [];
-  const doneGroups = new Set();
-  let seg = [];
-  let at = startIndex;
-  const flush = async () => {
-    if (seg.length) {
-      await chrome.tabs.move(seg, { windowId, index: at });
-      if (at >= 0) at += seg.length;
-      seg = [];
-    }
-  };
+  const units = []; // einzelne Tabs nebeneinander oder eine Gruppe: { group, ids }
+  const groups = new Map();
   for (const t of sorted) {
-    ids.push(t.id);
-    if (typeof t.groupId === 'number' && t.groupId >= 0) {
-      if (doneGroups.has(t.groupId)) continue;
-      await flush();
-      doneGroups.add(t.groupId);
-      await chrome.tabGroups.move(t.groupId, { windowId, index: at });
-      if (at >= 0) at += sorted.filter((x) => x.groupId === t.groupId).length;
-    } else {
-      seg.push(t.id);
+    const group = t.groupId >= 0 ? t.groupId : null;
+    let unit = group === null ? units.at(-1) : groups.get(group);
+    if (!unit || unit.group !== group) {
+      units.push((unit = { group, ids: [] }));
+      if (group !== null) groups.set(group, unit);
     }
+    unit.ids.push(t.id);
   }
-  await flush();
-  return ids;
+  if (startIndex >= 0) units.reverse();
+  const to = { windowId, index: startIndex };
+  await allDone(units.map(({ group, ids }) => (group === null ? chrome.tabs.move(ids, to) : chrome.tabGroups.move(group, to))));
+  return sorted.map((t) => t.id);
 }
 
 // Während ein Tab gezogen wird, lehnt der Browser Änderungen an Tabs vorübergehend ab

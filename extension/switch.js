@@ -352,8 +352,7 @@ async function switchTo(windowId, targetWs, shown = () => {}, read = null) {
             // 3. Restliche Ziel-Tabs in ihrer ursprünglichen Reihenfolge vor/hinter showUnit
             const pinCount = main.tabs.filter((t) => t.pinned).length;
             try {
-              if (beforeTabs.length) await moveOrdered(beforeTabs, windowId, pinCount);
-              if (afterTabs.length) await moveOrdered(afterTabs, windowId);
+              await allDone([moveOrdered(beforeTabs, windowId, pinCount), moveOrdered(afterTabs, windowId)]);
             } catch (err) {
               console.warn('[workspaces] Restliche Ziel-Tabs unterbrochen, schließe Wechsel ab:', err);
               done = await finishSwitch();
@@ -550,17 +549,10 @@ async function finishSwitch() {
     const tStash = stash.get(p.to);
     if (tStash) {
       const rest = stashTabsOf(tStash);
-      if (p.beforeIds?.length) {
-        const beforeSet = new Set(p.beforeIds);
-        const before = rest.filter((t) => beforeSet.has(t.id));
-        const after = rest.filter((t) => !beforeSet.has(t.id));
-        const pinCount = main.tabs.filter((t) => t.pinned).length;
-        const alreadyBefore = main.tabs.filter((t) => beforeSet.has(t.id)).length;
-        if (before.length) await moveOrdered(before, p.windowId, pinCount + alreadyBefore);
-        if (after.length) await moveOrdered(after, p.windowId);
-      } else if (rest.length) {
-        await moveOrdered(rest, p.windowId);
-      }
+      const beforeSet = new Set(p.beforeIds);
+      const pinCount = main.tabs.filter((t) => t.pinned).length;
+      await moveOrdered(rest.filter((t) => beforeSet.has(t.id)), p.windowId, pinCount);
+      await moveOrdered(rest.filter((t) => !beforeSet.has(t.id)), p.windowId);
     } else if (p.restoring) {
       // Service Worker endete beim Neuanlegen aus der Sicherung: den Rest ergänzen und
       // die Gruppen anlegen, auch für die schon angekommenen Tabs
