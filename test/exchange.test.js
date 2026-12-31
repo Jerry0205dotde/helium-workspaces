@@ -1380,6 +1380,23 @@ test('Ersetzen bricht im übernommenen Fenster ab: Tabs, die nur in der Datei st
   assert.equal(b.tabsByUrl(url('a3')).length, 1);
 });
 
+test('Unterbrochenes Nachlegen erkennt Tabs wieder, die das Gruppieren nach vorn gezogen hat', async () => {
+  const env = await setup({ workspaces: { A: ['a1'], B: [{ url: 'b1', group: 'M', color: 'blue' }, 'b2'] } });
+  const { b, ids } = env;
+  await ok(env.w.request({ type: 'switch', windowId: env.win, wsId: ids.B }));
+  const file = await request(env, { type: 'export' });
+  const B = file.workspaces.find((w) => w.id === ids.B);
+  B.groups.push({ id: 'l', title: 'L', color: 'red', collapsed: false });
+  B.tabs.push(tab('b7'), tab('b8', B.tabs[0].group), tab('b9', 'l'));
+  // b8 liegt schon in der Gruppe von b1, also vor b7
+  b.fail('tabGroups.update', { stop: true });
+  env.w.send({ type: 'import', text: JSON.stringify(file), mode: 'merge' });
+  await env.w.settle();
+  await b.startWorker(null).settle();
+  const M = (n) => ({ url: n, group: 'M', color: 'blue' });
+  check(env, { A: ['a1'], B: [M('b1'), M('b8'), 'b2', 'b7', { url: 'b9', group: 'L', color: 'red' }] });
+});
+
 test('Unterbrochenes Zusammenführen nach einem gescheiterten Tab und sofortiges Scheitern melden fehlgeschlagene richtig (#234)', async () => {
   // 1. Sofortiges Scheitern beim Zusammenführen (normal + angeheftet) erscheint in res.failed und backup.failed
   const env = await setup({ pinned: ['p1'], workspaces: { A: ['a1'] } });

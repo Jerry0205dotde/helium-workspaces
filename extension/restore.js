@@ -391,7 +391,7 @@ async function feedPinned(windowId, have = [], gone = [], thenSnapshot = false) 
 
 // Setzt ein unterbrochenes Nachlegen fort, bevor etwas anderes die Fenster ändert (über
 // resumeSwitch vor jeder Aktion und jedem Abgleich): Tabs, die seither im Fenster
-// dazugekommen sind und der Reihe nach zu den zurückgestellten Einträgen passen, sind schon
+// dazugekommen sind und zu den ersten zurückgestellten Einträgen passen, sind schon
 // angelegt. Gescheiterte Einträge (failed) bekommen keinen davon.
 async function resumeFeed() {
   const { pendingFeed: f } = await chrome.storage.local.get('pendingFeed');
@@ -414,14 +414,14 @@ async function resumeFeed() {
     return null;
   }
   const gone = (f.failed || []).filter((x) => list[x.i]?.url === x.url).map((x) => x.i);
+  // Nach ID, also in der Reihenfolge, in der sie entstanden: Gruppieren verschiebt Tabs im Fenster
+  const fresh = win.tabs.filter((t) => !f.known.includes(t.id) && !!t.pinned === !!f.pinned && !isStashTab(t)).sort((a, b) => a.id - b.id);
   const have = [];
-  let i = 0;
-  for (const t of win.tabs) {
-    if (f.known.includes(t.id) || !!t.pinned !== !!f.pinned || isStashTab(t)) continue;
-    while (gone.includes(i)) i++;
-    if (urlOf(t) !== list[i]?.url) break;
-    have.push(t);
-    i++;
+  for (const [i, e] of list.entries()) {
+    if (!e.url || gone.includes(i)) continue;
+    const k = fresh.findIndex((t) => urlOf(t) === e.url);
+    if (k < 0) break;
+    have.push(...fresh.splice(k, 1));
   }
   console.info('[workspaces] setze unterbrochenes Nachlegen fort:', f.pinned ? 'pinned' : f.ws, have.length);
   const r = f.pinned ? await feedPinned(f.windowId, have, gone) : await feedInto(f.ws, f.windowId, have, gone);
