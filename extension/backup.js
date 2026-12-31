@@ -118,11 +118,18 @@ function imageTab(tab) {
 }
 
 // Hat die Aktion den Stand inzwischen selbst gesichert, schreibt die verzögerte Sicherung
-// ihn nicht noch einmal
+// ihn nicht noch einmal. Sichert sie nichts, ist eine Aktion abgebrochen: Der Abgleich führt sie zu
+// Ende und sichert dann, sonst bliebe die Sicherung stehen
 function snapshotSoon(tab = null) {
   if (tab) imageTab(tab);
   else refreshImageNow();
-  debounce('snapshot', 300, () => changes > savedChanges && snapshot().finally(checkSession), tab ? URL_MAX : 2000);
+  debounce('snapshot', 300, async () => {
+    if (changes <= savedChanges) return;
+    // Der Abgleich löst selbst wieder Tab-Ereignisse aus: Nach 20 Fehlschlägen höchstens jede Minute
+    if (await snapshot().finally(checkSession)) return;
+    // Einen schon anstehenden Abgleich nicht hinausschieben
+    if (!due.reconcile && (resumeTries < 20 || Date.now() - resumeTriedAt > 60000)) scheduleReconcile();
+  }, tab ? URL_MAX : 2000);
 }
 
 // Nach moving(fn, true) und dem snapshot() danach (saved: dessen Ergebnis). Hat er gesichert,
@@ -279,7 +286,9 @@ async function snapshot(gone) {
     chrome.tabGroups.query({}),
   ]);
   if (((session.pendingSwitch || local.pendingSwitch) && !gone?.stash) || local.pendingStash || local.pendingMove) return false;
-  if (local.pendingDelete || local.pendingFeed || session.pendingStart || local.pendingStart) return false;
+  // Schließt das letzte Fenster beim Nachlegen (gone), stehen dessen Einträge noch in later: Ein
+  // schon angelegter Tab kommt dann höchstens doppelt
+  if (local.pendingDelete || (local.pendingFeed && !gone) || session.pendingStart || local.pendingStart) return false;
   const { discarding } = local;
   const cfg = await getConfig(local);
   const s = await sess(session);

@@ -330,7 +330,7 @@ async function feedInto(ws, windowId, have = [], gone = [], backup = null) {
   backup ??= (await getBackup()).backup;
   const list = backup[ws]?.later || [];
   const r = await moving(() => recreate(list, windowId, false, true, have, gone, noteFed).then(counted), fromFeed);
-  if (fromFeed) await rememberFed(windowId, true);
+  if (!(await rememberFed(windowId, true))) return { more: false, failed: 0 };
   const b = backup[ws];
   if (b) {
     if (r.later.length) b.later = r.later;
@@ -353,17 +353,22 @@ function counted(r) {
   return r;
 }
 
-// Nach moving(…, true) frischt erst snapshot() am Ende von feedLater das Abbild auf. Die
-// nachgelegten Tabs sind dann schon nicht mehr zurückgestellt: Schließt das letzte Hauptfenster
-// dazwischen, sicherte onWindowRemoved sein Abbild ohne sie. Deshalb kommt das Fenster vorher
-// ins Abbild, wie in finishSwitch (#345), ohne alle Fenster abzufragen. groups: auch seine
-// Gruppen abfragen (sonst behält es die bekannten); eine Ablage übergeht remember ohnehin
+// Schließt das letzte Hauptfenster, sichert onWindowRemoved sein Abbild. Erst wenn es die
+// nachgelegten Tabs kennt, dürfen ihre Einträge aus der Sicherung. Schließt das Fenster schon,
+// bleibt es, wie es war: Dann bleiben auch die Einträge zurückgestellt, und das Ergebnis ist
+// false. groups: auch seine Gruppen abfragen (sonst behält es die bekannten); eine Ablage
+// übergeht remember ohnehin
 async function rememberFed(windowId, groups) {
   const [tabs, g] = await Promise.all([
-    chrome.tabs.query({ windowId }).catch(() => []),
+    chrome.tabs.query({ windowId }),
     groups ? chrome.tabGroups.query({ windowId }).catch(() => null) : null,
   ]);
-  if (tabs.length) remember([{ id: windowId, incognito: INCOGNITO, tabs }], g);
+  if (!tabs.length || isClosing(windowId)) {
+    await chrome.storage.local.remove('pendingFeed');
+    return false;
+  }
+  remember([{ id: windowId, incognito: INCOGNITO, tabs }], g);
+  return true;
 }
 
 // Legt vorgemerkte angeheftete Tabs (pinnedLater) im Fenster windowId an, abgesichert wie feedInto.
@@ -375,7 +380,7 @@ async function feedPinned(windowId, have = [], gone = [], thenSnapshot = false) 
   }
   const list = (await getBackup()).pinnedLater;
   const r = await moving(() => recreate(list, windowId, true, false, have, gone, noteFed).then(counted), thenSnapshot);
-  if (thenSnapshot) await rememberFed(windowId, false);
+  if (!(await rememberFed(windowId, false))) return { failed: 0 };
   await markSnapshotDue(); // wie in feedInto
   if (r.failed.length) {
     const { backup } = await getBackup();
