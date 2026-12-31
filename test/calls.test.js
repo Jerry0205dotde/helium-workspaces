@@ -422,3 +422,18 @@ test('Fenstertausch (KWin Wayland, geteilte Pins): 0 windows.getAll, höchstens 
     { windowsGetAll: 0, tabsMove: 2, tabGroupsMove: 0, backups: 1 },
   );
 });
+
+test('Abgleich: jede Fensterabfrage nur einmal, auch ohne angeheftete Ablage-Seite', async () => {
+  const count = async (act) => {
+    const env = await setup({ workspaces: { A: ['a1', 'a2', 'a3'], B: ['b1', 'b2', 'b3'], C: ['c1'] } });
+    await env.w.settle();
+    const n = counter(env.b);
+    await act(env);
+    await env.w.settle();
+    return { windowsGetAll: n('windows.getAll') };
+  };
+  // Davor 10, 4 und 5 × windows.getAll
+  within(await count(({ b }) => b.reloadExtension()), { windowsGetAll: 6 });
+  within(await count(({ b }) => (b.restart(), b.startWorker('startup'))), { windowsGetAll: 2 });
+  within(await count(({ w, ids }) => ok(w.request({ type: 'delete', wsId: ids.B }))), { windowsGetAll: 3 });
+});

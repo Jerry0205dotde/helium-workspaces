@@ -203,11 +203,10 @@ async function stashesByTabs(unknown, cfg, stash, stashWins, mains) {
 // aktive in einem minimierten Fenster wie bei einer Ablage. Ist sie weder geladen noch aktiv,
 // ist sie nur eine Kopie aus Heliums Liste der Pins und wird danach geschlossen. shared: nur
 // Workspaces, deren angeheftete Ablage-Seite in mehreren Fenstern steht, wie es Helium macht.
-async function unpinMarks(shared) {
-  const wins = await chrome.windows.getAll({ populate: true, windowTypes: ['normal'] });
+// Die Fenster kommen aus dem scan() des Aufrufers.
+async function unpinMarks(shared, { stash, mains, dups }) {
   const pinned = new Map();
-  for (const w of wins) {
-    if (w.incognito !== INCOGNITO) continue;
+  for (const w of [...stash.values(), ...mains, ...dups]) {
     for (const t of w.tabs) {
       if (!t.pinned || !isStashTab(t)) continue;
       const ws = urlOf(t).split('#')[1];
@@ -264,9 +263,12 @@ async function reconcile() {
   }
   const cfg = await getConfig();
   const s = await sess();
-  // Vor dem Startfenster unten: Kopien von Helium sähen dort wie ein Startfenster aus
-  if (await unpinMarks(true)) changed = true;
   let { stash, mains, dups } = await scan();
+  // Vor dem Startfenster unten: Kopien von Helium sähen dort wie ein Startfenster aus
+  if (await unpinMarks(true, { stash, mains, dups })) {
+    ({ stash, mains, dups } = await scan());
+    changed = true;
+  }
 
   // Nach Browserstart oder Neuladen der Erweiterung ist storage.session leer: dann die
   // gesicherten Fenster-Einträge für 20 s zur Zuordnung wiederhergestellter Fenster nutzen.
@@ -320,7 +322,7 @@ async function reconcile() {
     }
   }
 
-  if (await unpinMarks(false)) {
+  if (await unpinMarks(false, { stash, mains, dups })) {
     ({ stash, mains, dups } = await scan());
     changed = true;
   }
