@@ -23,6 +23,7 @@ let activeTabId;
 let marked = 1; // Anzahl der markierten Tabs, der Pfeil verschiebt sie alle
 let state;
 let editing = null; // id des Workspace, der gerade bearbeitet wird
+let fresh = false; // ist er gerade erst angelegt?
 let unfolded = null; // im Editor aufgeklappt: 'emoji', 'color' (eigene Farbe) oder nichts
 let busy = false; // läuft gerade eine Aktion?
 let kwin = null; // was am KWin-Skript nicht stimmt (kwinStatus in core.js), null wenn nichts
@@ -377,10 +378,11 @@ function render(focus) {
     ed.ariaExpanded = String(ws.id === editing);
     ed.setAttribute('aria-controls', `editor-${ws.id}`);
     ed.addEventListener('click', () => {
-      const open = editing !== ws.id;
-      editing = open ? ws.id : null;
+      if (editing === ws.id) return closeEditor();
+      editing = ws.id;
+      fresh = false;
       unfolded = null;
-      render([open ? `name:${ws.id}` : `ed:${ws.id}`]);
+      render([`name:${ws.id}`]);
       showEditor();
     });
     actions.append(ed);
@@ -586,19 +588,21 @@ function editor(ws, index) {
       await send({ type: 'update', wsId: ws.id, patch });
       done?.();
     }, { focus });
+  // Enter: Ein neuer Workspace steht danach bereit, noch ein Enter wechselt hin
+  const saveAndClose = (patch) => save(patch, () => (editing = null), [`${fresh ? 'ws' : 'ed'}:${ws.id}`]);
   nameIn.addEventListener('change', () => saveOnLeave(() => save({ name: nameIn.value })));
   nameIn.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') save({ name: nameIn.value }, () => (editing = null), [`ed:${ws.id}`]);
+    if (e.key === 'Enter') saveAndClose({ name: nameIn.value });
   });
   emojiIn.addEventListener('change', () => saveOnLeave(() => save({ emoji: firstChar(emojiIn.value) })));
   emojiIn.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') save({ emoji: firstChar(emojiIn.value) }, () => (editing = null), [`ed:${ws.id}`]);
+    if (e.key === 'Enter') saveAndClose({ emoji: firstChar(emojiIn.value) });
   });
   // Immer nur ein Zeichen: Das zuletzt getippte ersetzt das vorige
   keyIn.addEventListener('input', () => (keyIn.value = wsKey(keyIn.value)));
   keyIn.addEventListener('change', () => saveOnLeave(() => save({ key: keyIn.value })));
   keyIn.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') save({ key: keyIn.value }, () => (editing = null), [`ed:${ws.id}`]);
+    if (e.key === 'Enter') saveAndClose({ key: keyIn.value });
   });
 
   const sw = el('div', 'palette');
@@ -630,7 +634,7 @@ function editor(ws, index) {
       for (const e of [li, li.querySelector('.badge')]) e.style.setProperty('--ws', color);
     },
     save: (color) => save({ color }),
-    enter: (color) => save({ color }, () => (editing = null), [`ed:${ws.id}`]),
+    enter: (color) => saveAndClose({ color }),
   }));
 
   // Ein paar Emoji zum Anklicken, erst bei Bedarf aufgeklappt, damit Umbenennen ruhig bleibt.
@@ -733,6 +737,7 @@ addBtn.addEventListener('click', async (e) => {
     const ws = await send({ type: 'create' });
     if (words.length) clearSearch();
     editing = ws.id;
+    fresh = true;
     unfolded = null;
     focus.unshift(`name:${ws.id}`);
   }, { focus });

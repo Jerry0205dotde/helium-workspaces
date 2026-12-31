@@ -270,7 +270,7 @@ test('Doppelklick auf ＋ legt nur einen Workspace an, der Fokus steht im neuen 
   }
 });
 
-test('Im Namensfeld eines neuen Workspace ist der vorgeschlagene Name markiert, Tippen ersetzt ihn', { skip }, async () => {
+test('Im Namensfeld eines neuen Workspace ist der vorgeschlagene Name markiert, Tippen ersetzt ihn, Enter wählt den Workspace', { skip }, async () => {
   const env = await setup({ workspaces: { A: ['a1'] } });
   const page = await browser.open('popup.html', env);
   try {
@@ -280,6 +280,12 @@ test('Im Namensfeld eines neuen Workspace ist der vorgeschlagene Name markiert, 
     // Ohne vorher zu markieren wie page.type (#392)
     await page.send('Input.insertText', { text: 'Uni' });
     assert.equal(await page.eval('document.activeElement.value'), 'Uni');
+    // Danach steht er bereit: Nach dem Bearbeiten geht der Fokus sonst auf den Stift, hier auf ihn selbst
+    await page.press('Enter');
+    assert.equal(await page.focused(), `ws:${id}`);
+    await page.click(`[data-focus="ed:${id}"]`);
+    await page.press('Enter');
+    assert.equal(await page.focused(), `ed:${id}`);
   } finally {
     await page.close();
   }
