@@ -53,7 +53,7 @@ li { border-radius: var(--radius); }
 }
 .main:focus-visible { outline-offset: -2px; }
 /* Aktueller Workspace: schmale Farblinie links und dezente Tönung statt vollem Balken */
-li.current > .row { background: color-mix(in srgb, var(--ws) var(--tint-row), var(--bg)); }
+li.current > .row { background: color-mix(in srgb, var(--ws) var(--tint-row), var(--bg)); --key: 20px; }
 li.current > .row::before {
   content: "";
   position: absolute;
@@ -75,7 +75,7 @@ li.drop-after { box-shadow: 0 2px 0 var(--focus); }
 #list .row:not(:hover, :focus-within) .meta:not(.other) { display: none; }
 /* Rechts die selbst vergebene Taste zum Wechseln, darüber liegen die Knöpfe der Zeile. Die Spalte ist
    immer so breit wie sie, sonst lägen sie auf dem Ende eines langen Namens */
-#list .main::after { content: attr(data-key); flex: none; width: 48px; color: var(--muted); font-size: 12px; text-align: right; text-transform: uppercase; }
+#list .main::after { content: attr(data-key); flex: none; width: var(--key, 48px); color: var(--muted); font-size: 12px; text-align: right; text-transform: uppercase; }
 .tail { position: relative; display: flex; align-items: center; }
 .tail > .icon-btn { margin-right: 3px; }
 .actions { position: absolute; right: 100%; padding-right: 3px; display: flex; gap: 2px; opacity: 0; }
@@ -141,8 +141,7 @@ mark { background: none; color: inherit; font-weight: 650; text-decoration: unde
 .editor .actions-line { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
 .editor-toggle { display: inline-flex; align-items: center; gap: 3px; height: 26px; margin-right: 4px; padding: 0 6px 0 4px; border: 0; border-radius: var(--radius); background: transparent; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
 .editor-toggle:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
-.editor-toggle .icon { width: 13px; height: 13px; transition: transform .12s; }
-.editor-toggle[aria-expanded="true"] .icon { transform: rotate(90deg); }
+.editor-toggle .icon { width: 13px; height: 13px; }
 .btn { height: 26px; padding: 0 8px; border: 0; background: color-mix(in srgb, var(--fg) 8%, transparent); font-size: 12px; }
 .btn:hover { background: color-mix(in srgb, var(--fg) 14%, transparent); }
 .editor .btn.danger { background: none; }
@@ -213,8 +212,10 @@ body.searching #main footer { display: none; }
 .setting select option { background: var(--bg); color: var(--fg); }
 .key { display: block; padding: 0; }
 .key summary { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 8px; border-radius: var(--radius); cursor: pointer; }
-.key[open] summary .icon { transform: rotate(90deg); }
-.key .key-line { padding: 4px 8px 8px; font-size: 12px; }
+/* Pfeil an allem, was sich aufklappen lässt */
+:is(.editor-toggle, .setup-toggle, summary) .icon { transition: transform .12s; }
+:is(.editor-toggle[aria-expanded="true"], .setup-toggle[aria-expanded="true"], [open] > summary) .icon { transform: rotate(90deg); }
+.key .cmd-line { padding: 0 8px 8px; }
 .version { margin-right: 8px; color: var(--muted); font-size: 11px; user-select: text; }
 .keys-head { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; padding-right: 8px; }
 /* Zwei verschiedene Kürzel stehen untereinander, umbrochen wird nur zwischen ihnen */
@@ -228,8 +229,7 @@ kbd { display: inline-block; padding: 0; border: 0; background: none; color: var
 .cmd-line code { flex: 1; min-width: 0; display: block; overflow-wrap: anywhere; user-select: all; color: var(--muted); font-size: 11px; }
 .setup-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
 .setup-toggle + p { margin-top: 4px; }
-.setup-toggle .icon { width: 14px; height: 14px; transition: transform .12s; }
-.setup-toggle[aria-expanded="true"] .icon { transform: rotate(90deg); }
+.setup-toggle .icon { width: 14px; height: 14px; }
 .failed { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 6px 40px; font-size: 12px; }
 .failed-text { flex: 1 0 100%; color: var(--danger); }
 .undo, .tip { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: var(--radius); background: var(--card); }

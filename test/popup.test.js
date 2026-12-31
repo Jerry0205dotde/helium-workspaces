@@ -1018,6 +1018,8 @@ test('Lange Namen: Die Knöpfe einer Zeile liegen auch beim Suchen und ab dem ze
     r.querySelector('.actions').getBoundingClientRect().left - r.querySelector('.name').getBoundingClientRect().right)`);
   try {
     assert.ok((await gaps()).every((g) => g >= 0), JSON.stringify(await gaps()));
+    // Beim aktuellen fehlt ↪, der Stift steht trotzdem gleich neben der Tabzahl
+    assert.ok((await gaps()).every((g) => g < 12), JSON.stringify(await gaps()));
     await page.press('/');
     await page.type('bach');
     assert.equal((await gaps()).length, 10);
