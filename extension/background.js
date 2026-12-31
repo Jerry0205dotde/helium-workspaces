@@ -67,6 +67,7 @@ chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
     const { windowWs = {}, lastTab = {} } = await chrome.storage.session.get(['windowWs', 'lastTab']);
     const ws = windowWs[windowId];
     if (!ws) return showStashTab(tabId);
+    if (due.icons !== undefined) await setTabIcon(tabId, ws); // noch nicht gesetzt (updateWindowIcons)
     if (lastTab[ws] === tabId) return;
     // Angeheftete Tabs gehören allen Workspaces und werden beim Wechsel nicht geholt
     const tab = await chrome.tabs.get(tabId).catch(() => null);

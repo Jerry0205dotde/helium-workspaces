@@ -629,6 +629,35 @@ test('Wechsel setzt Symbol, Titel und Plakette nur bei Tabs, die etwas anderes t
   assert.deepEqual(iconCalls(env, from), []);
 });
 
+test('Wechsel nach einem Neustart des Service Workers: erst das sichtbare Symbol, die übrigen danach oder beim Aktivieren', async () => {
+  const env = await setup(SPEC);
+  const { b, win, ids } = env;
+  const names = () => Object.fromEntries(b.findWin(win).tabs.map((t) => [t.url, ownIcon(env, t.id).title]));
+  await env.w.settle();
+  // Die Tabs in der Ablage tragen noch den alten Namen
+  await ok(env.w.request({ type: 'update', wsId: ids.B, patch: { name: 'X' } }));
+  await env.w.settle();
+  const w = b.startWorker(null);
+  await w.settle();
+  const from = b.calls.length;
+  const { tabs } = b.windows.find((x) => b.stashOf(x) === ids.B);
+  const own = tabs.filter((t) => !t.url.startsWith(b.origin)).map((t) => t.id);
+  w.send({ type: 'switch', windowId: win, wsId: ids.B });
+  await w.advance(100);
+  const now = b.findWin(win).tabs.filter((t) => t.active || t.pinned).map((t) => t.id);
+  const set = new Set(iconCalls(env, from).map((c) => c.args[0].tabId).filter((id) => id !== undefined));
+  assert.deepEqual([...set].sort(), now.sort());
+  const rest = own.filter((id) => !now.includes(id));
+  assert.ok(rest.length, 'Testfehler: nur ein Tab');
+  assert.ok(rest.every((id) => ownIcon(env, id).title === 'Workspace: B'), JSON.stringify(names()));
+  // Gleich darauf aktiviert: nicht erst nach einer Sekunde
+  await b.chrome.tabs.update(rest[0], { active: true });
+  await w.advance(10);
+  assert.equal(ownIcon(env, rest[0]).title, 'Workspace: X');
+  await w.settle();
+  assertIcons(env, win, 'X');
+});
+
 test('Tab lädt in der Ablage eine Seite: nach dem Zurückwechseln trägt er wieder das Symbol (#296)', async () => {
   const env = await setup(SPEC);
   const { b, w, win, ids } = env;
