@@ -10,6 +10,7 @@ p { margin: 0 0 8px; }
 .btn.danger { background: var(--danger); border-color: var(--danger); color: var(--on-fill); }
 .btn:disabled { opacity: .5; cursor: progress; }
 .error { margin: 10px 0; }
+:is(.error, .result) .btn { margin-top: 8px; }
 .error .detail { font-size: 13px; margin: 0; }
 .result { margin-top: 8px; }
 .result:empty, #status:empty { display: none; }

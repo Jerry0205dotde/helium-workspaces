@@ -2,7 +2,7 @@
 
 [English](./webstore.md) · **Deutsch** · [Zurück zur README](../README.de.md)
 
-Was die Erweiterung für den [Chrome Web Store](https://developer.chrome.com/docs/webstore/program-policies) braucht und was ins Entwickler-Dashboard kommt ([#51](https://github.com/Jerry0205dotde/helium-workspaces/issues/51)). Die Store-ID ist `lgbjnmadobikjaclledhpooneefdojao`.
+Notizen zur Pflege des [Eintrags im Store](https://chromewebstore.google.com/detail/lgbjnmadobikjaclledhpooneefdojao): das Paket und was ins Entwickler-Dashboard kommt. Zum Benutzen braucht man das nicht. Die Store-ID ist `lgbjnmadobikjaclledhpooneefdojao`.
 
 ## Das Paket
 
@@ -11,7 +11,7 @@ An jedem [Release](https://github.com/Jerry0205dotde/helium-workspaces/releases)
 Zu beachten:
 
 - Die Store-Version hat eine andere ID als die entpackte (`jchklfejnmfphkbcpnhdejmeoncejjbe`). `install.sh` meldet `native-host.sh` für beide an, Schlüssel und automatische Sicherung gehen also in beiden.
-- Der Umstieg von der entpackten Erweiterung geht wie beim [Umstieg auf die feste Erweiterungs-ID](./updating.de.md): in der alten Version exportieren, in der Store-Version mit **Ersetzen** importieren, erst dann die entpackte entfernen. Ihre Tastenkürzel hält bis dahin die entpackte, das Popup der Store-Version weist einmal darauf hin.
+- Der Umstieg von der entpackten Erweiterung steht unter [Umstieg auf die Store-Version](./updating.de.md#umstieg-auf-die-store-version).
 - Mit automatischen Updates haben Erweiterung und KWin-Skript nicht mehr immer dieselbe Version. Das Titelformat der Ablage-Fenster (`HWS-Ablage <Schlüssel> · …`) wird damit zur Schnittstelle zwischen beiden.
 
 ## Eintrag im Store

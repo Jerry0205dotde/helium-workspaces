@@ -2,58 +2,72 @@
 
 [English](./troubleshooting.md) · **Deutsch** · [Zurück zur README](../README.de.md)
 
+Meistens hilft es, den [Installationsbefehl](../README.de.md#installation) noch einmal auszuführen und den Browser neu zu starten. Workspaces und Einstellungen bleiben dabei erhalten.
+
 ## Ablage-Fenster sind in Taskleiste oder Alt+Tab zu sehen
 
-Ein sichtbares Ablage-Fenster hat einen Titel wie `HWS-Ablage 3f9c… · Uni` und als ersten Tab die Seite „Workspace-Ablage“. Nicht schließen, sonst sind die Tabs dieses Workspace zu. Läuft das KWin-Skript nicht, kennt es den Schlüssel nicht oder ist es älter als die Erweiterung, repariert die Erweiterung das beim Start selbst über `native-host.sh`. Klappt das nicht, zeigt das Popup einen Befehl zum Kopieren, der alles neu einrichtet. Ist `native-host.sh` gar nicht eingerichtet, zeigt das Popup denselben Befehl. Sonst der Reihe nach prüfen:
+Diese Fenster haben einen Titel wie `HWS-Ablage 3f9c… · Uni`.
 
-1. Läuft das KWin-Skript?
+> [!CAUTION]
+> Nicht schließen. Sonst sind die Tabs dieses Workspace zu.
+
+1. Zeigt die Workspace-Liste einen Hinweis mit einem Befehl, ihn kopieren und in einem Terminal ausführen. Ist „Ablagen noch nicht eingerichtet“ eingeklappt, vorher aufklappen. Sonst den [Installationsbefehl](../README.de.md#installation) erneut ausführen. Danach den Browser neu starten.
+2. Sind sie immer noch zu sehen, **Exportieren / Importieren** öffnen, den Befehl unter **Schlüssel für install.sh** kopieren und ausführen. Nach ein bis zwei Sekunden sollten die Ablagen verschwinden.
+3. Prüfen, ob das KWin-Skript läuft. Hier muss `true` stehen:
 
    ```bash
    qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.isScriptLoaded helium-workspaces
    ```
 
-   Steht dort nicht `true`, den Befehl aus der [Installation](../README.de.md#installation) erneut ausführen. Er installiert, aktiviert und lädt das Skript.
-2. Stimmen die Schlüssel überein?
+4. Die Schlüssel vergleichen. In der Ausgabe muss der Schlüssel aus dem Fenstertitel stehen:
 
    ```bash
    kreadconfig6 --file kwinrc --group Script-helium-workspaces --key token
    ```
 
-   In der Ausgabe muss der Schlüssel stehen, den **Exportieren / Importieren** unter **Schlüssel für install.sh** am Ende des Befehls zeigt (bei mehreren Browsern oder Profilen kommagetrennt), und der Fenstertitel muss ihn nach `HWS-Ablage` zeigen. Steht im Titel kein Schlüssel (`HWS-Ablage · Uni`), die Erweiterung in `chrome://extensions` neu laden.
-3. Zum Reparieren den Befehl aus der [Installation](../README.de.md#installation) in einem Terminal ausführen (meldet `native-host.sh` neu an, die Schlüssel bleiben) und den Browser neu starten. Bleiben die Ablagen sichtbar, **Exportieren / Importieren** öffnen, unter **Schlüssel für install.sh** auf **Kopieren** klicken und den kopierten Befehl in einem Terminal ausführen. Er trägt den Schlüssel ein und lädt das KWin-Skript neu, nach ein bis zwei Sekunden verschwinden die Ablagen aus der Taskleiste.
+   Steht im Titel kein Schlüssel (`HWS-Ablage · Uni`), die Erweiterung in `chrome://extensions` aus- und gleich wieder einschalten.
+
+Direkt nach dem Einschalten oder Neuladen der Erweiterung sind die Ablagen ein bis zwei Sekunden zu sehen. Das ist normal.
+
+Steht dein Browser nicht in der Standardliste, [trage ihn ein](./how-it-works.de.md#andere-browser).
 
 ## `install.sh` bricht ab
 
-- **`Es fehlen Programme, die install.sh braucht`**: Die darunter genannten Programme aus den [Voraussetzungen](../README.de.md#voraussetzungen) installieren. `install.sh` hat noch nichts geändert.
-- **`Herunterladen fehlgeschlagen`**: `install.sh` hat das Release auf GitHub nicht erreicht, etwa ohne Internet. Es hat noch nichts geändert. Später erneut ausführen.
-- **`Ungültiger Schlüssel`**: Hinter `install.sh` stand ein unvollständiger Schlüssel. Ohne Schlüssel trägt die Erweiterung ihn selbst ein. Unter **Exportieren / Importieren** bei **Schlüssel für install.sh** auf **Kopieren** klicken und den kopierten Befehl ausführen. Der Schlüssel besteht aus 24 Zeichen `0`–`9` und `a`–`f`.
-- **`Could not connect to D-Bus server`**, **`Service 'org.kde.KWin' does not exist.`** oder **`Cannot find 'org.kde.kwin.Scripting.isScriptLoaded' in object /Scripting at org.kde.KWin`**: `install.sh` erreicht KWin nicht, etwa über SSH, in einer Textkonsole oder außerhalb von Plasma. `install.sh` hat noch nichts geändert. In einem Terminal in der Plasma-Sitzung erneut starten.
-- **`KWin-Skript wurde nicht geladen`**: KWin war erreichbar, und das Paket samt `kwinrc` ist schon aktualisiert, aber KWin hat das Skript danach nicht geladen. Den Befehl aus der [Installation](../README.de.md#installation) in einem Terminal in der Plasma-Sitzung erneut ausführen (die Schlüssel bleiben) und prüfen, ob das Skript in den Systemeinstellungen unter *Fensterverwaltung → KWin-Skripte* geladen werden kann. Mit der entpackten Erweiterung ist das Repository nach `--update` schon auf dem neuen Stand; sobald `./install.sh` durchläuft, die Erweiterung in `chrome://extensions` neu laden.
+| Meldung | Was tun |
+| --- | --- |
+| `Es fehlen Programme, die install.sh braucht` | Die genannten Programme installieren. Bei Arch heißen die Pakete `coreutils`, `tar`, `curl`, `kpackage`, `kconfig` und `qt6-tools`. Statt `qdbus6` gehen auch `qdbus-qt6` (Fedora) oder `qdbus`. |
+| `Herunterladen fehlgeschlagen` | GitHub war nicht erreichbar. Später noch einmal versuchen. |
+| `Ungültiger Schlüssel` | Der Schlüssel war unvollständig. Den ganzen Befehl unter **Exportieren / Importieren → Schlüssel für install.sh** kopieren. |
+| `Could not connect to D-Bus server`, `Service 'org.kde.KWin' does not exist.` oder `Cannot find 'org.kde.kwin.Scripting.isScriptLoaded' …` | KWin ist nicht erreichbar, etwa über SSH. Den Befehl in einem Terminal in der Plasma-Sitzung ausführen. |
+| `KWin-Skript wurde nicht geladen` | Den Befehl erneut ausführen. Hilft das nicht, in den Systemeinstellungen unter *Fensterverwaltung → KWin-Skripte* prüfen, ob sich das Skript einschalten lässt. Es heißt dort „Helium Workspaces“. |
+
+Außer bei der letzten Meldung wurde noch nichts geändert.
 
 ## Tabs fehlen nach einem Neustart
 
-Zeigt die Workspace-Liste „… Tabs nicht wiederhergestellt“, konnte Helium diese Tabs nicht neu anlegen. **Erneut versuchen** wechselt in den Workspace und legt sie noch einmal an. Fehlen Tabs ohne diesen Hinweis, kurz warten. Die Zuordnung nach dem Start dauert bis zu 20 Sekunden.
+Erst 20 Sekunden warten, so lange braucht die Erweiterung, um alle Fenster zuzuordnen. Zeigt die Liste „… Tabs nicht wiederhergestellt“, auf **Erneut versuchen** klicken.
+
+Fehlen immer noch Tabs, bietet **Exportieren / Importieren → Importieren** die drei letzten Stände von vor einem Browserstart an.
+
+## Ein Tastenkürzel geht nicht
+
+Unter `chrome://extensions/shortcuts` festlegen. Der Browser vergibt die Standardkürzel nur beim Installieren und nur, wenn keine andere Erweiterung sie benutzt.
+
+Kommt der Tastendruck dort nicht an, fängt ihn ein Kurzbefehl von Plasma ab. Nachsehen in den Systemeinstellungen unter *Tastatur → Kurzbefehle*.
+
+## Die Erweiterung reagiert nicht
+
+In `chrome://extensions` den Schalter bei „Workspaces für KDE Plasma“ aus- und gleich wieder einschalten. Die Tabs bleiben geladen. Solange sie aus ist, sind die Ablagen in der Taskleiste zu sehen, lass sie offen.
+
+Hast du sie aus dem Repository geladen und sie ist ausgeschaltet, den **Entwicklermodus** einschalten und sie wieder aktivieren.
+
+Für einen Fehlerbericht die Meldungen kopieren, die mit `[workspaces]` beginnen. Sie stehen bei eingeschaltetem **Entwicklermodus** unter **Fehler** oder **Service Worker**.
 
 ## Nach einem Neustart ist die Erweiterung weg und Ablagen zeigen `ERR_BLOCKED_BY_CLIENT`
 
-Zeigt ein Fenster nach dem Start „jchklfejnmfphkbcpnhdejmeoncejjbe ist gesperrt – Diese Seite wurde von Helium blockiert“ und fehlt das Symbol der Erweiterung, hat Helium sie beim Start nicht geladen. Ursache ist ein Eintrag mit der alten ID aus der Zeit vor 0.3.0, der auf denselben Ordner zeigt (siehe [Umstieg auf die feste Erweiterungs-ID](./updating.de.md#einmalig-umstieg-auf-die-feste-erweiterungs-id-ab-version-030)). In `chrome://extensions` taucht keiner der beiden auf.
+Das betrifft nur entpackte Erweiterungen, die vor Version 0.3.0 installiert wurden. Ein Eintrag mit der alten ID verhindert, dass die Erweiterung lädt.
 
-1. Die Ablage-Fenster mit der Fehlerseite **nicht schließen**, ihre Tabs gehören zu den Workspaces.
+1. Die Fenster mit der Fehlerseite nicht schließen. Ihre Tabs gehören zu deinen Workspaces.
 2. Helium beenden.
-3. `./install.sh` im Repository-Ordner ausführen. Es meldet „Alte Einträge der Erweiterung entfernt“. Dafür braucht es `python3`. Läuft Helium noch, ändert es nichts und weist darauf hin.
-4. Helium starten. Die Erweiterung lädt wieder mit Workspaces, Sicherung und Schlüssel, die Ablagen werden wieder versteckt. Tastenkürzel des alten Eintrags wie <kbd>Alt</kbd>+<kbd>W</kbd> hat sie übernommen.
-
-## <kbd>Alt</kbd>+<kbd>W</kbd> öffnet die Workspace-Liste nicht
-
-Chromium vergibt die Tastenkürzel aus `manifest.json` nur beim Installieren oder Aktualisieren der Erweiterung, und nur, wenn sie frei sind. Beim Umstieg auf die feste ID (ab 0.3.0) hatte der alte Eintrag <kbd>Alt</kbd>+<kbd>W</kbd> und <kbd>Alt</kbd>+<kbd>Q</kbd> noch, die Erweiterung ging deshalb leer aus. Hat eine ältere Fassung von `install.sh` den alten Eintrag entfernt, sind die Kürzel seitdem frei, gehören aber niemandem. Ebenso beim Umstieg auf die Version aus dem Chrome Web Store, solange die entpackte noch installiert ist. Fehlt direkt nach dem Installieren ein Kürzel, weist das Popup einmal darauf hin, **Tastenkürzel festlegen** öffnet `chrome://extensions/shortcuts`.
-
-- Unter `chrome://extensions/shortcuts` bei „Workspaces für KDE Plasma“ die Kürzel selbst festlegen, oder
-- bei der entpackten Erweiterung in `chrome://extensions` bei „Workspaces für KDE Plasma“ auf **Neu laden** klicken. Helium vergibt dabei die freien Kürzel nach, die nicht von Hand geändert wurden.
-
-Bleibt ein Kürzel nach **Neu laden** leer, hat es eine andere Erweiterung. Unter `chrome://extensions/shortcuts` lässt es sich trotzdem setzen. Kommt es dort beim Eintippen nicht an oder reagiert es danach nicht, fängt es ein Kurzbefehl von Plasma ab (Systemeinstellungen → Tastatur → Kurzbefehle).
-
-## Die Erweiterung ist deaktiviert oder reagiert nicht
-
-Ist die Erweiterung in `chrome://extensions` ausgeschaltet, war meist der Entwicklermodus aus. Die Ablage-Fenster stehen dann in der Taskleiste. Den Entwicklermodus wieder einschalten, dann ist die Erweiterung wieder aktiv und markiert die Ablagen neu.
-
-Sonst bei „Workspaces für KDE Plasma“ auf **Fehler** oder auf **Service Worker** klicken. Meldungen der Erweiterung beginnen mit `[workspaces]`. Oft hilft **Neu laden**, die Tabs bleiben dabei erhalten.
+3. Im Repository-Ordner `./install.sh` ausführen. Es braucht dafür `python3` und meldet „Alte Einträge der Erweiterung entfernt“.
+4. Helium starten. Deine Workspaces sind wieder da.
