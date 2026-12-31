@@ -272,7 +272,10 @@ async function reconcile() {
 
   // Nach Browserstart oder Neuladen der Erweiterung ist storage.session leer: dann die
   // gesicherten Fenster-Einträge für 20 s zur Zuordnung wiederhergestellter Fenster nutzen.
-  let { entries, entriesUntil, browserStart } = await chrome.storage.session.get(['entries', 'entriesUntil', 'browserStart']);
+  // keepShown und closed (unten) gleich mitgelesen, bis dahin ändert sie nichts
+  const early = await chrome.storage.session.get(['entries', 'entriesUntil', 'browserStart', 'keepShown', 'closed']);
+  let { entries, entriesUntil, closed = [] } = early;
+  const { browserStart, keepShown } = early;
   if (entriesUntil === undefined) {
     entries = (await chrome.storage.local.get('backupWindows')).backupWindows || [];
     entriesUntil = Date.now() + 20000;
@@ -356,7 +359,6 @@ async function reconcile() {
   // Ohne Hauptfenster bleiben sie es, statt dass aus der veralteten Sicherung eins entsteht
   // und die Ablagen wieder versteckt (#290). Erst ein neues Fenster oder eine gelungene
   // Sicherung hebt das auf.
-  const { keepShown } = await chrome.storage.session.get('keepShown');
   const shown = keepShown && !mains.length;
   const foreign = [];
   for (const [id, w] of stash) {
@@ -391,7 +393,6 @@ async function reconcile() {
   if (!starting) entries = [];
   const fresh = mains.filter((w) => !s.windowWs[w.id]);
   const guessed = new Set();
-  let { closed = [] } = await chrome.storage.session.get('closed');
   if (fresh.length) {
     const pool = [...entries, ...closed];
     for (const [id, ws] of assignWindows(fresh, s, cfg, pool, guessed)) {

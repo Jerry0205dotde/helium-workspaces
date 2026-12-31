@@ -430,10 +430,10 @@ test('Abgleich: jede Fensterabfrage nur einmal, auch ohne angeheftete Ablage-Sei
     const n = counter(env.b);
     await act(env);
     await env.w.settle();
-    return { windowsGetAll: n('windows.getAll') };
+    return { windowsGetAll: n('windows.getAll'), sessionGet: n('storage.session.get') };
   };
-  // Davor 10, 4 und 5 × windows.getAll
-  within(await count(({ b }) => b.reloadExtension()), { windowsGetAll: 6 });
-  within(await count(({ b }) => (b.restart(), b.startWorker('startup'))), { windowsGetAll: 2 });
-  within(await count(({ w, ids }) => ok(w.request({ type: 'delete', wsId: ids.B }))), { windowsGetAll: 3 });
+  // Davor 10, 4 und 5 × windows.getAll sowie 25, 15 und 11 × storage.session.get
+  within(await count(({ b }) => b.reloadExtension()), { windowsGetAll: 6, sessionGet: 21 });
+  within(await count(({ b }) => (b.restart(), b.startWorker('startup'))), { windowsGetAll: 2, sessionGet: 13 });
+  within(await count(({ w, ids }) => ok(w.request({ type: 'delete', wsId: ids.B }))), { windowsGetAll: 3, sessionGet: 9 });
 });
