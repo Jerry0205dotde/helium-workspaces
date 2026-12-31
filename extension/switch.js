@@ -147,6 +147,9 @@ async function noteFailed(i, e) {
 async function resumeSwitch() {
   // Steht nichts an, wie meist, genügt ein Blick auf alle Vermerke zugleich
   const { local, session } = await getMarks();
+  // Eine Sicherung aus einer früheren Aktion fehlt noch, die Zähler wissen nach einem Neustart des
+  // Service Workers nichts davon: scopedSnapshot() sichert dann wieder alle Workspaces
+  if (session.backupError || session.snapshotDue) changes++;
   const due = [local.pendingDelete, session.pendingStart, local.pendingStart, local.pendingStash, local.pendingMove, session.pendingSwitch, local.pendingSwitch, local.pendingFeed, session.pendingRetry];
   if (!due.some(Boolean)) return false;
   // Was hier fortgesetzt wird, kennt der Hinweis eines folgenden Wechsels nicht
