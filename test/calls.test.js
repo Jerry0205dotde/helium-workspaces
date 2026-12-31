@@ -189,9 +189,13 @@ test('Neuer Tab, während eine Seite laufend ihre Adresse ändert: nach höchste
   assert.ok(saved().includes(url('a3')), 'neuer Tab nach 2,4 s nicht gesichert');
 });
 
-test('Adressänderungen in einer Ablage: die Fenster höchstens alle 2 s abgefragt (#347)', async () => {
+// Das Abbild enthält keine Ablagen. Nach einem Neustart des Service Workers ist es leer, die erste
+// Änderung füllt es (#347)
+for (const restart of [false, true]) test(`Adressänderungen in einer Ablage: ${restart ? 'nach einem Neustart des Service Workers eine' : 'keine'} Abfrage der Fenster (#347)`, async () => {
   const env = await setup({ workspaces: { A: ['a1'], B: ['b1', 'b2'] } });
-  const { b, w, ids } = env;
+  const { b, ids } = env;
+  if (restart) b.startWorker();
+  const { w } = env;
   await w.settle();
   const at = where(env, 'b1');
   assert.equal(at.stash, true, 'Testfehler: b1 liegt nicht in einer Ablage');
@@ -200,7 +204,7 @@ test('Adressänderungen in einer Ablage: die Fenster höchstens alle 2 s abgefra
     await b.chrome.tabs.update(at.tab.id, { url: url(`b1-${i}`) });
     await w.advance(120);
   }
-  within({ windowsGetAll: n('windows.getAll') }, { windowsGetAll: 2 });
+  within({ windowsGetAll: n('windows.getAll') }, { windowsGetAll: +restart });
   await w.advance(MIN);
   assert.ok(b.local.data.backup[ids.B].stash.some((e) => e.url === url('b1-19')), 'letzte Adresse nicht gesichert');
   assert.equal(backups(n), 1);

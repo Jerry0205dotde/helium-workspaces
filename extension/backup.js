@@ -84,8 +84,8 @@ function scheduleSnapshot(tab = null, winId = tab?.windowId ?? null) {
 // für die schon wartenden Adressänderungen.
 const URL_MAX = 15000;
 
-// Kennt das Abbild das Fenster nicht (etwa eine Ablage, oder nach einem Neustart des
-// Service Workers noch gar keins), frischt es auf, höchstens aber alle IMAGE_GAP ms
+// Kennt das Abbild das Fenster nicht (nach einem Neustart des Service Workers noch gar keins),
+// frischt es auf, höchstens aber alle IMAGE_GAP ms
 const IMAGE_GAP = 2000;
 let imageTimer = null;
 let imageAt = -Infinity;
@@ -108,7 +108,12 @@ function imageTab(tab) {
   const i = entry?.win.tabs.findIndex((t) => t.id === tab.id) ?? -1;
   // Ein neuer Tab, den die laufende Abfrage womöglich noch nicht kennt
   if (i < 0 && entry && imaging) imageAgain = true;
-  else if (i < 0) refreshImageSoon();
+  else if (i < 0) {
+    // Eine Ablage steht nie im Abbild, ihre Seiten stießen sonst alle IMAGE_GAP ms eine Abfrage
+    // an. Ein leeres füllt auch sie: Schließt das letzte Fenster ohne Abbild, bleiben die Ablagen offen.
+    if (!image.size) refreshImageSoon();
+    else stashWinIds.get().catch(() => null).then((ids) => ids?.has(String(tab.windowId)) || refreshImageSoon());
+  }
   else {
     // Ein neues Fensterobjekt: snapshot() rechnet womöglich noch mit dem bisherigen
     entry.win = { ...entry.win, tabs: entry.win.tabs.with(i, tab) };
