@@ -1201,7 +1201,7 @@ test('„Auf GitHub melden“ neben einem Fehler öffnet ein Issue mit der Meldu
     await page.dblclick('#error [data-focus=report]');
     const all = await opened(page);
     assert.equal(all.length, 1, 'Doppelklick öffnet nur ein Issue');
-    assert.match(all[0].get('body'), /> \[entfernt\] kaputt/);
+    assert.match(all[0].get('body'), /> \[entfernt\]\n/);
     assert.ok(!all[0].get('body').includes('Geheim'));
   } finally {
     await page.close();

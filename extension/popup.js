@@ -946,7 +946,7 @@ function start() {
 // Erst nach dem ersten Zustand, damit das Popup nicht langsamer öffnet. Nur hier, beim Öffnen:
 // Die Hintergrundlogik fragt native-host.sh nie von sich aus (#353)
 start().then(() =>
-  askKwin().then(
+  askKwin(true).then(
     (s) => {
       kwin = s;
       renderKwinHint();
