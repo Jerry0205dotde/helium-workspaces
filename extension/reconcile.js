@@ -203,11 +203,10 @@ async function stashesByTabs(unknown, cfg, stash, stashWins, mains) {
 // aktive in einem minimierten Fenster wie bei einer Ablage. Ist sie weder geladen noch aktiv,
 // ist sie nur eine Kopie aus Heliums Liste der Pins und wird danach geschlossen. shared: nur
 // Workspaces, deren angeheftete Ablage-Seite in mehreren Fenstern steht, wie es Helium macht.
-async function unpinMarks(shared) {
-  const wins = await chrome.windows.getAll({ populate: true, windowTypes: ['normal'] });
+// Die Fenster kommen aus dem scan() des Aufrufers.
+async function unpinMarks(shared, { stash, mains, dups }) {
   const pinned = new Map();
-  for (const w of wins) {
-    if (w.incognito !== INCOGNITO) continue;
+  for (const w of [...stash.values(), ...mains, ...dups]) {
     for (const t of w.tabs) {
       if (!t.pinned || !isStashTab(t)) continue;
       const ws = urlOf(t).split('#')[1];
@@ -235,7 +234,7 @@ async function unpinMarks(shared) {
 // snapshotDue, discarding), Kopien aus dem Aufbau nach dem Start noch offen sind, die Ablagen
 // nach einer gescheiterten Sicherung sichtbar sind oder zurückgestellte Tabs warten (#301).
 async function reconcileDue() {
-  const session = ['entriesUntil', 'snapshotDue', 'pendingSwitch', 'pendingStart', 'pendingRetry', 'startCopies', 'keepShown'];
+  const session = ['entriesUntil', 'snapshotDue', 'pendingSwitch', 'pendingStart', 'startCopies', 'keepShown'];
   const local = ['pendingSwitch', 'pendingStash', 'pendingMove', 'pendingFeed', 'pendingDelete', 'pendingStart', 'discarding', 'pinnedLater', 'hasLater'];
   const { entriesUntil, ...ses } = await chrome.storage.session.get(session);
   if (entriesUntil === undefined || Date.now() <= entriesUntil) return true;
@@ -250,6 +249,7 @@ async function reconcileDue() {
 }
 
 let resumeTries = 0;
+let resumeTriedAt = 0;
 
 async function reconcile() {
   let changed = false;
@@ -259,18 +259,25 @@ async function reconcile() {
     resumeTries = 0;
   } catch (err) {
     console.warn('[workspaces] Wechsel noch nicht abschließbar:', err);
+    resumeTriedAt = Date.now();
     if (++resumeTries < 20) scheduleReconcile();
     return; // Zuordnung stimmt noch nicht, z. B. würde repairFromBackup sonst Tabs doppelt anlegen
   }
   const cfg = await getConfig();
   const s = await sess();
-  // Vor dem Startfenster unten: Kopien von Helium sähen dort wie ein Startfenster aus
-  if (await unpinMarks(true)) changed = true;
   let { stash, mains, dups } = await scan();
+  // Vor dem Startfenster unten: Kopien von Helium sähen dort wie ein Startfenster aus
+  if (await unpinMarks(true, { stash, mains, dups })) {
+    ({ stash, mains, dups } = await scan());
+    changed = true;
+  }
 
   // Nach Browserstart oder Neuladen der Erweiterung ist storage.session leer: dann die
   // gesicherten Fenster-Einträge für 20 s zur Zuordnung wiederhergestellter Fenster nutzen.
-  let { entries, entriesUntil, browserStart } = await chrome.storage.session.get(['entries', 'entriesUntil', 'browserStart']);
+  // keepShown und closed (unten) gleich mitgelesen, bis dahin ändert sie nichts
+  const early = await chrome.storage.session.get(['entries', 'entriesUntil', 'browserStart', 'keepShown', 'closed']);
+  let { entries, entriesUntil, closed = [] } = early;
+  const { browserStart, keepShown } = early;
   if (entriesUntil === undefined) {
     entries = (await chrome.storage.local.get('backupWindows')).backupWindows || [];
     entriesUntil = Date.now() + 20000;
@@ -320,7 +327,7 @@ async function reconcile() {
     }
   }
 
-  if (await unpinMarks(false)) {
+  if (await unpinMarks(false, { stash, mains, dups })) {
     ({ stash, mains, dups } = await scan());
     changed = true;
   }
@@ -354,7 +361,6 @@ async function reconcile() {
   // Ohne Hauptfenster bleiben sie es, statt dass aus der veralteten Sicherung eins entsteht
   // und die Ablagen wieder versteckt (#290). Erst ein neues Fenster oder eine gelungene
   // Sicherung hebt das auf.
-  const { keepShown } = await chrome.storage.session.get('keepShown');
   const shown = keepShown && !mains.length;
   const foreign = [];
   for (const [id, w] of stash) {
@@ -389,7 +395,6 @@ async function reconcile() {
   if (!starting) entries = [];
   const fresh = mains.filter((w) => !s.windowWs[w.id]);
   const guessed = new Set();
-  let { closed = [] } = await chrome.storage.session.get('closed');
   if (fresh.length) {
     const pool = [...entries, ...closed];
     for (const [id, ws] of assignWindows(fresh, s, cfg, pool, guessed)) {
@@ -782,16 +787,26 @@ async function dropStartCopies(s, stash) {
 }
 
 async function onWindowRemoved(winId) {
-  const img = image.get(winId);
+  let img = image.get(winId);
   image.delete(winId);
   closing.delete(winId);
   const s = await sess();
-  const ws = s.windowWs[winId];
+  let ws = s.windowWs[winId];
   const pm = await getPendingMove();
   const pending = await getPending();
+  // Mitten in einem laufenden Wechsel geschlossen: Es gilt der Stand davor (before). Endete auch der
+  // Service Worker, gilt die Sicherung, wenn seither nachweislich nichts geschah (distrustPending)
+  const own = [pending?.windowId, pending?.swap?.into].includes(winId);
+  const mid =
+    own &&
+    (!!before || (!changes && !!pending.current && (await chrome.storage.local.get('pendingSwitch')).pendingSwitch?.current !== false));
+  if (mid) {
+    img = before && { ...before, groups: (await before.groups).map((g) => [g.id, g]) };
+    before = null;
+    ws ??= pending.to;
+  }
   if (
-    pending?.windowId === winId ||
-    pending?.swap?.into === winId ||
+    own ||
     pending?.swap?.spare === winId ||
     pm?.fromWindowId === winId ||
     pm?.targetWindowId === winId
@@ -811,9 +826,12 @@ async function onWindowRemoved(winId) {
   delete s.swappedTo[winId];
   for (const [k, v] of Object.entries(s.swappedTo)) if (v === winId) delete s.swappedTo[k];
   await saveSess(s);
-  const { stash, mains } = await scan();
-  // Mitten in einem Wechsel geschlossen, kennt das Abbild auch Tabs, die in einer Ablage liegen
-  if (img) {
+  const { stash, mains: open } = await scan();
+  // Ging mitten im Fenstertausch das alte Fenster zu, war es das sichtbare: Das neue zählt nicht
+  const into = mid && open.find((w) => w.id === pending.swap?.into);
+  const mains = open.filter((w) => w !== into);
+  // Das Abbild kennt womöglich noch Tabs, die inzwischen in einer Ablage liegen
+  if (img && !mid) {
     const alive = new Set([...stash.values(), ...mains].flatMap((w) => w.tabs.map((t) => t.id)));
     img.win = { ...img.win, tabs: img.win.tabs.filter((t) => !alive.has(t.id)) };
   }
@@ -837,13 +855,14 @@ async function onWindowRemoved(winId) {
     // Die Zähler gelten nur seit dem Start des Service Workers. Scheiterte die Sicherung davor
     // oder steht sie aus, weiß das nur noch storage.session (#343).
     const { backupError, snapshotDue } = await chrome.storage.session.get(['backupError', 'snapshotDue']);
-    if (changes > savedChanges || backupError || snapshotDue) {
+    if (own || changes > savedChanges || backupError || snapshotDue) {
       // Sichert snapshot() wegen eines unterbrochenen Ablaufs nichts, gilt das wie ein Fehler,
-      // ebenso ein fehlendes Abbild
-      const saved = img && await snapshot({ ...img, ws }).catch((e) => {
+      // ebenso ein fehlendes Abbild. Mitten im Wechsel gilt dann die Sicherung davor, wenn sie
+      // aktuell war.
+      const saved = (img && await snapshot({ ws, ...img }).catch((e) => {
         console.warn('[workspaces] Sicherung beim Schließen, Ablagen bleiben offen', e);
         return false;
-      });
+      })) || (mid && pending.current);
       if (!saved) {
         // Ohne Sicherung gingen die Tabs der Ablagen verloren. Sie bleiben deshalb offen
         // und verlieren den Schlüssel im Titel, damit das KWin-Skript sie wieder in die
@@ -853,14 +872,20 @@ async function onWindowRemoved(winId) {
           const st = w.tabs.find(isStashTab);
           await chrome.tabs.update(st.id, { url: `${STASH_PAGE}?${SHOWN}#${id}` }).catch(() => {});
         }
+        // Was die Ablagen gegenüber der Sicherung nicht mehr haben, kommt zurück. Gelingt das
+        // Speichern nicht, bleibt der Vermerk, und die nächste Sicherung überschreibt nichts
+        if (mid) await keepMissing(pending).then(() => setPending(null)).catch((e) => console.warn('[workspaces] Wechsel beim Schließen', e));
         return;
+      }
+      if (mid) {
+        await chrome.storage.local.set({ lastWs: pending.to }).then(() => setPending(null)).catch((e) => console.warn('[workspaces] Wechsel beim Schließen', e));
       }
     }
     // Chromium stellt beim nächsten Start nur das zuletzt geschlossene Fenster samt Verlauf
     // wieder her, die anderen Workspaces kommen aus der Sicherung. Zuletzt deshalb die
     // Ablage des davor gezeigten Workspace schließen, sonst die mit den meisten Tabs.
     const rank = (w) => stashTabsOf(w).length * (stash.get(prev) === w ? 1e9 : 1);
-    const order = [...stash.values()].sort((a, b) => rank(a) - rank(b));
+    const order = [...stash.values(), ...(into ? [into] : [])].sort((a, b) => rank(a) - rank(b));
     // Die übrigen Ablagen kommen beim Wechseln aus der Sicherung, ihre Gruppen werden
     // aufgehoben (#218). Die zuletzt geschlossene behält sie: Hebt man sie auf, verliert
     // Chromium sie beim Wiederherstellen je nach Zeitpunkt mit.
@@ -870,9 +895,26 @@ async function onWindowRemoved(winId) {
     }
     return;
   }
-  // Ein Fenster von mehreren wurde geschlossen: seine Tabs sind bewusst weg, „Rückgängig“ im
-  // Popup holt sie bis zum Browserstart zurück (#395)
-  if (!mains.some((w) => s.windowWs[w.id] === ws)) {
+  if (mid) {
+    // Beide Workspaces behalten alle Tabs: erst den Stand davor sichern, dann die mit dem Fenster
+    // geschlossenen neu anlegen. Scheitert das Sichern, holt sie wenigstens „Rückgängig“ zurück
+    if (img) {
+      await snapshot({ ws, ...img }).catch(async (e) => {
+        console.warn('[workspaces] Sicherung beim Schließen', e);
+        await keepClosedWs(ws, { ...img, groups: new Map(img.groups) }, s.lastTab[ws], stash.get(ws));
+      });
+    }
+    if (into) {
+      s.windowWs[into.id] = pending.to;
+      await saveSess(s);
+      await chrome.tabs.remove(pending.swap.stFrom).catch(() => {});
+      await chrome.windows.update(into.id, { state: pending.swap.state, focused: true }).catch(() => {});
+    }
+    await keepMissing(pending);
+    await setPending(null);
+  } else if (!mains.some((w) => s.windowWs[w.id] === ws)) {
+    // Ein Fenster von mehreren wurde geschlossen: seine Tabs sind bewusst weg, „Rückgängig“ im
+    // Popup holt sie bis zum Browserstart zurück (#395)
     await keepClosedWs(ws, img, s.lastTab[ws], stash.get(ws));
     if (!stash.has(ws)) await clearBackup(ws);
   }

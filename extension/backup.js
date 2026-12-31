@@ -118,11 +118,18 @@ function imageTab(tab) {
 }
 
 // Hat die Aktion den Stand inzwischen selbst gesichert, schreibt die verzögerte Sicherung
-// ihn nicht noch einmal
+// ihn nicht noch einmal. Sichert sie nichts, ist eine Aktion abgebrochen: Der Abgleich führt sie zu
+// Ende und sichert dann, sonst bliebe die Sicherung stehen
 function snapshotSoon(tab = null) {
   if (tab) imageTab(tab);
   else refreshImageNow();
-  debounce('snapshot', 300, () => changes > savedChanges && snapshot().finally(checkSession), tab ? URL_MAX : 2000);
+  debounce('snapshot', 300, async () => {
+    if (changes <= savedChanges) return;
+    // Der Abgleich löst selbst wieder Tab-Ereignisse aus: Nach 20 Fehlschlägen höchstens jede Minute
+    if (await snapshot().finally(checkSession)) return;
+    // Einen schon anstehenden Abgleich nicht hinausschieben
+    if (!due.reconcile && (resumeTries < 20 || Date.now() - resumeTriedAt > 60000)) scheduleReconcile();
+  }, tab ? URL_MAX : 2000);
 }
 
 // Nach moving(fn, true) und dem snapshot() danach (saved: dessen Ergebnis). Hat er gesichert,
@@ -263,7 +270,8 @@ async function noteStashes(stash) {
 
 // Sichert den Inhalt aller Workspaces, falls ein Fenster verloren geht
 // (z. B. wenn das Hauptfenster per X geschlossen wird). gone: das gerade geschlossene
-// letzte Hauptfenster aus dem Abbild ({ win, groups, ws }), das noch mitgesichert wird.
+// letzte Hauptfenster aus dem Abbild ({ win, groups, ws }), das noch mitgesichert wird, oder
+// der Stand vor einem Wechsel, der noch vermerkt ist (before mit stash, switch.js).
 // Gibt zurück, ob gesichert wurde; scheitert das Speichern, wirft es.
 async function snapshot(gone) {
   // Wechsel, Tab-Transfer, Aufbau einer Ablage, Löschen (deleteWs), Nachlegen (feedInto)
@@ -277,28 +285,36 @@ async function snapshot(gone) {
     scan(),
     chrome.tabGroups.query({}),
   ]);
-  if (session.pendingSwitch || local.pendingSwitch || local.pendingStash || local.pendingMove) return false;
-  if (local.pendingDelete || local.pendingFeed || session.pendingStart || local.pendingStart) return false;
+  if (((session.pendingSwitch || local.pendingSwitch) && !gone?.stash) || local.pendingStash || local.pendingMove) return false;
+  // Schließt das letzte Fenster beim Nachlegen (gone), stehen dessen Einträge noch in later: Ein
+  // schon angelegter Tab kommt dann höchstens doppelt
+  if (local.pendingDelete || (local.pendingFeed && !gone) || session.pendingStart || local.pendingStart) return false;
   const { discarding } = local;
   const cfg = await getConfig(local);
   const s = await sess(session);
   // Ein schließendes Fenster verliert seine Tabs einzeln: stattdessen sein Abbild sichern
-  const mains = live.map((w) => (isClosing(w.id) && image.get(w.id)?.win) || w);
+  let mains = live.map((w) => (isClosing(w.id) && image.get(w.id)?.win) || w);
   const imageGroups = live.filter((w) => isClosing(w.id)).flatMap((w) => [...(image.get(w.id)?.groups || [])]);
   if (gone) {
-    mains.push(gone.win);
+    // Nach einem Fenstertausch kann ein Fenster aus dem Stand davor noch offen sein
+    const old = [gone.win, ...(gone.stash || []).map(([, w]) => w)].map((w) => w?.id);
+    mains = [...mains.filter((w) => !old.includes(w.id)), gone.win];
     s.windowWs[gone.win.id] = gone.ws;
+    for (const [ws, w] of gone.stash || []) w ? stash.set(ws, w) : stash.delete(ws);
   }
   // Ohne (zugeordnete) Hauptfenster ist der Zustand im Übergang (Start, Beenden,
-  // neues Fenster): alte Sicherung behalten, reconcile sichert danach.
-  if (!mains.length || mains.some((w) => !s.windowWs[w.id])) return false;
+  // neues Fenster): alte Sicherung behalten, reconcile sichert danach. Ebenso, wenn ein
+  // schließendes Fenster kein Abbild hat: Ihm fehlen womöglich schon Tabs.
+  if (!mains.length || mains.some((w) => !s.windowWs[w.id] || (isClosing(w.id) && !image.has(w.id) && w !== gone?.win))) return false;
   if (!gone) {
     remember(live, groupList, true);
     // Seit scan() eingetroffene Adressänderungen (imageTab) nicht mit live überschreiben
     if (changes > at) refreshImageNow();
   }
   const backup = local.backup || {};
-  const groups = new Map([...(gone?.groups || []), ...imageGroups, ...groupList.map((g) => [g.id, g])]);
+  // Schloss das Fenster schon, bevor der Wechsel seine Gruppen kannte, nennt sie die alte Sicherung
+  const savedGroups = !gone?.stash ? [] : Object.values(backup).flatMap(savedOf).filter((e) => e.g).map((e) => [Number(e.g), { title: e.gt, color: e.gc, collapsed: e.gx }]);
+  const groups = new Map([...savedGroups, ...(gone?.groups || []), ...imageGroups, ...groupList.map((g) => [g.id, g])]);
 
   for (const ws of cfg.workspaces) {
     const { sw, showing } = windowsOf(ws.id, s, stash, mains);
