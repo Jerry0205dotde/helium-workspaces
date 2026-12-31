@@ -712,6 +712,7 @@ function reorder(ids, focus) {
 
 async function switchTo(id) {
   if (busy) return;
+  early.length = 0;
   // Beim eigenen Workspace nur, wenn seine Ablage Tabs hat, die hier fehlen (#382)
   if (id === state.current && !state.workspaces.find((w) => w.id === id)?.stashed) {
     if (await flush()) window.close();
@@ -883,10 +884,17 @@ showKey(document.getElementById('key-value'), document.getElementById('key-copy'
 const early = [];
 const isFind = (e) => e.key === 'f' && e.ctrlKey && !e.altKey;
 function replay(e) {
-  const free = document.activeElement.dispatchEvent(new KeyboardEvent('keydown', e));
-  if (!free || document.activeElement !== searchEl || e.key.length > 1 || e.altKey || e.ctrlKey || e.metaKey) return;
-  // Text fügt nur der Browser selbst ein, und nur bei einer echten Taste
-  searchEl.setRangeText(e.key, searchEl.selectionStart, searchEl.selectionEnd, 'end');
+  const at = document.activeElement;
+  const free = at.dispatchEvent(new KeyboardEvent('keydown', e));
+  // Löst etwas aus: Was danach getippt wurde, verfällt (auch in switchTo)
+  if (e.key === 'Enter' && (!free || at.matches('button'))) early.length = 0;
+  if (!free || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+  // Knöpfe drücken und Text ändern kann nur eine echte Taste
+  if (e.key === 'Enter' && at.matches('button')) return at.click();
+  const back = e.key === 'Backspace';
+  if (document.activeElement !== searchEl || !(back || e.key.length === 1)) return;
+  const { selectionStart: from, selectionEnd: to } = searchEl;
+  searchEl.setRangeText(back ? '' : e.key, back && from === to ? Math.max(0, from - 1) : from, to, 'end');
   search();
 }
 
@@ -944,6 +952,7 @@ function moveSelection(e) {
 
 // Danach in Sicht: Der aktuelle Workspace kann bei vielen weiter unten stehen
 function start() {
+  early.length = 0;
   return run(tr('loading'), tr('loadFailed'), async () => {
     if (windowId === undefined) {
       // Eine Abfrage statt erst des Fensters, dann seiner Tabs (#305): Markiert ist immer
@@ -955,12 +964,11 @@ function start() {
       if (tab) marked = tabs.length;
     }
   }).then((ok) => {
-    const keys = early.splice(0);
     if (!ok) return void (mainView.style.minHeight = '');
     // Schon getippt, bevor der erste Zustand da war
     if (searchEl.value) search();
     else listEl.querySelector('li.current')?.scrollIntoView({ block: 'nearest' });
-    keys.forEach(replay);
+    while (early.length) replay(early.shift());
   });
 }
 

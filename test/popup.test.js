@@ -1015,6 +1015,11 @@ test('Früh Getipptes wirkt, sobald die Liste da ist, wie danach getippt', { ski
     await page.press('2');
     assert.equal((await query())[0], 'b 12', 'weiter getippt hängt an');
 
+    answer = await reopen(page);
+    for (const k of ['b', 'a', 'Backspace', ' ']) await key(k);
+    await answer();
+    assert.deepEqual(await query(), ['b ', 'B 1'], 'Backspace löscht');
+
     // / und Strg+F springen nur ins Feld
     for (const k of [['/'], ['f', 2]]) {
       answer = await reopen(page);
@@ -1034,11 +1039,17 @@ test('Früh Getipptes wirkt, sobald die Liste da ist, wie danach getippt', { ski
     assert.deepEqual(await query(), ['', 'A', 'B 1']);
 
     // Die eigene Taste wechselt
-    answer = await reopen(page);
-    await key('2');
-    await answer();
-    assert.equal(env.b.session.data.windowWs[env.win], env.ids['B 1']);
-    assert.equal(await page.closed(), true);
+    // Die Pfeiltaste wählt, Enter öffnet. Was nach beidem kommt, sucht nicht mehr
+    for (const [keys, name] of [[['2', 'x'], 'B 1'], [['ArrowDown', 'Enter', 'x'], 'A'], [['b', 'Enter', 'x'], 'B 1']]) {
+      answer = await reopen(page);
+      const from = page.sent.length;
+      for (const k of keys) await key(k);
+      await answer();
+      assert.equal(env.b.session.data.windowWs[env.win], env.ids[name], keys.join(' '));
+      assert.equal(await page.closed(), true);
+      assert.doesNotMatch((await query())[0], /x/);
+      if (keys[0] !== 'b') assert.equal(page.sent.slice(from).some((m) => m.type === 'tabs'), false);
+    }
   } finally {
     await page.close();
   }
