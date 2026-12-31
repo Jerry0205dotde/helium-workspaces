@@ -998,6 +998,52 @@ async function reopen(page) {
   return answer;
 }
 
+test('Früh Getipptes wirkt, sobald die Liste da ist, wie danach getippt', { skip }, async () => {
+  const env = await setup({ workspaces: { A: ['a1'], 'B 1': ['b1'] } });
+  await env.w.request({ type: 'wsKeys', on: true });
+  await env.w.request({ type: 'update', wsId: env.ids['B 1'], patch: { key: '2' } });
+  const page = await browser.open('popup.html', env);
+  // press() wartet, bis die Seite ruht, hier lädt sie aber noch
+  const key = (k, modifiers = 0) => page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, modifiers, ...(k.length === 1 && !modifiers && { text: k }) });
+  const query = () => page.eval(`[document.getElementById('search').value, ...[...document.querySelectorAll('#list .name')].map((n) => n.textContent)]`);
+  try {
+    let answer = await reopen(page);
+    for (const k of ['b', ' ', '1']) await key(k);
+    await answer();
+    assert.deepEqual(await query(), ['b 1', 'B 1'], 'sucht');
+    assert.equal(await page.focused(), 'search');
+    await page.press('2');
+    assert.equal((await query())[0], 'b 12', 'weiter getippt hängt an');
+
+    // / und Strg+F springen nur ins Feld
+    for (const k of [['/'], ['f', 2]]) {
+      answer = await reopen(page);
+      await key(...k);
+      await answer();
+      assert.deepEqual(await query(), ['', 'A', 'B 1']);
+      assert.equal(await page.focused(), 'search');
+    }
+
+    // Nach einem Fehler spielt „Neu laden“ nichts Altes nach
+    answer = await reopen(page);
+    await key('b');
+    await answer(true);
+    await key('b');
+    delete page.overrides.state;
+    await page.click('#error .btn');
+    assert.deepEqual(await query(), ['', 'A', 'B 1']);
+
+    // Die eigene Taste wechselt
+    answer = await reopen(page);
+    await key('2');
+    await answer();
+    assert.equal(env.b.session.data.windowWs[env.win], env.ids['B 1']);
+    assert.equal(await page.closed(), true);
+  } finally {
+    await page.close();
+  }
+});
+
 test('Beim Öffnen ist das Popup gleich so hoch wie beim letzten Mal, aber nur bis der Zustand da ist oder scheitert', { skip }, async () => {
   const env = await setup({ workspaces: { A: ['a1'], B: ['b1'], C: ['c1'] } });
   env.b.installHost();

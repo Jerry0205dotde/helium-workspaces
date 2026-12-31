@@ -879,7 +879,22 @@ showKey(document.getElementById('key-value'), document.getElementById('key-copy'
   if (state) renderSetupHint();
 });
 
+// Tasten, die kommen, während der erste Zustand noch lädt. Sie wirken danach, als wären sie erst dann gedrückt
+const early = [];
+const isFind = (e) => e.key === 'f' && e.ctrlKey && !e.altKey;
+function replay(e) {
+  const free = document.activeElement.dispatchEvent(new KeyboardEvent('keydown', e));
+  if (!free || document.activeElement !== searchEl || e.key.length > 1 || e.altKey || e.ctrlKey || e.metaKey) return;
+  // Text fügt nur der Browser selbst ein, und nur bei einer echten Taste
+  searchEl.setRangeText(e.key, searchEl.selectionStart, searchEl.selectionEnd, 'end');
+  search();
+}
+
 document.addEventListener('keydown', (e) => {
+  if (!state && busy) {
+    early.push(e);
+    if (isFind(e)) e.preventDefault();
+  }
   if (!state || e.defaultPrevented) return;
   if (e.key === 'Escape') {
     // Erst die Einstellungen, den Editor oder die Suche verlassen, dann schließt Escape das Popup
@@ -893,7 +908,7 @@ document.addEventListener('keydown', (e) => {
     return e.preventDefault();
   }
   if (!settingsView.hidden) return;
-  if ((e.key === 'f' && e.ctrlKey && !e.altKey) || (e.key === '/' && !e.target.closest('input, .editor'))) {
+  if (isFind(e) || (e.key === '/' && !e.target.closest('input, .editor'))) {
     e.preventDefault();
     return searchEl.select();
   }
@@ -940,10 +955,12 @@ function start() {
       if (tab) marked = tabs.length;
     }
   }).then((ok) => {
+    const keys = early.splice(0);
     if (!ok) return void (mainView.style.minHeight = '');
     // Schon getippt, bevor der erste Zustand da war
     if (searchEl.value) search();
     else listEl.querySelector('li.current')?.scrollIntoView({ block: 'nearest' });
+    keys.forEach(replay);
   });
 }
 
