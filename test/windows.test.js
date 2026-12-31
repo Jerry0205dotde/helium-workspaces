@@ -999,13 +999,6 @@ async function closeEverywhere(make, spec, { kill = false, others = false } = {}
   assert.deepEqual(failures, []);
 }
 
-const LONG = Object.fromEntries(['a', 'b'].map((p) => [p.toUpperCase(), Array.from({ length: 16 }, (_, i) => `${p}${i}`)]));
-const swapping = async (spec) => {
-  const env = await setup({ workspaces: spec });
-  env.b.enableKwin();
-  await env.w.settle();
-  return env;
-};
 // B gibt es nur in der Sicherung
 const onlyShown = async () => {
   const env = await setup(SPEC);
@@ -1027,7 +1020,6 @@ const twoWindows = (name) => async () => {
 for (const [name, make, spec, others] of [
   ['letztes Fenster', () => setup(SPEC), ALL],
   ['letztes Fenster, Ziel aus der Sicherung', onlyShown, ALL],
-  ['letztes Fenster, Fenstertausch', () => swapping(LONG), LONG],
   ['eins von zwei, das andere zeigt denselben Workspace', twoWindows('A'), SPEC.workspaces, true],
   ['eins von zwei, das andere zeigt einen dritten', twoWindows('C'), SPEC.workspaces, true],
 ]) {

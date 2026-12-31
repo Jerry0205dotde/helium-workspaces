@@ -51,7 +51,6 @@ chrome.windows.onFocusChanged.addListener((winId) => {
   if (winId === chrome.windows.WINDOW_ID_NONE) return;
   serial(async () => {
     try {
-      await onSwapFocused(winId);
       const { windowWs, lastMain } = await chrome.storage.session.get(['windowWs', 'lastMain']);
       const ws = windowWs?.[winId];
       if (!ws) return;

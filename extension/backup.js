@@ -84,8 +84,8 @@ function scheduleSnapshot(tab = null, winId = tab?.windowId ?? null) {
 // für die schon wartenden Adressänderungen.
 const URL_MAX = 15000;
 
-// Kennt das Abbild das Fenster nicht (etwa eine Ablage, oder nach einem Neustart des
-// Service Workers noch gar keins), frischt es auf, höchstens aber alle IMAGE_GAP ms
+// Kennt das Abbild das Fenster nicht (nach einem Neustart des Service Workers noch gar keins),
+// frischt es auf, höchstens aber alle IMAGE_GAP ms
 const IMAGE_GAP = 2000;
 let imageTimer = null;
 let imageAt = -Infinity;
@@ -108,7 +108,12 @@ function imageTab(tab) {
   const i = entry?.win.tabs.findIndex((t) => t.id === tab.id) ?? -1;
   // Ein neuer Tab, den die laufende Abfrage womöglich noch nicht kennt
   if (i < 0 && entry && imaging) imageAgain = true;
-  else if (i < 0) refreshImageSoon();
+  else if (i < 0) {
+    // Eine Ablage steht nie im Abbild, ihre Seiten stießen sonst alle IMAGE_GAP ms eine Abfrage
+    // an. Ein leeres füllt auch sie: Schließt das letzte Fenster ohne Abbild, bleiben die Ablagen offen.
+    if (!image.size) refreshImageSoon();
+    else stashWinIds.get().catch(() => null).then((ids) => ids?.has(String(tab.windowId)) || refreshImageSoon());
+  }
   else {
     // Ein neues Fensterobjekt: snapshot() rechnet womöglich noch mit dem bisherigen
     entry.win = { ...entry.win, tabs: entry.win.tabs.with(i, tab) };
@@ -296,9 +301,7 @@ async function snapshot(gone) {
   let mains = live.map((w) => (isClosing(w.id) && image.get(w.id)?.win) || w);
   const imageGroups = live.filter((w) => isClosing(w.id)).flatMap((w) => [...(image.get(w.id)?.groups || [])]);
   if (gone) {
-    // Nach einem Fenstertausch kann ein Fenster aus dem Stand davor noch offen sein
-    const old = [gone.win, ...(gone.stash || []).map(([, w]) => w)].map((w) => w?.id);
-    mains = [...mains.filter((w) => !old.includes(w.id)), gone.win];
+    mains = [...mains.filter((w) => w.id !== gone.win.id), gone.win];
     s.windowWs[gone.win.id] = gone.ws;
     for (const [ws, w] of gone.stash || []) w ? stash.set(ws, w) : stash.delete(ws);
   }
@@ -351,7 +354,7 @@ async function snapshot(gone) {
   for (let i = closedTabs.length - 1; i >= 0; i--) if (closedTabs[i].at <= savedChanges) closedTabs.splice(i, 1);
   // Während des Speicherns geschlossen: die Sicherung enthält ihn mit dieser Adresse
   for (const c of closedTabs) if (savedUrls.has(c.tabId)) c.url = savedUrls.get(c.tabId);
-  await removeSession(['backupError', 'snapshotDue', 'keepShown']);
+  await chrome.storage.session.remove(['backupError', 'snapshotDue', 'keepShown']);
   return true;
 }
 
@@ -360,11 +363,11 @@ async function snapshot(gone) {
 // noch ungesicherte Änderungen aus anderen Fenstern aus, zeigt ein weiteres Hauptfenster einen
 // der beiden Workspaces oder greift eine Schutzbedingung, fällt sie auf snapshot() zurück.
 async function scopedSnapshot(scope) {
-  const { from, to, mainWin, fromStashWin, toStashWin, oldMainId, groups, startAt = changes, at = changes } = scope;
+  const { from, to, mainWin, fromStashWin, toStashWin, groups, startAt = changes, at = changes } = scope;
   const { local, session } = await getMarks();
   if (session.pendingSwitch || local.pendingSwitch || local.pendingStash || local.pendingMove) return false;
   if (local.pendingDelete || local.pendingFeed || session.pendingStart || local.pendingStart) return false;
-  const scopedWins = new Set([mainWin?.id, fromStashWin?.id, toStashWin?.id, oldMainId].filter((x) => x !== undefined));
+  const scopedWins = new Set([mainWin?.id, fromStashWin?.id, toStashWin?.id].filter((x) => x !== undefined));
   if (
     local.discarding !== undefined ||
     !mainWin?.tabs?.length ||
@@ -380,13 +383,11 @@ async function scopedSnapshot(scope) {
   const mainIds = Object.keys(s.windowWs).map(Number);
   if (mainIds.some((id) => id !== mainWin.id && (s.windowWs[id] === from || s.windowWs[id] === to))) return snapshot();
 
-  if (oldMainId !== undefined && oldMainId !== mainWin.id) image.delete(oldMainId);
-  const groupList = groups;
-  knownGroups = [...knownGroups.filter((g) => g.windowId !== mainWin.id && g.windowId !== oldMainId), ...groupList.filter((g) => g.windowId === mainWin.id)];
-  remember([mainWin], groupList);
+  knownGroups = [...knownGroups.filter((g) => g.windowId !== mainWin.id), ...groups.filter((g) => g.windowId === mainWin.id)];
+  remember([mainWin], groups);
   const [{ backup }, { stashWins, backupWindows }] = await Promise.all([getBackup(), getStashMeta()]);
   if (mainIds.some((id) => id !== mainWin.id && !backupWindows.some((e) => e.id === id))) return snapshot();
-  const groupMap = new Map(groupList.map((g) => [g.id, g]));
+  const groupMap = new Map(groups.map((g) => [g.id, g]));
 
   if (fromStashWin) backup[from] = backupOf(fromStashWin, [], groupMap, s.lastTab[from], backup[from]);
   backup[to] = backupOf(toStashWin || null, [mainWin], groupMap, s.lastTab[to], backup[to]);
@@ -394,11 +395,10 @@ async function scopedSnapshot(scope) {
     if (!cfg.workspaces.some((w) => w.id === k)) delete backup[k];
   }
 
-  if (oldMainId !== undefined && oldMainId !== mainWin.id) delete stashWins[mainWin.id];
   if (fromStashWin) stashWins[fromStashWin.id] = { ws: from, tabs: stashTabsOf(fromStashWin).map((t) => t.id) };
   if (toStashWin) stashWins[toStashWin.id] = { ws: to, tabs: stashTabsOf(toStashWin).map((t) => t.id) };
 
-  const wins = backupWindows.filter((e) => e.id !== mainWin.id && e.id !== oldMainId);
+  const wins = backupWindows.filter((e) => e.id !== mainWin.id);
   wins.push({ id: mainWin.id, ws: to, urls: movableTabsOf(mainWin).map(urlOf) });
 
   const item = {
@@ -424,7 +424,7 @@ async function scopedSnapshot(scope) {
     if (closedTabs[i].at <= savedChanges && scopedWins.has(closedTabs[i].windowId)) closedTabs.splice(i, 1);
   }
   for (const c of closedTabs) if (savedUrls.has(c.tabId)) c.url = savedUrls.get(c.tabId);
-  await removeSession(['backupError', 'snapshotDue', 'keepShown']);
+  await chrome.storage.session.remove(['backupError', 'snapshotDue', 'keepShown']);
   return true;
 }
 

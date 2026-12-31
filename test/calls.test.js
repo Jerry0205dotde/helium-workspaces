@@ -189,9 +189,13 @@ test('Neuer Tab, während eine Seite laufend ihre Adresse ändert: nach höchste
   assert.ok(saved().includes(url('a3')), 'neuer Tab nach 2,4 s nicht gesichert');
 });
 
-test('Adressänderungen in einer Ablage: die Fenster höchstens alle 2 s abgefragt (#347)', async () => {
+// Das Abbild enthält keine Ablagen. Nach einem Neustart des Service Workers ist es leer, die erste
+// Änderung füllt es (#347)
+for (const restart of [false, true]) test(`Adressänderungen in einer Ablage: ${restart ? 'nach einem Neustart des Service Workers eine' : 'keine'} Abfrage der Fenster (#347)`, async () => {
   const env = await setup({ workspaces: { A: ['a1'], B: ['b1', 'b2'] } });
-  const { b, w, ids } = env;
+  const { b, ids } = env;
+  if (restart) b.startWorker();
+  const { w } = env;
   await w.settle();
   const at = where(env, 'b1');
   assert.equal(at.stash, true, 'Testfehler: b1 liegt nicht in einer Ablage');
@@ -200,7 +204,7 @@ test('Adressänderungen in einer Ablage: die Fenster höchstens alle 2 s abgefra
     await b.chrome.tabs.update(at.tab.id, { url: url(`b1-${i}`) });
     await w.advance(120);
   }
-  within({ windowsGetAll: n('windows.getAll') }, { windowsGetAll: 2 });
+  within({ windowsGetAll: n('windows.getAll') }, { windowsGetAll: +restart });
   await w.advance(MIN);
   assert.ok(b.local.data.backup[ids.B].stash.some((e) => e.url === url('b1-19')), 'letzte Adresse nicht gesichert');
   assert.equal(backups(n), 1);
@@ -390,37 +394,6 @@ test('Entlade-Wecker ohne Fälliges: kein Lauf, bis die erste Ablage fällig ist
     discard: n('tabs.discard'),
   };
   within(counts, { windowsGetAll: 0, sessionGet: 0, sessionSet: 0, localGet: 0, localSet: 0, discard: 0 });
-});
-
-test('Fenstertausch (KWin Wayland, geteilte Pins): 0 windows.getAll, höchstens 2 tabs.move, 0 tabGroups.move (#306)', async () => {
-  const N = 20;
-  const spec = {
-    pinned: ['p1', 'p2'],
-    workspaces: {
-      A: [...many('a', N - 2), { url: 'ag1', group: 'G1', color: 'blue' }, { url: 'ag2', group: 'G1', color: 'blue' }],
-      B: [...many('b', N - 2), { url: 'bg1', group: 'G2', color: 'red' }, { url: 'bg2', group: 'G2', color: 'red' }],
-    },
-  };
-  const env = await setup(spec, { sharedPins: true });
-  const { b, w, ids } = env;
-  b.enableKwin();
-  await w.settle();
-  const main1 = b.mains()[0].id;
-  const n = counter(b);
-  await ok(w.request({ type: 'switch', windowId: main1, wsId: ids.B }));
-  await w.settle();
-  const main2 = b.mains()[0].id;
-  assert.notEqual(main2, main1, 'Fenstertausch hat stattgefunden');
-  check(env, { ...spec.workspaces, pinned: spec.pinned });
-  within(
-    {
-      windowsGetAll: n('windows.getAll'),
-      tabsMove: n('tabs.move'),
-      tabGroupsMove: n('tabGroups.move'),
-      backups: backups(n),
-    },
-    { windowsGetAll: 0, tabsMove: 2, tabGroupsMove: 0, backups: 1 },
-  );
 });
 
 test('Abgleich: jede Fensterabfrage nur einmal, auch ohne angeheftete Ablage-Seite', async () => {

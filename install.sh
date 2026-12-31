@@ -439,7 +439,7 @@ if [ -n "$UNINSTALL" ]; then
   for entry in "${BROWSER_DIRS[@]}"; do rm -f "$(host_manifest "$entry")"; done
   # Host, KWin-Paket und Merkzettel für die Starteinstellung, die Sicherungen bleiben. Ein
   # wartender Helfer (--watch-prefs) sieht danach nichts mehr zu tun und beendet sich.
-  rm -rf "$APP" "$PENDING_FILE" "$DONE"
+  rm -rf "$APP" "$APP".new.* "$APP".old.* "$PENDING_FILE" "$DONE"
   t "KWin-Skript entfernt." "KWin script removed."
   exit 0
 fi
@@ -472,16 +472,33 @@ fi
 # daneben aufbauen, dann tauschen: Ein laufender native-host.sh liest weiter aus der alten
 # Datei, die nach mv nur ihren Namen verliert. Läuft install.sh schon von dort, bleibt alles.
 if [ "$(cd -P "$DIR" && pwd)" != "$(mkdir -p "$APP" && cd -P "$APP" && pwd)" ]; then
-  # Eigene Namen je Lauf, falls zwei install.sh zugleich laufen; scheitert der Tausch, kommt
-  # der alte Stand zurück
-  APP_NEW="$(mktemp -d "$APP.new.XXXXXX")"
+  # Eigene Namen je Lauf, falls zwei install.sh zugleich laufen
+  APP_NEW="$APP.new.$$"
   APP_OLD="$APP.old.$$"
+  # Läuft auch bei Fehlern und Abbruch: Ist der neue Stand noch nicht in $APP, bleibt bzw. kommt der alte zurück
+  tidy_app() {
+    if [ -e "$APP_NEW" ]; then
+      [ -e "$APP" ] || mv -T "$APP_OLD" "$APP" || true
+      rm -rf "$APP_NEW"
+    else
+      rm -rf "$APP_OLD"
+    fi
+  }
+  trap tidy_app EXIT
+  rm -rf "$APP_NEW"
+  mkdir "$APP_NEW"
   cp -R "$DIR/install.sh" "$DIR/native-host.sh" "$DIR/kwin" "$APP_NEW/"
   chmod 755 "$APP_NEW" "$APP_NEW/install.sh" "$APP_NEW/native-host.sh"
-  if ! mv "$APP" "$APP_OLD"; then rm -rf "$APP_NEW"; exit 1; fi
-  if ! mv -T "$APP_NEW" "$APP"; then mv -T "$APP_OLD" "$APP" || true; rm -rf "$APP_NEW"; exit 1; fi
-  rm -rf "$APP_OLD"
+  mv -T "$APP" "$APP_OLD"
+  mv -T "$APP_NEW" "$APP"
+  tidy_app
+  trap - EXIT
 fi
+# Reste hart abgebrochener Läufe. Erst hier, wo $APP vollständig ist: Vorher kann ein app.old die
+# einzige Kopie sein. Die Endung ist die PID, ein noch laufendes install.sh behält seine Ordner.
+for d in "$APP".new.* "$APP".old.*; do
+  [ "$d" -ef "$DIR" ] || kill -0 "${d##*.}" 2>/dev/null || rm -rf "$d"
+done
 
 # Erst nachsehen, ob das Paket da ist, damit ein Fehler beim Aktualisieren sichtbar bleibt,
 # statt in einem Installationsversuch mit irreführender Meldung zu enden

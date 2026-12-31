@@ -87,32 +87,12 @@ fi
 msg="$(head -c 4096 "$MSG")"
 known_keys() { kreadconfig6 --file kwinrc --group Script-helium-workspaces --key token 2>/dev/null | tr -d '[:space:]'; }
 
-# Zustand des KWin-Skripts (loaded, version, session) für status() und die Antwort auf key (#306, #353).
-# loaded ist null, wenn KWin nicht erreichbar ist, version, wenn das Skript nicht installiert ist,
-# session der Wert von XDG_SESSION_TYPE (z. B. "wayland" oder "x11"), sonst null.
-kwin_info() {
-  local q v base
-  KWIN_LOADED=null
-  KWIN_VERSION=null
-  KWIN_SESSION=null
-  for q in qdbus6 qdbus-qt6 qdbus; do
-    command -v "$q" >/dev/null 2>&1 || continue
-    case "$(timeout 5 "$q" org.kde.KWin /Scripting org.kde.kwin.Scripting.isScriptLoaded helium-workspaces 2>/dev/null)" in
-      true) KWIN_LOADED=true ;;
-      false) KWIN_LOADED=false ;;
-    esac
-    break
-  done
-  # Dorthin installiert install.sh das Skript mit kpackagetool6
-  base="${XDG_DATA_HOME:-}"
+# Die Version des installierten KWin-Skripts, leer wenn keins installiert ist. Dorthin
+# installiert install.sh es mit kpackagetool6.
+installed_version() {
+  local base="${XDG_DATA_HOME:-}"
   [[ "$base" == /* ]] || base="$HOME/.local/share"
-  v="$(sed -n 's/^ *"Version": *"\([0-9.]*\)".*/\1/p' "$base/kwin/scripts/helium-workspaces/metadata.json" 2>/dev/null | head -n 1)"
-  [ -z "$v" ] || KWIN_VERSION="\"$v\""
-  if [ -n "${XDG_SESSION_TYPE:-}" ]; then
-    KWIN_SESSION="$(json "$XDG_SESSION_TYPE")"
-  elif [ -n "${WAYLAND_DISPLAY:-}" ]; then
-    KWIN_SESSION='"wayland"'
-  fi
+  sed -n 's/^ *"Version": *"\([0-9.]*\)".*/\1/p' "$base/kwin/scripts/helium-workspaces/metadata.json" 2>/dev/null | head -n 1
 }
 
 # Die Akzentfarbe von KDE als ,"accent":"#rrggbb", sonst leer: die selbst gewählte, sonst die des
@@ -131,18 +111,27 @@ accent() {
 }
 
 # Zustand des KWin-Skripts für den Hinweis im Popup (#353), ändert nichts:
-# {"status":true,"profile":"<Schlüssel>"} → {"ok":true,"loaded":…,"keyKnown":…,"version":…,"session":…,"dir":…,"accent":…}.
+# {"status":true,"profile":"<Schlüssel>"} → {"ok":true,"loaded":…,"keyKnown":…,"version":…,"dir":…,"accent":…}.
+# loaded ist null, wenn KWin nicht erreichbar ist, version, wenn das Skript nicht installiert ist,
 # keyKnown ohne Schlüssel in der Nachricht oder wenn kreadconfig6 scheitert. Der Schlüssel steht
 # in profile, nicht in key: Ein älterer Host, der status nicht kennt, lehnt die Nachricht so ab,
 # statt den Schlüssel einzutragen. dir ist der Ordner des Repositorys mit install.sh.
 status() {
-  local known=null key keys
-  kwin_info
+  local q loaded=null known=null version key keys
+  for q in qdbus6 qdbus-qt6 qdbus; do
+    command -v "$q" >/dev/null 2>&1 || continue
+    case "$(timeout 5 "$q" org.kde.KWin /Scripting org.kde.kwin.Scripting.isScriptLoaded helium-workspaces 2>/dev/null)" in
+      true) loaded=true ;;
+      false) loaded=false ;;
+    esac
+    break
+  done
+  version="$(installed_version)"
   [[ "$msg" =~ \"profile\":\"([0-9a-f]{24})\" ]] && key="${BASH_REMATCH[1]}"
   if [ -n "${key:-}" ] && keys="$(known_keys)"; then
     case ",$keys," in *",$key,"*) known=true ;; *) known=false ;; esac
   fi
-  reply "{\"ok\":true,\"loaded\":$KWIN_LOADED,\"keyKnown\":$known,\"version\":$KWIN_VERSION,\"session\":$KWIN_SESSION,\"dir\":$(json "$DIR")$(accent)}"
+  reply "{\"ok\":true,\"loaded\":$loaded,\"keyKnown\":$known,\"version\":${version:+\"}${version:-null}${version:+\"},\"dir\":$(json "$DIR")$(accent)}"
 }
 
 if [[ "$msg" =~ \"status\":true ]]; then
@@ -150,12 +139,6 @@ if [[ "$msg" =~ \"status\":true ]]; then
   exit 0
 fi
 
-# Die eingetragene Version des KWin-Skripts, leer wenn keins installiert ist
-installed_version() {
-  local base="${XDG_DATA_HOME:-}"
-  [[ "$base" == /* ]] || base="$HOME/.local/share"
-  sed -n 's/^ *"Version": *"\([0-9.]*\)".*/\1/p' "$base/kwin/scripts/helium-workspaces/metadata.json" 2>/dev/null | head -n 1
-}
 # a < b für Versionen wie 0.3.68
 older() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n 1)" = "$1" ]; }
 
@@ -200,14 +183,10 @@ if [ -f "$pending/helium-workspaces/prefs-pending" ] && command -v setsid >/dev/
 fi
 
 case ",$(known_keys)," in
-  *",$KEY,"*)
-    kwin_info
-    reply "{\"ok\":true,\"loaded\":$KWIN_LOADED,\"version\":$KWIN_VERSION,\"session\":$KWIN_SESSION}"
-    exit 0 ;;
+  *",$KEY,"*) reply '{"ok":true}'; exit 0 ;;
 esac
 if bash "$DIR/install.sh" "$KEY" </dev/null >/dev/null 2>&1; then
-  kwin_info
-  reply "{\"ok\":true,\"added\":true,\"loaded\":$KWIN_LOADED,\"version\":$KWIN_VERSION,\"session\":$KWIN_SESSION}"
+  reply '{"ok":true,"added":true}'
 else
   reply '{"ok":false,"error":"install"}'
 fi

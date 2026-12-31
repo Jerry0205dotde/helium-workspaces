@@ -365,26 +365,10 @@ async function replaceTabId(from, to) {
   }
   // wie getPending() und setPending()
   const p = pendingSwitch || local.pendingSwitch || null;
-  if (
-    p &&
-    (p.oldTabs.includes(from) ||
-      p.beforeIds?.includes(from) ||
-      p.show === from ||
-      p.swap?.show === from ||
-      p.swap?.fromActive === from ||
-      p.swap?.pins?.includes(from))
-  ) {
+  if (p && (p.oldTabs.includes(from) || p.beforeIds?.includes(from) || p.show === from)) {
     const nextP = { ...p, oldTabs: p.oldTabs.map(swap) };
     if (nextP.beforeIds) nextP.beforeIds = nextP.beforeIds.map(swap);
     if (nextP.show === from) nextP.show = to;
-    if (nextP.swap) {
-      nextP.swap = {
-        ...nextP.swap,
-        show: swap(nextP.swap.show),
-        fromActive: swap(nextP.swap.fromActive),
-        pins: nextP.swap.pins?.map(swap),
-      };
-    }
     changed.pendingSwitch = changedLocal.pendingSwitch = nextP;
   }
   // wie getStartPlan() und setStartPlan()

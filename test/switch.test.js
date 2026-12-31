@@ -815,7 +815,7 @@ test('Sicherung und Aktionen lesen die Vermerke gebündelt (#305)', async () => 
   assert.deepEqual(markReads(env, from).sort(), ['storage.local.get', 'storage.session.get']);
 });
 
-// ---------------------------------------------------------------- Aktiver Tab zuerst (E1) & Fenstertausch (#306)
+// ---------------------------------------------------------------- Aktiver Tab zuerst (#306)
 
 test('Aktiver Tab in der Mitte (ungruppiert und in einer Gruppe): exakte Tab-Reihenfolge bleibt erhalten', async () => {
   const ORDER_SPEC = {
@@ -850,122 +850,6 @@ test('Aktiver Tab in der Mitte (ungruppiert und in einer Gruppe): exakte Tab-Rei
   check(env, { ...ORDER_SPEC.workspaces, pinned: ORDER_SPEC.pinned });
 });
 
-for (const sharedPins of [false, true]) {
-  test(`Fenstertausch unter KWin Wayland (${sharedPins ? 'geteilte Pins / Helium' : 'Chrome-Pins'}): Dreiertausch, Reihenfolge, Symbole und schnelle Kürzel (#306)`, async () => {
-    const many = (p, n) => Array.from({ length: n }, (_, i) => `${p}${i}`);
-    const SWAP_SPEC = {
-      pinned: ['p1', 'p2'],
-      workspaces: {
-        A: ['a_first', { url: 'ag1', group: 'Mathe', color: 'blue' }, { url: 'ag2', group: 'Mathe', color: 'blue' }, ...many('a', 15)],
-        B: ['b_first', { url: 'bg1', group: 'Lesen', color: 'red', collapsed: true }, { url: 'bg2', group: 'Lesen', color: 'red', collapsed: true }, ...many('b', 15)],
-        C: ['c_first', ...many('c', 15)],
-      },
-    };
-    const env = await setup(SWAP_SPEC, { sharedPins });
-    const { b, w, ids } = env;
-    b.enableKwin();
-    await w.settle();
-    const before = tabIds(env);
-    const win0 = b.mains()[0].id;
-    const stashB0 = b.windows.find((x) => b.stashOf(x) === ids.B).id;
-
-    // A → B: Fenster tauschen, das alte B-Ablage-Fenster wird zum Hauptfenster
-    await ok(w.request({ type: 'show', windowId: win0, wsId: ids.B }));
-    await w.settle();
-    const win1 = b.mains()[0].id;
-    assert.equal(win1, stashB0, 'Zielablage wurde nicht zum Hauptfenster');
-    assert.equal(shows(env, win1), 'B');
-    assert.equal(b.windows.find((x) => x.id === win1).focused, true);
-    assert.equal(b.windows.find((x) => x.id === win0).state, 'minimized');
-    assertIcons(env, win1, 'B');
-    check(env, { ...SWAP_SPEC.workspaces, pinned: SWAP_SPEC.pinned });
-    assert.deepEqual(tabIds(env), before, 'Tabs wurden neu angelegt statt getauscht');
-
-    // Schnelles Tastenkürzel mit veralteter Fenster-ID (win0) wird über swappedTo auf win1 umgeleitet
-    b.fire('commands.onCommand', 'next-workspace', { id: where(env, 'b_first').tab.id, windowId: win0 });
-    await w.settle();
-    const win2 = b.mains()[0].id;
-    assert.equal(shows(env, win2), 'C');
-    check(env, { ...SWAP_SPEC.workspaces, pinned: SWAP_SPEC.pinned });
-
-    // Zurück zum letzten Workspace (B) auch mit noch älterer ID win0
-    b.fire('commands.onCommand', 'last-workspace', { id: where(env, 'c_first').tab.id, windowId: win0 });
-    await w.settle();
-    assert.equal(shows(env, b.mains()[0].id), 'B');
-    check(env, { ...SWAP_SPEC.workspaces, pinned: SWAP_SPEC.pinned });
-    assert.deepEqual(tabIds(env), before);
-  });
-}
-
-test('Fenstertausch-Schranken: Vollbild, unfokussiert und <30 Tabs nutzen Pfad 2; fehlendes KWin löst Sicherheitsnetz aus (#306)', async () => {
-  const many = (p, n) => Array.from({ length: n }, (_, i) => `${p}${i}`);
-  const env = await setup({ pinned: ['p1'], workspaces: { A: many('a', 16), B: many('b', 16) } });
-  const { b, w, ids } = env;
-  b.enableKwin();
-  await w.settle();
-  const win = b.mains()[0].id;
-
-  // Vollbild: kein Fenstertausch, Fenster-ID bleibt gleich
-  b.findWin(win).state = 'fullscreen';
-  await ok(w.request({ type: 'switch', windowId: win, wsId: ids.B }));
-  assert.equal(b.mains()[0].id, win);
-  assert.equal(shows(env, win), 'B');
-
-  // Unfokussiert: kein Fenstertausch
-  b.findWin(win).state = 'normal';
-  b.findWin(win).focused = false;
-  await ok(w.request({ type: 'switch', windowId: win, wsId: ids.A }));
-  assert.equal(b.mains()[0].id, win);
-  assert.equal(shows(env, win), 'A');
-
-  // KWin während der Sitzung ausgefallen (kwinSwap noch true, aber KWin reagiert nicht):
-  // Sicherheitsnetz blendet das Zielfenster ein und schaltet kwinSwap ab.
-  b.findWin(win).focused = true;
-  b.kwinSwap = false;
-  await ok(w.request({ type: 'show', windowId: win, wsId: ids.B }));
-  await w.advance(500);
-  const newMain = b.mains()[0];
-  assert.notEqual(newMain.id, win);
-  assert.equal(newMain.state, 'normal');
-  assert.equal(newMain.focused, true);
-  assert.equal(b.findWin(win).state, 'minimized');
-  assert.equal(b.session.data.kwinSwap, false, 'kwinSwap nach Ausfall nicht abgeschaltet');
-  check(env, { A: many('a', 16), B: many('b', 16), pinned: ['p1'] });
-});
-
-test('kwinSwap wird nur bei Wayland, laufendem KWin-Skript und passender Version aktiviert (#306)', async () => {
-  const env = await setup(SPEC);
-  const { b, w } = env;
-  const { version } = b.chrome.runtime.getManifest();
-  b.nativeHost = (msg) =>
-    msg.status ? { ok: true, loaded: true, keyKnown: true, version, session: 'x11' } : { ok: true, loaded: true, version, session: 'x11' };
-  await ok(w.request({ type: 'kwinStatus' }));
-  assert.equal(!!b.session.data.kwinSwap, false, 'unter X11 darf kwinSwap nicht an sein');
-
-  b.nativeHost = (msg) =>
-    msg.status ? { ok: true, loaded: true, keyKnown: true, version: '0.3.85', session: 'wayland' } : { ok: true };
-  await ok(w.request({ type: 'kwinStatus' }));
-  assert.equal(!!b.session.data.kwinSwap, false, 'bei altem KWin-Skript darf kwinSwap nicht an sein');
-
-  b.nativeHost = (msg) =>
-    msg.status ? { ok: true, loaded: true, keyKnown: true, version, session: 'wayland' } : { ok: true };
-  await ok(w.request({ type: 'kwinStatus' }));
-  assert.equal(b.session.data.kwinSwap, true, 'bei Wayland + aktuellem Skript muss kwinSwap an sein');
-
-  // Fällt das Skript danach weg, schaltet kwinStatus kwinSwap wieder auf false
-  b.nativeHost = (msg) =>
-    msg.status ? { ok: true, loaded: false, keyKnown: true, version, session: 'wayland' } : { ok: true };
-  await ok(w.request({ type: 'kwinStatus' }));
-  assert.equal(b.session.data.kwinSwap, false, 'bei entladenem Skript muss kwinSwap wieder aus sein');
-
-  // Nach Ausfall über das Sicherheitsnetz (kwinSwapDisabled) schaltet kwinStatus nicht wieder ein
-  await w.eval('setSession({ kwinSwap: false, kwinSwapDisabled: true })');
-  b.nativeHost = (msg) =>
-    msg.status ? { ok: true, loaded: true, keyKnown: true, version, session: 'wayland' } : { ok: true };
-  await ok(w.request({ type: 'kwinStatus' }));
-  assert.equal(b.session.data.kwinSwap, false, 'nach Sicherheitsnetz-Ausfall darf kwinStatus kwinSwap nicht wieder aktivieren');
-});
-
 test('Gezielte Sicherung nach Wechsel bewahrt ungesicherte Änderungen in einem anderen Fenster (#306)', async () => {
   const env = await setup({ workspaces: { A: ['a1', 'a2'], B: ['b1', 'b2'], C: ['c1', 'c2'] } });
   const { b, w, ids } = env;
@@ -985,113 +869,19 @@ test('Gezielte Sicherung nach Wechsel bewahrt ungesicherte Änderungen in einem 
   assert.ok(urlsC.includes(url('c1_changed')), 'Änderung in anderem Fenster darf durch scopedSnapshot nicht verloren gehen');
 });
 
-test('Wayland-Tausch wiederholt sich auch ohne sofortiges minimized von Chrome und synchronisiert über onFocusChanged (#306)', async () => {
-  const many = (p, n) => Array.from({ length: n }, (_, i) => `${p}${i}`);
-  const env = await setup({ workspaces: { A: many('a', 16), B: many('b', 16) } });
-  const { b, w, ids } = env;
-  b.enableKwin();
-  await w.settle();
-  const win0 = b.mains()[0].id;
-
-  // Swap 1: A → B
-  await ok(w.request({ type: 'show', windowId: win0, wsId: ids.B }));
-  await w.settle();
-  const win1 = b.mains()[0].id;
-  assert.notEqual(win1, win0);
-
-  // Wayland-Verhalten simulieren: Chrome meldet win0 weiter als 'normal' (aber unfokussiert)
-  b.findWin(win0).state = 'normal';
-  b.findWin(win0).focused = false;
-  // Swap 2 (B → A) muss trotzdem wieder Pfad 1 (Fenstertausch zurück zu win0) nutzen
-  await ok(w.send({ type: 'show', windowId: win1, wsId: ids.A }));
-  // Direkt nach dem Tausch (vor Ablauf der 350 ms): Chrome meldet win1 auf Wayland noch 'normal',
-  // onFocusChanged für win0 zieht den Zustand sofort auf 'minimized' nach.
-  await w.advance(50);
-  assert.equal(b.mains()[0].id, win0, 'Folgewechsel auf Wayland muss trotz state=normal wieder tauschen');
-  b.findWin(win1).state = 'normal';
-  b.findWin(win1).focused = false;
-  b.fire('windows.onFocusChanged', win0);
-  await w.settle();
-  assert.equal(b.findWin(win1).state, 'minimized', 'onFocusChanged muss abgelegtes Fenster auf minimized ziehen');
-});
-
-test('swappedTo leitet Befehle nicht mehr um, wenn das frühere Fenster wieder Hauptfenster wird (#306)', async () => {
-  const many = (p, n) => Array.from({ length: n }, (_, i) => `${p}${i}`);
-  const env = await setup({ workspaces: { A: many('a', 16), B: many('b', 16), C: many('c', 16) } });
-  const { b, w, ids } = env;
-  b.enableKwin();
-  await w.settle();
-  const win0 = b.mains()[0].id;
-
-  // A → B: win0 wird Ablage, win1 wird Hauptfenster; swappedTo[win0] = win1
-  await ok(w.request({ type: 'show', windowId: win0, wsId: ids.B }));
-  await w.settle();
-  const win1 = b.mains()[0].id;
-  assert.equal(b.session.data.swappedTo[win0], win1);
-
-  // win0 wird wieder ein normales Hauptfenster (z. B. nach reconcile / neuem Fenster mit gleicher ID)
-  const stTab = b.findWin(win0).tabs.find((t) => t.url.startsWith('chrome-extension://'));
-  await b.chrome.tabs.remove(stTab.id);
-  b.findWin(win0).state = 'normal';
-  await w.eval(`setSession({ windowWs: ${JSON.stringify({ ...b.session.data.windowWs, [win0]: ids.A })} })`);
-
-  // Wechsel in win0 (A → C) muss win0 wechseln, nicht win1
-  await ok(w.request({ type: 'switch', windowId: win0, wsId: ids.C }));
-  await w.settle();
-  assert.equal(shows(env, win0), 'C', 'win0 muss selbst gewechselt haben');
-  assert.equal(shows(env, win1), 'B', 'win1 darf nicht durch altes swappedTo umgeschaltet werden');
-});
-
 test('Eigene Schreibzugriffe aktualisieren die Caches sofort, auch ohne vorheriges storage.onChanged (#306)', async () => {
-  const many = (p, n) => Array.from({ length: n }, (_, i) => `${p}${i}`);
-  const env = await setup({ workspaces: { A: many('a', 16), B: many('b', 16), C: many('c', 16) } });
-  const { b, w, ids } = env;
-  b.enableKwin();
+  const { b, w, win, ids, ...env } = await setup({ workspaces: { A: ['a1', 'a2'], B: ['b1', 'b2'], C: ['c1', 'c2'] } });
   await w.settle();
-  const win0 = b.mains()[0].id;
-
   // storage.onChanged unterdrücken (wie in Chromium, wenn set() vor dem onChanged-IPC ankommt)
-  const origFire = b.fire.bind(b);
-  b.fire = (ev, ...a) => (ev === 'storage.onChanged' ? undefined : origFire(ev, ...a));
-  try {
-    const from = b.calls.length;
-    await ok(w.request({ type: 'show', windowId: win0, wsId: ids.B }));
+  const fire = b.fire.bind(b);
+  b.fire = (ev, ...a) => (ev === 'storage.onChanged' ? undefined : fire(ev, ...a));
+  const from = b.calls.length;
+  for (const name of ['B', 'C', 'A']) {
+    await ok(w.request({ type: 'show', windowId: win, wsId: ids[name] }));
     await w.settle();
-    const win1 = b.mains()[0].id;
-    assert.notEqual(win1, win0);
-    assert.equal(shows(env, win1), 'B');
-    // Sofortiger Folgewechsel mit der alten ID win0 muss swappedTo + stashWins ohne onChanged kennen
-    await ok(w.request({ type: 'show', windowId: win0, wsId: ids.C }));
-    await w.settle();
-    assert.equal(shows(env, b.mains()[0].id), 'C');
-    assert.equal(b.calls.slice(from).filter((c) => c.name === 'windows.getAll').length, 0, 'Caches müssen ohne onChanged aktuell bleiben (kein scan-Fallback)');
-  } finally {
-    b.fire = origFire;
+    assert.equal(shows({ b, ids, ...env }, win), name);
   }
-});
-
-test('Erneuter Versuch (retryFailed) legt gescheiterte Tabs auch nach Fenstertausch im neuen Hauptfenster an (#306)', async () => {
-  const many = (p, n) => Array.from({ length: n }, (_, i) => `${p}${i}`);
-  const env = await setup({ workspaces: { A: many('a', 16), B: many('b', 16) } });
-  const { b, w, ids } = env;
-  b.enableKwin();
-  await w.settle();
-  const win0 = b.mains()[0].id;
-  const stashB0 = b.windows.find((x) => b.stashOf(x) === ids.B).id;
-
-  // Gescheiterten Tab in Workspace B vermerken
-  const backup = structuredClone(b.local.data.backup);
-  backup[ids.B].failed = [{ url: url('b_retry'), title: 'Retry' }];
-  await b.chrome.storage.local.set({ backup });
-
-  // retry aus win0 (zeigt A) muss per Fenstertausch zu B wechseln und b_retry im neuen Fenster anlegen
-  await ok(w.request({ type: 'retry', windowId: win0, wsId: ids.B }));
-  await w.settle();
-  const newMain = b.mains()[0];
-  assert.equal(newMain.id, stashB0, 'Fenstertausch muss das Ziel-Fenster zum Hauptfenster machen');
-  assert.equal(shows(env, newMain.id), 'B');
-  assert.ok(newMain.tabs.some((t) => t.url === url('b_retry')), 'gescheiterter Tab muss im neuen Hauptfenster angelegt sein');
-  assert.equal(b.local.data.backup[ids.B].failed, undefined);
+  assert.equal(b.calls.slice(from).filter((c) => c.name === 'windows.getAll').length, 0, 'kein Rückfall auf scan()');
 });
 
 // Der Wechsel ist schon zu sehen, räumt aber noch auf: Das Fenster zeigt laut windowWs das Ziel,
@@ -1126,19 +916,6 @@ test('Eines von zwei Fenstern gleich nach dem Wechsel geschlossen: Rückgängig 
   await closeAtEnd(env, win);
   await ok(w.request({ type: 'undoDelete' }));
   assert.deepEqual([savedUrls(b, ids.A), savedUrls(b, ids.B)], [['a1', 'a2', 'a3'].map(url), ['b1', 'b2', 'b3'].map(url)]);
-});
-
-test('Letztes Fenster gleich nach einem Fenstertausch geschlossen: alle Ablagen gehen zu', async () => {
-  const many = (p) => Array.from({ length: 16 }, (_, i) => `${p}${i}`);
-  const { b, w, win, ids } = await setup({ workspaces: { A: many('a'), B: many('b') } });
-  b.enableKwin();
-  await w.settle();
-  const f = b.during('tabGroups.query', () => b.closeWindowByX(b.mains()[0].id), { when: (q) => q.windowId !== undefined && b.mains()[0]?.id !== win });
-  await ok(w.request({ type: 'show', windowId: win, wsId: ids.B }));
-  await w.settle();
-  assert.equal(f.hits, 1);
-  assert.equal(b.windows.length, 0);
-  assert.deepEqual([savedUrls(b, ids.A), savedUrls(b, ids.B)], [many('a').map(url).sort(), many('b').map(url).sort()]);
 });
 
 test('Tab verschieben und zugleich geschlossen: der Nachbar bleibt, wo er ist', async () => {

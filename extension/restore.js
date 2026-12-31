@@ -445,12 +445,8 @@ async function noteStartFed(ws, ids) {
 // Zeigt das Fenster einen anderen Workspace, wird vorher dorthin gewechselt.
 async function retryFailed(windowId, wsId) {
   await resumeSwitch();
-  const s0 = await sess();
-  windowId = resolveWindowId(windowId, s0);
-  if (s0.windowWs[windowId] !== wsId) await switchTo(windowId, wsId);
-  const s = await sess();
-  windowId = resolveWindowId(windowId, s);
-  if (s.windowWs[windowId] !== wsId) return;
+  if ((await sess()).windowWs[windowId] !== wsId) await switchTo(windowId, wsId);
+  if ((await sess()).windowWs[windowId] !== wsId) return;
   const { backup, pinnedLater } = await getBackup();
   const failed = backup[wsId]?.failed;
   if (!failed?.length) return;

@@ -96,6 +96,56 @@ test('Fehler beim Holen der Ziel-Tabs nach der ersten Gruppe: Wechsel wird zu En
   check(env, ALL);
 });
 
+test('Die Aufrufe zum Verschieben laufen gleichzeitig: Scheitern einer oder alle, bleibt kein Tab zurück', async () => {
+  const group = (p, t) => ['1', '2'].map((n) => ({ url: `${p}${n}`, group: t, color: 'red' }));
+  const items = (p) => [`${p}a`, ...group(`${p}g`, 'eins'), `${p}b`, ...group(`${p}h`, 'zwei'), `${p}c`, `${p}d`];
+  const spec = { A: items('a'), B: items('b') };
+  const order = ['p1', ...items('b').map((x) => x.url ?? x)].map(url);
+  const make = async () => {
+    const env = await setup({ pinned: ['p1'], workspaces: spec });
+    // Der gezeigte Tab in der Mitte: Der Rest kommt davor und dahinter
+    await ok(env.w.request({ type: 'switch', windowId: env.win, wsId: env.ids.B }));
+    await env.b.chrome.tabs.update(where(env, 'bb').tab.id, { active: true });
+    await env.w.settle();
+    await ok(env.w.request({ type: 'switch', windowId: env.win, wsId: env.ids.A }));
+    return env;
+  };
+  for (const name of ['tabs.move', 'tabGroups.move']) {
+    for (const times of [1, 3]) {
+      for (let after = 0; ; after++) {
+        const env = await make();
+        const { b, w, win, ids } = env;
+        const f = b.fail(name, { after, times });
+        await w.request({ type: 'switch', windowId: win, wsId: ids.B });
+        await w.settle();
+        if (!f.hits) {
+          assert.ok(after >= 4, `Testfehler: nur ${after} × ${name}`);
+          assert.deepEqual(b.findWin(win).tabs.map((t) => t.url), order);
+          break;
+        }
+        check(env, { ...spec, pinned: ['p1'] });
+        f.left = 0;
+        for (const n of ['A', 'B']) await ok(w.request({ type: 'switch', windowId: win, wsId: ids[n] }));
+        check(env, { ...spec, pinned: ['p1'] });
+      }
+    }
+  }
+  // Das Aufräumen nach einem Fehler beginnt erst, wenn kein Aufruf mehr unterwegs ist
+  const { b, w, win, ids } = await make();
+  b.fail('tabs.move', { when: (_, o) => o.windowId !== win });
+  const held = b.fail('tabGroups.move', { hold: true, when: (_, o) => o.windowId !== win });
+  w.send({ type: 'switch', windowId: win, wsId: ids.B });
+  await w.settle();
+  const n = b.calls.length;
+  await w.settle();
+  assert.equal(held.hits, 1);
+  assert.equal(b.calls.length, n);
+  assert.ok(b.local.data.pendingSwitch, 'aufgeräumt, während noch verschoben wird');
+  held.release();
+  await w.settle();
+  assert.equal(b.local.data.pendingSwitch, undefined);
+});
+
 test('Fehler beim allerersten Schritt: nichts bewegt, Fehler wird gemeldet, später klappt es', async () => {
   const env = await setup(SPEC);
   const { b, w, win, ids } = env;
