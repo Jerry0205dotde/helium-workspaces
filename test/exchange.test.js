@@ -1361,6 +1361,25 @@ test('Unterbrochenes Ersetzen im übernommenen Fenster und bei angehefteten Tabs
   }
 });
 
+test('Ersetzen bricht im übernommenen Fenster ab: Tabs, die nur in der Datei stehen, bleiben in der Sicherung', async () => {
+  const env = await setup({ workspaces: { A: ['a1', 'a2'], B: ['b1'] } });
+  const { b } = env;
+  const file = await request(env, { type: 'export' });
+  file.workspaces = [{ name: 'X', color: '#3b82f6', tabs: ['a1', 'a2', 'a3'].map((n) => tab(n)) }];
+  // Das Fenster gehört schon zu X, arrangeAdopted() beginnt
+  b.fail('tabs.query', { stop: true, when: (q) => q.windowId === env.win });
+  env.w.send({ type: 'import', text: JSON.stringify(file), mode: 'replace', confirmed: true });
+  await env.w.settle();
+  await b.startWorker(null).settle();
+  // Eine Änderung löst die nächste Sicherung aus
+  await b.chrome.tabs.create({ windowId: env.win, url: url('x1'), active: false });
+  await env.w.settle();
+  const X = b.local.data.workspaces.find((w) => w.name === 'X').id;
+  const { shown, stash, later } = b.local.data.backup[X];
+  assert.deepEqual([shown, stash, later || []].flat().map((e) => e.url), ['a1', 'a2', 'a3', 'x1'].map(url));
+  assert.equal(b.tabsByUrl(url('a3')).length, 1);
+});
+
 test('Unterbrochenes Zusammenführen nach einem gescheiterten Tab und sofortiges Scheitern melden fehlgeschlagene richtig (#234)', async () => {
   // 1. Sofortiges Scheitern beim Zusammenführen (normal + angeheftet) erscheint in res.failed und backup.failed
   const env = await setup({ pinned: ['p1'], workspaces: { A: ['a1'] } });

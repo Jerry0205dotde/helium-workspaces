@@ -315,8 +315,8 @@ async function arrangeAdopted(entries, win) {
 // Eine Ablage bleibt Ablage, ihre Ablage-Seite zeigt danach auf den neuen Workspace (#248).
 // Ein minimiertes Fenster wird wieder zur Ablage, soweit planGone das vorsieht (gone), etwa
 // eine alte Ablage nach dem Umstieg; jedes andere zeigt den Workspace. Die offenen Tabs
-// bekommen Reihenfolge und Gruppen der Datei (arrangeAdopted). Fehlende Tabs werden in later
-// vorgemerkt und danach über feedLater angelegt (#184, #234).
+// bekommen Reihenfolge und Gruppen der Datei (arrangeAdopted). Fehlende Tabs stehen schon in later
+// (addWs), hier nach dem jetzigen Stand, und feedLater legt sie danach an (#184, #234).
 async function adoptWindows(data, ids, adopt, gone, stamp) {
   const s = await sess();
   for (const [i, win] of adopt) {
@@ -339,7 +339,6 @@ async function adoptWindows(data, ids, adopt, gone, stamp) {
       await saveSess(s);
     }
     const add = await moving(() => arrangeAdopted(imp.tabs, win));
-    if (!add.length) continue;
     await keepLater(id, importEntries(add, stamp, { from: imp.tabs, join: true }), 'saved');
   }
 }
@@ -493,7 +492,7 @@ async function importExchange(text, mode, confirmed) {
 
   // Neuer Workspace, Tabs zunächst nur in der Sicherung. Die ID aus der Datei bleibt,
   // solange sie hier frei ist, damit ein späterer Import ihn wiedererkennt.
-  const addWs = (imp) => {
+  const addWs = (imp, i) => {
     let id = imp.id && !taken.has(imp.id) ? imp.id : newId();
     while (taken.has(id)) id = newId();
     taken.add(id);
@@ -501,6 +500,11 @@ async function importExchange(text, mode, confirmed) {
     const key = !(mode === 'merge' && cfg.workspaces.some((w) => w.key === imp.key)) && imp.key;
     cfg.workspaces.push({ id, name: imp.name, color: imp.color, emoji: imp.emoji, ...(key && { key }) });
     backup[id] = { stash: importEntries(imp.tabs, stamp), shown: [] };
+    // Was im übernommenen Fenster fehlt, gleich zurückstellen: Bricht der Import ab, bevor
+    // adoptWindows() es tut, überschriebe die nächste Sicherung diese Einträge
+    const win = adopt?.get(i);
+    const missing = win ? missingIn(imp.tabs, movableTabsOf(win).map((t) => ({ url: urlOf(t) }))) : [];
+    if (missing.length) addLater(backup, id, importEntries(missing, stamp, { from: imp.tabs, join: true }), 'saved');
     res.created++;
     res.added += imp.tabs.length;
     return id;
