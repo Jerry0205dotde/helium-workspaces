@@ -13,6 +13,7 @@ Die Tastenkürzel und die wichtigsten Aktionen stehen in der [README](../README.
 - **Mit diesem Tab** legt einen Workspace an und verschiebt den aktuellen Tab samt den mit ihm markierten gleich dorthin.
 - Einstellungen und eine Übersicht der Tasten öffnet das Reglersymbol oben rechts. **Anpassen** führt zur Seite des Browsers, auf der sich alle Tastenkürzel ändern lassen, auch eigene für Workspace 1–20.
 - **Farbe** in den Einstellungen färbt Popup und Exportseite: **Standard**, **Systemfarbe** (die Akzentfarbe von KDE, nur wenn `install.sh` eingerichtet ist) oder **Eigene** mit Farbwähler und Hex-Code. Hell oder dunkel folgt immer dem System.
+- **Problem melden** in den Einstellungen und **Auf GitHub melden** neben einer unerwarteten Fehlermeldung öffnen ein vorausgefülltes Issue auf GitHub, mit Fehlermeldung, Version, Browser und Zustand des KWin-Skripts. Abgeschickt wird es erst dort, dafür ist ein GitHub-Konto nötig.
 - Angeheftete Tabs gehören zu allen Workspaces und bleiben immer im Fenster.
 - Tab-Gruppen bleiben beim Wechseln erhalten.
 - Wählst du einen Tab aus einer Ablage, etwa über die Tab-Suche, zeigt das zuletzt benutzte Hauptfenster dessen Workspace mit dem gewählten Tab.

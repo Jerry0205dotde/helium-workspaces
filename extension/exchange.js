@@ -213,6 +213,8 @@ function parseExchange(text, extOrigin) {
       if (!/^[a-z0-9]+$/i.test(id)) fail(where, tr('exBadId'));
       if (wsIds.has(id)) fail(where, tr('exDupId', id));
       wsIds.add(id);
+      // Namen wie „constructor“ hat jedes Objekt schon, etwa backup oder stashedAt: neu vergeben
+      if (id in {}) id = null;
     }
 
     const groups = new Map();
@@ -222,7 +224,7 @@ function parseExchange(text, extOrigin) {
       const gid = str(g.id, gw, 'id', 64);
       if (!gid) fail(gw, tr('exEmptyId'));
       if (groups.has(gid)) fail(gw, tr('exDupGroupId', gid));
-      if (!GROUP_COLORS.includes(g.color)) fail(gw, tr('exBadGroupColor', g.color, GROUP_COLORS.join(', ')));
+      if (!GROUP_COLORS.includes(g.color)) fail(gw, tr('exBadGroupColor', clipText(String(g.color), 80), GROUP_COLORS.join(', ')));
       if (g.collapsed !== undefined && typeof g.collapsed !== 'boolean') fail(gw, tr('exBadCollapsed'));
       groups.set(gid, { gt: optStr(g.title, gw, 'title'), gc: g.color, gx: !!g.collapsed });
     });
@@ -233,7 +235,7 @@ function parseExchange(text, extOrigin) {
       const e = { url: url(t.url, tw), title: optStr(t.title, tw, 'title') };
       if (t.group !== undefined && t.group !== null) {
         const g = groups.get(t.group);
-        if (!g) fail(tw, tr('exUnknownGroup', t.group));
+        if (!g) fail(tw, tr('exUnknownGroup', clipText(String(t.group), 80)));
         Object.assign(e, { g: `${wi}:${t.group}` }, g);
       }
       return e;

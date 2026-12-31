@@ -45,7 +45,7 @@ The tests do not check KWin. After changing that, briefly check by hand:
     [`restore.js`](./extension/restore.js) (restoring from the backup), [`reconcile.js`](./extension/reconcile.js) (reconciliation after a restart),
     [`workspaces.js`](./extension/workspaces.js), [`find.js`](./extension/find.js) (finding and showing tabs), [`export-import.js`](./extension/export-import.js), [`autobackup.js`](./extension/autobackup.js) (automatic backup to a file), [`unload.js`](./extension/unload.js) (unloading),
     [`sound.js`](./extension/sound.js) (sound), [`icons.js`](./extension/icons.js) (icons) and [`menus.js`](./extension/menus.js) (context menu)
-  - [`popup.html`](./extension/popup.html) / [`popup.js`](./extension/popup.js) / [`search.js`](./extension/search.js): the workspace list and its search, [`ui.css`](./extension/ui.css) / [`ui.js`](./extension/ui.js): what it shares with the export page
+  - [`popup.html`](./extension/popup.html) / [`popup.js`](./extension/popup.js) / [`search.js`](./extension/search.js): the workspace list and its search, [`ui.css`](./extension/ui.css) / [`ui.js`](./extension/ui.js), [`report.js`](./extension/report.js) (report a problem on GitHub): what it shares with the export page
   - [`transfer.html`](./extension/transfer.html) / [`transfer.js`](./extension/transfer.js): export and import, [`exchange.js`](./extension/exchange.js): the file format and its validation
   - [`stash.html`](./extension/stash.html) / [`stash.js`](./extension/stash.js): the page that marks a window as a stash
   - [`label.js`](./extension/label.js): the character shown in a workspace's icon

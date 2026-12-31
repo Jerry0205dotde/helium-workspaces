@@ -18,6 +18,7 @@ function showError(text, err) {
   box.replaceChildren(el('p', 'msg', text));
   const detail = errorText(err);
   if (detail) box.append(el('p', 'detail', detail));
+  box.append(...reportButton(text, err));
   box.hidden = false;
 }
 
@@ -112,6 +113,7 @@ $('export').addEventListener('click', () =>
       }
     } catch (e) {
       $('export-result').textContent = tr('exportFailed', errorText(e));
+      $('export-result').append(...reportButton(tr('exportFailedShort'), e).flatMap((b) => [' ', b]));
     }
   }),
 );
@@ -137,7 +139,7 @@ function renderAuto(a) {
   $('auto-info').textContent = !last ? '' : last.file ? tr('autoLast', when(last.at), last.file) : tr('autoLastAt', when(last.at));
   const box = $('auto-error');
   box.hidden = !a.error;
-  box.replaceChildren(...(a.error ? [el('p', 'msg', tr('autoFailed', when(a.error.at))), linkedText('detail', errorText(a.error.message))] : []));
+  box.replaceChildren(...(a.error ? [el('p', 'msg', tr('autoFailed', when(a.error.at))), linkedText('detail', errorText(a.error.message)), ...reportButton(tr('autoFailing'), a.error.message, tr('autoFailed', when(a.error.at)))] : []));
 }
 
 $('auto').addEventListener('change', () => {
@@ -148,6 +150,7 @@ $('auto').addEventListener('change', () => {
     } catch (e) {
       await send({ type: 'autoBackupState' }).then(renderAuto, () => {});
       $('auto-info').textContent = `${tr('settingFailed')} ${errorText(e)}`;
+      $('auto-info').append(...reportButton(tr('settingFailed'), e).flatMap((b) => [' ', b]));
     }
   });
 });

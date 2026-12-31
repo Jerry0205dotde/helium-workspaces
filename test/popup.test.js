@@ -1184,3 +1184,42 @@ test('Farbe der Oberfläche: Standard, die von KDE oder eine eigene, Schrift ble
     await page.close();
   }
 });
+
+// Merkt sich statt eines neuen Tabs die Adresse
+const catchOpen = (page) => page.eval('void (window.__opened = [], window.open = (u) => { window.__opened.push(u); return null; })');
+const opened = async (page) => (await page.eval('window.__opened')).map((u) => new URL(u).searchParams);
+
+test('„Auf GitHub melden“ neben einem Fehler öffnet ein Issue mit der Meldung, ohne Namen', { skip }, async () => {
+  const env = await setup({ workspaces: { A: ['a1'] } });
+  const page = await browser.open('popup.html', env);
+  try {
+    await catchOpen(page);
+    page.overrides.muteStash = () => ({ ok: false, error: 'Error: „Geheim“ kaputt' });
+    await page.click('#open-settings');
+    await page.click('#mute-stash');
+    await page.idle();
+    await page.dblclick('#error [data-focus=report]');
+    const all = await opened(page);
+    assert.equal(all.length, 1, 'Doppelklick öffnet nur ein Issue');
+    assert.match(all[0].get('body'), /> \[entfernt\]\n/);
+    assert.ok(!all[0].get('body').includes('Geheim'));
+  } finally {
+    await page.close();
+  }
+});
+
+test('„Problem melden“ in den Einstellungen öffnet ein Issue ohne Fehlermeldung', { skip }, async () => {
+  const env = await setup({ workspaces: { A: ['a1'] } });
+  const page = await browser.open('popup.html', env);
+  try {
+    await catchOpen(page);
+    await page.click('#open-settings');
+    await page.click('#report');
+    const [p] = await opened(page);
+    assert.equal(p.get('title'), '');
+    assert.match(p.get('body'), /### Was ist passiert\?/);
+    assert.doesNotMatch(p.get('body'), /### Fehlermeldung/);
+  } finally {
+    await page.close();
+  }
+});
