@@ -798,7 +798,7 @@
     "message": "Automatic backup on $1 failed"
   },
   "autoFailedHint": {
-    "message": "Details under Export / Import. The next backup will try again."
+    "message": "The next backup will try again."
   },
   "autoBackupInvalid": {
     "message": "Unknown interval for the automatic backup."
@@ -819,13 +819,13 @@
     "message": "native-host.sh does not respond."
   },
   "setupHint": {
-    "message": "Stashes not set up yet"
+    "message": "Not set up yet"
   },
   "setupHintWhy": {
-    "message": "Without the setup not everything works: the windows of the other workspaces stay visible in the taskbar and Alt+Tab, and your tabs are not backed up to a file automatically."
+    "message": "Without setup, the windows of other workspaces stay visible in the taskbar and Alt+Tab, and your tabs are not backed up to a file automatically."
   },
   "setupHintHow": {
-    "message": "Run this command once in a terminal, it sets everything up:"
+    "message": "Run this command once in a terminal:"
   },
   "setupHintShort": {
     "message": "Stashes stay visible, no automatic backup"
@@ -933,7 +933,7 @@
     "message": "open the list"
   },
   "keysSwitch": {
-    "message": "to the workspace you give it under the pencil"
+    "message": "to the workspace with this key"
   },
   "keysFree": {
     "message": "unset"

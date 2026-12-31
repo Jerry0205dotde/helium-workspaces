@@ -23,11 +23,14 @@ let activeTabId;
 let marked = 1; // Anzahl der markierten Tabs, der Pfeil verschiebt sie alle
 let state;
 let editing = null; // id des Workspace, der gerade bearbeitet wird
+let fresh = false; // ist er gerade erst angelegt?
 let unfolded = null; // im Editor aufgeklappt: 'emoji', 'color' (eigene Farbe) oder nichts
 let busy = false; // läuft gerade eine Aktion?
 let kwin = null; // was am KWin-Skript nicht stimmt (kwinStatus in core.js), null wenn nichts
 
 localize();
+// Bis zum ersten Zustand so hoch wie beim letzten Öffnen, sonst springt das Popup auf
+mainView.style.minHeight = localStorage.getItem('height');
 listEl.ariaLabel = tr('extName');
 
 const COLOR_NAMES = {
@@ -75,6 +78,12 @@ async function load() {
   if (words.length) loadIndex();
   render();
 }
+
+// Höhe fürs nächste Öffnen, nur in Ruhe. Der KWin-Hinweis kommt auch dann erst nach der Liste
+new ResizeObserver(() => {
+  if (!state || words.length || editing || mainView.hidden || !errorEl.hidden || !kwinHintEl.hidden) return;
+  localStorage.setItem('height', `${mainView.offsetHeight}px`);
+}).observe(mainView);
 
 function setBusy(text) {
   busy = !!text;
@@ -369,10 +378,11 @@ function render(focus) {
     ed.ariaExpanded = String(ws.id === editing);
     ed.setAttribute('aria-controls', `editor-${ws.id}`);
     ed.addEventListener('click', () => {
-      const open = editing !== ws.id;
-      editing = open ? ws.id : null;
+      if (editing === ws.id) return closeEditor();
+      editing = ws.id;
+      fresh = false;
       unfolded = null;
-      render([open ? `name:${ws.id}` : `ed:${ws.id}`]);
+      render([`name:${ws.id}`]);
       showEditor();
     });
     actions.append(ed);
@@ -578,19 +588,21 @@ function editor(ws, index) {
       await send({ type: 'update', wsId: ws.id, patch });
       done?.();
     }, { focus });
+  // Enter: Ein neuer Workspace steht danach bereit, noch ein Enter wechselt hin
+  const saveAndClose = (patch) => save(patch, () => (editing = null), [`${fresh ? 'ws' : 'ed'}:${ws.id}`]);
   nameIn.addEventListener('change', () => saveOnLeave(() => save({ name: nameIn.value })));
   nameIn.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') save({ name: nameIn.value }, () => (editing = null), [`ed:${ws.id}`]);
+    if (e.key === 'Enter') saveAndClose({ name: nameIn.value });
   });
   emojiIn.addEventListener('change', () => saveOnLeave(() => save({ emoji: firstChar(emojiIn.value) })));
   emojiIn.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') save({ emoji: firstChar(emojiIn.value) }, () => (editing = null), [`ed:${ws.id}`]);
+    if (e.key === 'Enter') saveAndClose({ emoji: firstChar(emojiIn.value) });
   });
   // Immer nur ein Zeichen: Das zuletzt getippte ersetzt das vorige
   keyIn.addEventListener('input', () => (keyIn.value = wsKey(keyIn.value)));
   keyIn.addEventListener('change', () => saveOnLeave(() => save({ key: keyIn.value })));
   keyIn.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') save({ key: keyIn.value }, () => (editing = null), [`ed:${ws.id}`]);
+    if (e.key === 'Enter') saveAndClose({ key: keyIn.value });
   });
 
   const sw = el('div', 'palette');
@@ -622,7 +634,7 @@ function editor(ws, index) {
       for (const e of [li, li.querySelector('.badge')]) e.style.setProperty('--ws', color);
     },
     save: (color) => save({ color }),
-    enter: (color) => save({ color }, () => (editing = null), [`ed:${ws.id}`]),
+    enter: (color) => saveAndClose({ color }),
   }));
 
   // Ein paar Emoji zum Anklicken, erst bei Bedarf aufgeklappt, damit Umbenennen ruhig bleibt.
@@ -687,20 +699,17 @@ function editor(ws, index) {
     }, { focus: ['undo'] }));
   actions.append(moveBox, del);
 
-  box.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    // Sonst schließt Escape das ganze Popup
-    e.preventDefault();
-    editing = null;
-    unfolded = null;
-    // Das Neuzeichnen entfernt ein geändertes Feld, dessen change dann speichert.
-    // Der Fokus soll auch danach auf dem Stift landen.
-    focusKey = `ed:${ws.id}`;
-    render([`ed:${ws.id}`]);
-  });
-
   box.append(line, sw, ownLine, actions, em);
   return box;
+}
+
+function closeEditor() {
+  // Das Neuzeichnen entfernt ein geändertes Feld, dessen change dann speichert.
+  // Der Fokus soll auch danach auf dem Stift landen.
+  focusKey = `ed:${editing}`;
+  editing = null;
+  unfolded = null;
+  render([focusKey]);
 }
 
 function reorder(ids, focus) {
@@ -710,6 +719,7 @@ function reorder(ids, focus) {
 
 async function switchTo(id) {
   if (busy) return;
+  early.length = 0;
   // Beim eigenen Workspace nur, wenn seine Ablage Tabs hat, die hier fehlen (#382)
   if (id === state.current && !state.workspaces.find((w) => w.id === id)?.stashed) {
     if (await flush()) window.close();
@@ -727,6 +737,7 @@ addBtn.addEventListener('click', async (e) => {
     const ws = await send({ type: 'create' });
     if (words.length) clearSearch();
     editing = ws.id;
+    fresh = true;
     unfolded = null;
     focus.unshift(`name:${ws.id}`);
   }, { focus });
@@ -768,6 +779,8 @@ addTabEl.addEventListener('click', () => {
 function showSettings(on) {
   mainView.hidden = on;
   settingsView.hidden = !on;
+  // Ein ungültiger Hex-Code bleibt sonst stehen
+  if (on && state) renderAccent();
   document.querySelector(`[data-focus="${on ? 'back' : 'settings'}"]`).focus();
 }
 document.getElementById('open-settings').addEventListener('click', () => showSettings(true));
@@ -805,8 +818,9 @@ wsKeysEl.addEventListener('change', () => {
 
 // Farbe der Oberfläche: Standard, die Akzentfarbe von KDE oder eine eigene. Die von KDE kennt nur
 // native-host.sh, ohne ihn steht sie nicht zur Wahl.
-const saveAccent = (accent, focus) =>
-  run(tr('saving'), tr('settingFailed'), () => send({ type: 'accent', accent }), { focus: [focus] });
+// Nach Esc sind die Einstellungen schon zu, dann geht der Fokus auf ihren Knopf.
+const saveAccent = (accent) =>
+  run(tr('saving'), tr('settingFailed'), () => send({ type: 'accent', accent }), { focus: ['accent', 'settings'] });
 function renderAccent() {
   const { accent, systemAccent } = state;
   const own = accent.startsWith('#');
@@ -819,13 +833,13 @@ function renderAccent() {
     return o;
   }));
   accentEl.value = own ? 'own' : accent;
-  accentOwnEl.replaceChildren(...(own ? colorFields(accent, ':accent', { show: applyAccent, save: (c) => saveAccent(c, 'accent') }) : []));
+  accentOwnEl.replaceChildren(...(own ? colorFields(accent, ':accent', { show: applyAccent, save: saveAccent }) : []));
 }
 accentEl.addEventListener('change', () => {
   const v = accentEl.value;
   // Eine eigene Farbe beginnt mit der, die gerade gilt
   const now = state.accent === 'system' && state.systemAccent;
-  saveAccent(v === 'own' ? now || '#1d5fd6' : v, 'accent');
+  saveAccent(v === 'own' ? now || '#1d5fd6' : v);
 });
 
 const arrows = (s) => s.replace(/\bUp\b/g, '↑').replace(/\bDown\b/g, '↓').replace(/\bLeft\b/g, '←').replace(/\bRight\b/g, '→');
@@ -846,10 +860,10 @@ function renderHint(keys = {}) {
   const { 'prev-workspace': prev = '–', 'next-workspace': next = '–' } = keys;
   const cut = prev.lastIndexOf('+') + 1;
   const same = cut > 0 && cut === next.lastIndexOf('+') + 1 && prev.slice(0, cut) === next.slice(0, cut);
-  const cycle = same ? `${prev}/${next.slice(cut)}` : prev === next ? prev : `${prev} / ${next}`;
+  const cycle = same ? [`${prev}/${next.slice(cut)}`] : prev === next ? [prev] : [prev, '\u00a0/ ', next];
   fillKeys('keys-anywhere', [
     [[keys._execute_action || '–'], tr('keysOpen')],
-    [[cycle], tr('keysCycle')],
+    [cycle, tr('keysCycle')],
     [[keys['last-workspace'] || '–'], tr('keysLast')],
     [[tr('keysFree')], tr('keysMore')],
   ]);
@@ -876,11 +890,35 @@ showKey(document.getElementById('key-value'), document.getElementById('key-copy'
   if (state) renderSetupHint();
 });
 
+// Tasten, die kommen, während der erste Zustand noch lädt. Sie wirken danach, als wären sie erst dann gedrückt
+const early = [];
+const isFind = (e) => e.key === 'f' && e.ctrlKey && !e.altKey;
+function replay(e) {
+  const at = document.activeElement;
+  const free = at.dispatchEvent(new KeyboardEvent('keydown', e));
+  // Löst etwas aus: Was danach getippt wurde, verfällt (auch in switchTo)
+  if (e.key === 'Enter' && (!free || at.matches('button'))) early.length = 0;
+  if (!free || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+  // Knöpfe drücken und Text ändern kann nur eine echte Taste
+  if (e.key === 'Enter' && at.matches('button')) return at.click();
+  const back = e.key === 'Backspace';
+  if (document.activeElement !== searchEl || !(back || e.key.length === 1)) return;
+  const { selectionStart: from, selectionEnd: to } = searchEl;
+  searchEl.setRangeText(back ? '' : e.key, back && from === to ? Math.max(0, from - 1) : from, to, 'end');
+  search();
+}
+
 document.addEventListener('keydown', (e) => {
-  if (!state || e.defaultPrevented) return;
+  if (!state && busy) {
+    early.push(e);
+    if (isFind(e)) e.preventDefault();
+  }
+  // Ohne Zustand geht nur Esc aus den Einstellungen
+  if ((!state && settingsView.hidden) || e.defaultPrevented) return;
   if (e.key === 'Escape') {
-    // Erst die Einstellungen oder die Suche verlassen, dann schließt Escape das Popup
+    // Erst die Einstellungen, den Editor oder die Suche verlassen, dann schließt Escape das Popup
     if (!settingsView.hidden) showSettings(false);
+    else if (editing && !(e.target === searchEl && searchEl.value)) closeEditor();
     else if (searchEl.value) {
       clearSearch();
       // Wie beim Öffnen: Die Tasten der Workspaces wechseln wieder
@@ -889,7 +927,7 @@ document.addEventListener('keydown', (e) => {
     return e.preventDefault();
   }
   if (!settingsView.hidden) return;
-  if ((e.key === 'f' && e.ctrlKey && !e.altKey) || (e.key === '/' && !e.target.matches('input'))) {
+  if (isFind(e) || (e.key === '/' && !e.target.closest('input, .editor'))) {
     e.preventDefault();
     return searchEl.select();
   }
@@ -925,6 +963,7 @@ function moveSelection(e) {
 
 // Danach in Sicht: Der aktuelle Workspace kann bei vielen weiter unten stehen
 function start() {
+  early.length = 0;
   return run(tr('loading'), tr('loadFailed'), async () => {
     if (windowId === undefined) {
       // Eine Abfrage statt erst des Fensters, dann seiner Tabs (#305): Markiert ist immer
@@ -936,10 +975,12 @@ function start() {
       if (tab) marked = tabs.length;
     }
   }).then((ok) => {
+    mainView.style.minHeight = '';
     if (!ok) return;
     // Schon getippt, bevor der erste Zustand da war
     if (searchEl.value) search();
     else listEl.querySelector('li.current')?.scrollIntoView({ block: 'nearest' });
+    while (early.length) replay(early.shift());
   });
 }
 

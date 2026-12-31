@@ -11,7 +11,7 @@ These windows have a title like `HWS-Ablage 3f9c… · Uni`.
 > [!CAUTION]
 > Do not close them. That closes the tabs of the workspace.
 
-1. If the workspace list shows a notice with a command, copy it and run it in a terminal. If "Stashes not set up yet" is collapsed, expand it first. Otherwise run the [install command](../README.md#installation) again. Then restart the browser.
+1. If the workspace list shows a notice with a command, copy it and run it in a terminal. If "Not set up yet" is collapsed, expand it first. Otherwise run the [install command](../README.md#installation) again. Then restart the browser.
 2. If they are still visible, open **Export / import**, copy the command under **Key for install.sh** and run it. The stashes should disappear after one or two seconds.
 3. Check whether the KWin script is running. This must print `true`:
 

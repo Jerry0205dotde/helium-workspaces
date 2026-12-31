@@ -53,7 +53,7 @@ li { border-radius: var(--radius); }
 }
 .main:focus-visible { outline-offset: -2px; }
 /* Aktueller Workspace: schmale Farblinie links und dezente Tönung statt vollem Balken */
-li.current > .row { background: color-mix(in srgb, var(--ws) var(--tint-row), var(--bg)); }
+li.current > .row { background: color-mix(in srgb, var(--ws) var(--tint-row), var(--bg)); --key: 20px; }
 li.current > .row::before {
   content: "";
   position: absolute;
@@ -75,7 +75,7 @@ li.drop-after { box-shadow: 0 2px 0 var(--focus); }
 #list .row:not(:hover, :focus-within) .meta:not(.other) { display: none; }
 /* Rechts die selbst vergebene Taste zum Wechseln, darüber liegen die Knöpfe der Zeile. Die Spalte ist
    immer so breit wie sie, sonst lägen sie auf dem Ende eines langen Namens */
-#list .main::after { content: attr(data-key); flex: none; width: 48px; color: var(--muted); font-size: 12px; text-align: right; text-transform: uppercase; }
+#list .main::after { content: attr(data-key); flex: none; width: var(--key, 48px); color: var(--muted); font-size: 12px; text-align: right; text-transform: uppercase; }
 .tail { position: relative; display: flex; align-items: center; }
 .tail > .icon-btn { margin-right: 3px; }
 .actions { position: absolute; right: 100%; padding-right: 3px; display: flex; gap: 2px; opacity: 0; }
@@ -141,15 +141,13 @@ mark { background: none; color: inherit; font-weight: 650; text-decoration: unde
 .editor .actions-line { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
 .editor-toggle { display: inline-flex; align-items: center; gap: 3px; height: 26px; margin-right: 4px; padding: 0 6px 0 4px; border: 0; border-radius: var(--radius); background: transparent; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
 .editor-toggle:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
-.editor-toggle .icon { width: 13px; height: 13px; transition: transform .12s; }
-.editor-toggle[aria-expanded="true"] .icon { transform: rotate(90deg); }
+.editor-toggle .icon { width: 13px; height: 13px; }
 .btn { height: 26px; padding: 0 8px; border: 0; background: color-mix(in srgb, var(--fg) 8%, transparent); font-size: 12px; }
 .btn:hover { background: color-mix(in srgb, var(--fg) 14%, transparent); }
 .editor .btn.danger { background: none; }
 .btn.danger { color: var(--danger); }
 .editor .btn.danger:hover, .btn.danger:hover { background: color-mix(in srgb, var(--danger) 10%, transparent); }
 .btn.danger.confirm, .editor .btn.danger.confirm { background: var(--danger); color: var(--on-fill); }
-.btn:disabled { opacity: .4; cursor: default; }
 
 .add {
   display: flex;
@@ -189,7 +187,7 @@ body.searching #main footer { display: none; }
   height: 18px;
   margin: 0;
   border-radius: 9px;
-  background: color-mix(in srgb, var(--fg) 38%, var(--bg));
+  background: color-mix(in srgb, var(--fg) 54%, var(--bg));
   cursor: pointer;
   transition: background .12s;
 }
@@ -207,40 +205,33 @@ body.searching #main footer { display: none; }
 .switch:checked { background: var(--focus); }
 .switch:checked::after { transform: translateX(12px); }
 .setting select { max-width: 48%; height: 26px; padding: 0 4px 0 6px; border: 1px solid transparent; border-radius: var(--radius); background: transparent; color: var(--muted); font: inherit; font-size: 12px; text-align: right; cursor: pointer; }
-#accent-own input { height: 26px; font-size: 12px; }
+.setting input { height: 26px; border-color: var(--border); font-size: 12px; }
 #accent-own .color-in { width: 30px; }
 #accent-own .hex-in { width: 72px; }
 .setting select:hover, .setting select:focus { background: var(--hover); color: var(--fg); }
 .setting select option { background: var(--bg); color: var(--fg); }
 .key { display: block; padding: 0; }
 .key summary { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 8px; border-radius: var(--radius); cursor: pointer; }
-.key[open] summary .icon { transform: rotate(90deg); }
-.key .key-line { padding: 4px 8px 8px; font-size: 12px; }
+/* Pfeil an allem, was sich aufklappen lässt */
+:is(.editor-toggle, .setup-toggle, summary) .icon { transition: transform .12s; }
+:is(.editor-toggle[aria-expanded="true"], .setup-toggle[aria-expanded="true"], [open] > summary) .icon { transform: rotate(90deg); }
+.key .cmd-line { padding: 0 8px 8px; }
 .version { margin-right: 8px; color: var(--muted); font-size: 11px; user-select: text; }
 .keys-head { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; padding-right: 8px; }
-.keys { display: grid; grid-template-columns: 84px 1fr; gap: 4px 10px; margin: 2px 8px 6px; font-size: 12px; align-items: baseline; }
-.keys dt { white-space: nowrap; }
+/* Zwei verschiedene Kürzel stehen untereinander, umbrochen wird nur zwischen ihnen */
+.keys { display: grid; grid-template-columns: minmax(84px, min-content) 1fr; gap: 4px 10px; margin: 2px 8px 6px; font-size: 12px; align-items: baseline; }
 .keys dd { margin: 0; color: var(--muted); }
 kbd { display: inline-block; padding: 0; border: 0; background: none; color: var(--fg); font: 500 11px/1.35 system-ui, sans-serif; white-space: nowrap; }
 
-/* Hinweise ohne lauten Vollrahmen: ruhige Fläche mit schmaler Farblinie links */
-.scroll > :is(.error, .warning, .tip, .undo) { margin: 2px 0 6px; }
-.error, .warning { position: relative; padding: 7px 8px 7px 12px; border: 0; border-radius: var(--radius); background: color-mix(in srgb, var(--danger) 8%, var(--bg)); font-size: 12px; }
-.warning { background: color-mix(in srgb, var(--warn) 9%, var(--bg)); }
-:is(.error, .warning)::before { content: ""; position: absolute; left: 2px; top: 7px; bottom: 7px; width: 2.5px; border-radius: 2px; background: var(--danger); }
-.warning::before { background: var(--warn); }
-:is(.error, .warning) p { margin: 0 0 4px; }
-:is(.error, .warning) p:last-child { margin-bottom: 0; }
+.scroll > :is(.error, .warning, .tip, .undo) { margin: 2px 0 6px; font-size: 12px; }
 .warning .msg { color: var(--warn); font-weight: 600; }
-.cmd-line { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
-.cmd-line code { flex: 1; min-width: 0; display: block; overflow-wrap: anywhere; user-select: all; color: var(--muted); font-size: 11px; }
+.cmd-line code { font-size: 11px; }
 .setup-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
 .setup-toggle + p { margin-top: 4px; }
-.setup-toggle .icon { width: 14px; height: 14px; transition: transform .12s; }
-.setup-toggle[aria-expanded="true"] .icon { transform: rotate(90deg); }
+.setup-toggle .icon { width: 14px; height: 14px; }
 .failed { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 6px 40px; font-size: 12px; }
 .failed-text { flex: 1 0 100%; color: var(--danger); }
-.undo, .tip { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: var(--radius); background: var(--card); font-size: 12px; }
+.undo, .tip { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: var(--radius); background: var(--card); }
 .undo-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tip { flex-wrap: wrap; justify-content: flex-end; }
 .tip-text { flex: 1 0 100%; }
@@ -251,12 +242,7 @@ kbd { display: inline-block; padding: 0; border: 0; background: none; color: var
 #status:empty { min-height: 0; }
 #status:not(:empty) { animation: show 0s .15s both; }
 @keyframes show { from { visibility: hidden; } }
-body.busy :is(button, input, select, label) { cursor: progress; }
 
-@media (prefers-color-scheme: dark) {
-  .error { background: color-mix(in srgb, var(--danger) 12%, var(--bg)); }
-  .warning { background: color-mix(in srgb, var(--warn) 12%, var(--bg)); }
-}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }

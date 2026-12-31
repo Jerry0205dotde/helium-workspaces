@@ -798,7 +798,7 @@
     "message": "Automatische Sicherung am $1 fehlgeschlagen"
   },
   "autoFailedHint": {
-    "message": "Details unter Exportieren / Importieren. Die nächste Sicherung versucht es erneut."
+    "message": "Die nächste Sicherung versucht es erneut."
   },
   "autoBackupInvalid": {
     "message": "Unbekannter Abstand für die automatische Sicherung."
@@ -819,13 +819,13 @@
     "message": "native-host.sh antwortet nicht."
   },
   "setupHint": {
-    "message": "Ablagen noch nicht eingerichtet"
+    "message": "Noch nicht eingerichtet"
   },
   "setupHintWhy": {
-    "message": "Ohne die Einrichtung geht nicht alles: Die Fenster der anderen Workspaces bleiben in Taskleiste und Alt+Tab sichtbar, und deine Tabs werden nicht automatisch als Datei gesichert."
+    "message": "Ohne Einrichtung bleiben die Fenster anderer Workspaces in Taskleiste und Alt+Tab sichtbar, und deine Tabs werden nicht automatisch als Datei gesichert."
   },
   "setupHintHow": {
-    "message": "Diesen Befehl einmal in einem Terminal ausführen, er richtet alles ein:"
+    "message": "Diesen Befehl einmal im Terminal ausführen:"
   },
   "setupHintShort": {
     "message": "Ablagen bleiben sichtbar, keine automatische Sicherung"
@@ -933,7 +933,7 @@
     "message": "Liste öffnen"
   },
   "keysSwitch": {
-    "message": "zum Workspace, dem du sie im Stift gibst"
+    "message": "zum Workspace mit dieser Taste"
   },
   "keysFree": {
     "message": "frei"
