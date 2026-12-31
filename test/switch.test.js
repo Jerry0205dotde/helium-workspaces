@@ -1140,3 +1140,16 @@ test('Letztes Fenster gleich nach einem Fenstertausch geschlossen: alle Ablagen 
   assert.equal(b.windows.length, 0);
   assert.deepEqual([savedUrls(b, ids.A), savedUrls(b, ids.B)], [many('a').map(url).sort(), many('b').map(url).sort()]);
 });
+
+test('Tab verschieben und zugleich geschlossen: der Nachbar bleibt, wo er ist', async () => {
+  const env = await setup(SPEC);
+  const { b, w, ids } = env;
+  const { id } = where(env, 'a1').tab;
+  await b.chrome.tabs.update(id, { active: true });
+  await w.settle();
+  const f = b.during('windows.getAll', () => b.removeTab(id));
+  await ok(w.request({ type: 'moveTab', tabId: id, wsId: ids.B }));
+  await w.settle();
+  assert.equal(f.hits, 1);
+  check(env, { ...SPEC.workspaces, pinned: SPEC.pinned, A: SPEC.workspaces.A.slice(1) });
+});

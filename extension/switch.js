@@ -1101,7 +1101,8 @@ async function moveTabToWs(tabId, wsId, group = false) {
   if (s.windowWs[tab.windowId] === wsId) return;
   const { stash, mains } = await scan();
   const main = mains.find((w) => w.id === tab.windowId);
-  if (!main) return;
+  // Seit tabs.get() geschlossen oder woandershin gezogen: Der jetzt aktive Nachbar ist nicht gemeint
+  if (!main?.tabs.some((t) => t.id === tabId)) return;
   const picked = (t) =>
     t.id === tabId || (group && tab.groupId >= 0 ? t.groupId === tab.groupId : tab.highlighted && t.highlighted);
   const ids = new Set(main.tabs.filter(picked).map((t) => t.id));
