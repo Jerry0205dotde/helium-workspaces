@@ -615,7 +615,17 @@ test('Die Einstellungen nennen die Tasten, die gerade vergeben sind; Tastenkürz
       ['Liste öffnen', 'nächster / vorheriger', 'zurück zum zuletzt benutzten', 'direkt zu Workspace 1–20, Tab verschieben', 'auswählen und öffnen', 'suchen, oder einfach lostippen']);
     // Zusammengefasst nur bei gleichen Zusatztasten
     await page.eval(`renderHint({ 'prev-workspace': 'Alt+↑', 'next-workspace': 'Alt+Shift+↓' })`);
-    assert.deepEqual((await kbd(page)).slice(0, 3), ['–', 'Alt+↑ / Alt+Shift+↓', '–']);
+    assert.deepEqual((await kbd(page)).slice(0, 4), ['–', 'Alt+↑', 'Alt+Shift+↓', '–']);
+    // Ein langes Paar ragt nicht über seine Beschreibung, keins der beiden ist in sich umbrochen
+    await page.eval(`renderHint({ 'prev-workspace': 'Ctrl+Shift+↑', 'next-workspace': 'Alt+Shift+↓' })`);
+    await page.click('#open-settings');
+    const [over, lines] = await page.eval(`(() => {
+      const box = (e) => e.getBoundingClientRect();
+      const keys = [...document.querySelectorAll('#keys kbd')];
+      return [keys.filter((k) => box(k).right > box(k.parentElement.nextElementSibling).left).map((k) => k.textContent), new Set(keys.map((k) => box(k).height)).size];
+    })()`);
+    assert.deepEqual(over, []);
+    assert.equal(lines, 1);
   } finally {
     await page.close();
   }

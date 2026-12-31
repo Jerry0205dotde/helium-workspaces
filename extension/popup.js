@@ -846,10 +846,10 @@ function renderHint(keys = {}) {
   const { 'prev-workspace': prev = '–', 'next-workspace': next = '–' } = keys;
   const cut = prev.lastIndexOf('+') + 1;
   const same = cut > 0 && cut === next.lastIndexOf('+') + 1 && prev.slice(0, cut) === next.slice(0, cut);
-  const cycle = same ? `${prev}/${next.slice(cut)}` : prev === next ? prev : `${prev} / ${next}`;
+  const cycle = same ? [`${prev}/${next.slice(cut)}`] : prev === next ? [prev] : [prev, '\u00a0/ ', next];
   fillKeys('keys-anywhere', [
     [[keys._execute_action || '–'], tr('keysOpen')],
-    [[cycle], tr('keysCycle')],
+    [cycle, tr('keysCycle')],
     [[keys['last-workspace'] || '–'], tr('keysLast')],
     [[tr('keysFree')], tr('keysMore')],
   ]);
