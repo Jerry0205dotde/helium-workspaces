@@ -50,24 +50,18 @@ function forgetTabIcon(tabId) {
   tabIconSet.delete(tabId);
 }
 
-// Was ein Tab von wsId tragen soll, null bei einem unbekannten Workspace
-function iconOf(wsId, src) {
+// Ohne tabId gilt die Einstellung für alle Tabs ohne eigene (siehe setGlobalIcon)
+async function setTabIcon(tabId, wsId, src) {
+  src ??= await iconSource();
   const ws = src.workspaces.find((w) => w.id === wsId);
-  if (!ws) return null;
+  if (!ws) return;
   // Unvollständig wiederhergestellt: Zahl der fehlenden Tabs als Plakette
   const missing = src.failed.get(wsId) || 0;
   let title = missing ? tr('iconTitleMissing', ws.name, plural(missing, 'tabsNotRestored')) : tr('iconTitle', ws.name);
   // Speicher fast voll (sessionUsage): „!“, wenn keine Zahl fehlender Tabs dasteht
   if (sessionFull) title += '\n' + tr('iconTitleStorageFull');
   const badge = missing ? String(missing) : sessionFull ? '!' : '';
-  return { ws, title, badge, key: JSON.stringify([ws.id, ws.color, ws.emoji, ws.name, title, badge]) };
-}
-
-// Ohne tabId gilt die Einstellung für alle Tabs ohne eigene (siehe setGlobalIcon)
-async function setTabIcon(tabId, wsId, src) {
-  const icon = iconOf(wsId, (src ??= await iconSource()));
-  if (!icon) return;
-  const { ws, title, badge, key } = icon;
+  const key = JSON.stringify([ws.id, ws.color, ws.emoji, ws.name, title, badge]);
   const prev = tabIconSet.get(tabId);
   if (prev?.key === key) return;
   const entry = { key, badge };
@@ -110,7 +104,7 @@ async function updateIcons(windowId, src, hint = null) {
   await Promise.all([updateWindowIcons(windowId, src, hint), setGlobalIcon(src)]);
 }
 
-async function updateWindowIcons(windowId, src, hint = null, all = false) {
+async function updateWindowIcons(windowId, src, hint = null) {
   const wsId = hint?.wsId ?? (await sess()).windowWs[windowId];
   if (!wsId) return;
   // Entladene Tabs nicht: Sie laden neu, bevor sie etwas zeigen, und Chromium setzt dabei
@@ -118,18 +112,11 @@ async function updateWindowIcons(windowId, src, hint = null, all = false) {
   // Welle beim Nachlegen die schon entladenen noch einmal, die beim Entladen eine neue ID
   // bekommen (#389). Bis dahin gilt die Einstellung ohne tabId (setGlobalIcon)
   const tabs = (hint?.tabs ?? (await chrome.tabs.query({ windowId }))).filter((t) => !t.discarded);
-  // Zu sehen ist nur das Symbol des aktiven Tabs. Kennt beim Wechsel (ohne all) ein neuer Service
-  // Worker die der übrigen nicht, kommen sie danach dran (oder in onActivated), statt ihn aufzuhalten.
-  // Angeheftete tragen immer noch das des vorigen Workspace.
-  const now = tabs.filter((t) => t.active || t.pinned || all);
-  await Promise.all(now.map((t) => setTabIcon(t.id, wsId, src)));
-  const key = iconOf(wsId, src)?.key;
-  if (tabs.some((t) => !now.includes(t) && tabIconSet.get(t.id)?.key !== key)) debounce('icons', 1000, updateAllIcons, 5000);
+  await Promise.all(tabs.map((t) => setTabIcon(t.id, wsId, src)));
 }
 
 async function updateAllIcons() {
-  takeDue('icons');
   const s = await sess();
   const src = await iconSource();
-  await Promise.all([...Object.keys(s.windowWs).map((id) => updateWindowIcons(Number(id), src, null, true)), setGlobalIcon(src)]);
+  await Promise.all([...Object.keys(s.windowWs).map((id) => updateWindowIcons(Number(id), src)), setGlobalIcon(src)]);
 }
