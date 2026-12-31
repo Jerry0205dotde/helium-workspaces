@@ -923,3 +923,60 @@ test('Tab gleich wieder geschlossen: kein ungeprüfter Fehler beim Setzen des Sy
   assert.ok(b.calls.slice(from).some((c) => c.name === 'action.setIcon' && c.args[0].tabId === tab.id), 'setIcon für den geschlossenen Tab wurde nicht aufgerufen');
   check(env, ALL);
 });
+
+// Alles, was nach dem Schließen noch da ist: offene Fenster, Sicherung und Zurückgestelltes
+const kept = (b) => JSON.stringify([b.windows.map((w) => w.tabs.map((t) => t.url)), b.local.data.backup, b.local.data.backupPinned, b.local.data.pinnedLater]);
+const missing = (b, names) => names.filter((n) => !kept(b).includes(url(n)));
+const NAMES = ['p1', 'a1', 'a2', 'a3', 'a4', 'b1', 'b2', 'b3', 'c1'];
+const newTab = (env, name) => env.b.chrome.tabs.create({ windowId: env.win, url: url(name), active: false });
+const show = (env, name) => env.w.send({ type: 'show', windowId: env.win, wsId: env.ids[name] });
+
+// „Erneut versuchen“ für einen angehefteten und zwei normale Tabs von A
+async function retrying() {
+  const env = await setup(SPEC);
+  await env.w.settle();
+  env.b.local.data.backup[env.ids.A].failed = [{ url: url('p9'), title: 'p9', p: true }, { url: url('f1'), title: 'f1' }, { url: url('f2'), title: 'f2' }];
+  return env;
+}
+const retry = (env) => env.w.send({ type: 'retry', windowId: env.win, wsId: env.ids.A });
+
+test('„Erneut versuchen“ scheitert nach dem Vermerk: Danach wird wieder gesichert', async () => {
+  for (const [call, when] of [
+    ['storage.local.get', (k) => [].concat(k).includes('backup')],
+    ['storage.session.set', (o) => 'snapshotDue' in o],
+    ['storage.local.remove', (k) => [].concat(k).includes('pendingFeed')],
+  ]) {
+    const env = await retrying();
+    const { b } = env;
+    let f;
+    // Erst ab dem Vermerk
+    b.during('storage.local.set', () => { f = b.fail(call, { when }); }, { when: (o) => o.pendingFeed });
+    retry(env);
+    await env.w.settle();
+    assert.equal(f?.hits, 1, call);
+    await newTab(env, 'n1');
+    await env.w.settle();
+    assert.equal(b.local.data.pendingFeed ?? null, null, call);
+    assert.ok(JSON.stringify(b.local.data.backup).includes(url('n1')), `${call}: keine Sicherung mehr`);
+    for (const n of ['p9', 'f1', 'f2']) assert.equal(b.tabsByUrl(url(n)).length, 1, `${call}: ${n}`);
+  }
+});
+
+test('Letztes Fenster an jeder Stelle von „Erneut versuchen“ zu: Kein Tab geht verloren', async () => {
+  const base = await retrying();
+  const lost = [];
+  let n = 0;
+  for (let hit = true; hit; ) {
+    const b = base.b.clone();
+    const env = Object.defineProperties({}, { ...Object.getOwnPropertyDescriptors(base), b: { value: b } });
+    await b.startWorker(null).settle();
+    const f = b.during('*', () => b.closeWindowByX(env.win), { after: n++ });
+    retry(env);
+    await env.w.settle();
+    hit = f.hits > 0;
+    const m = missing(b, [...NAMES, 'p9', 'f1', 'f2']);
+    if (m.length) lost.push(`${n}. Aufruf (${f.call}): ${m}`);
+  }
+  assert.ok(n > 30, `Testfehler: nur ${n - 1} Aufrufe`);
+  assert.deepEqual(lost, []);
+});

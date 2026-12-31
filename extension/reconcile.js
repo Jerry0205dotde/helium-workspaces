@@ -249,6 +249,7 @@ async function reconcileDue() {
 }
 
 let resumeTries = 0;
+let resumeTriedAt = 0;
 
 async function reconcile() {
   let changed = false;
@@ -258,6 +259,7 @@ async function reconcile() {
     resumeTries = 0;
   } catch (err) {
     console.warn('[workspaces] Wechsel noch nicht abschließbar:', err);
+    resumeTriedAt = Date.now();
     if (++resumeTries < 20) scheduleReconcile();
     return; // Zuordnung stimmt noch nicht, z. B. würde repairFromBackup sonst Tabs doppelt anlegen
   }
