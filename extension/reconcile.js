@@ -146,7 +146,9 @@ async function repairStashes() {
     // Ein Link wird gerade in die Ablage geöffnet (openLinkInWs), stashWins kennt seinen Tab noch nicht
     if (!blank && !fed && !fromStash && !replaced && !rec.link && !rec.byTabs && !w.tabs.some((t) => ids.has(t.id) || incoming.includes(t.id))) continue;
     await moving(async () => {
-      await chrome.tabs.create({ windowId: w.id, url: `${STASH_PAGE}#${rec.ws}`, index: 0, active: true });
+      // Aktiv angelegt holte Chromium das minimierte Fenster nach vorn, erst danach aktiviert nicht
+      const page = await chrome.tabs.create({ windowId: w.id, url: `${STASH_PAGE}#${rec.ws}`, index: 0, active: false });
+      await chrome.tabs.update(page.id, { active: true }).catch(() => {});
       // Erst lösen, sonst legte Helium ab 0.22 eine angeheftete wieder an
       for (const t of pinnedBlank) await chrome.tabs.update(t.id, { pinned: false }).catch(() => {});
       const drop = blank ? [...own, ...pinnedBlank] : [];

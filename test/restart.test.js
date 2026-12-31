@@ -541,7 +541,10 @@ test('Neuladen der Erweiterung: geschlossene Ablage-Seiten werden ersetzt, kein 
   const w = env.b.reloadExtension();
   // Ohne Ablage-Seite sähen die Ablagen wie Hauptfenster aus
   assert.equal(env.b.windows.filter((x) => env.b.stashOf(x)).length, 0);
+  const shown = [];
+  env.b.chrome.windows.onFocusChanged.addListener((id) => shown.push(id));
   await w.settle();
+  assert.deepEqual(shown, [], 'eine Ablage kam kurz nach vorn');
   assert.equal(env.b.mains().length, 1);
   assert.equal(shows(env, env.b.mains()[0].id), 'C');
   check(env, expected);

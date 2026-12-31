@@ -722,6 +722,11 @@ class Browser {
         }),
         create: api('tabs.create', (o = {}) => {
           const { t, w } = b.createTab(o);
+          // Ein aktiv angelegter Tab holt ein minimiertes Fenster nach vorn, tabs.update nicht
+          if (o.active !== false && w.state === 'minimized') {
+            w.state = 'normal';
+            b.focus(w);
+          }
           return b.tabInfo(t, w);
         }),
         update: api('tabs.update', (id, o = {}) => {
