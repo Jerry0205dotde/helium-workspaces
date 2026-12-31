@@ -1234,6 +1234,8 @@ async function openLinkInWs(url, wsId, fromWindowId) {
   const { stash, mains } = await scan();
   const shows = mains.filter((w) => s.windowWs[w.id] === wsId);
   const shownIn = shows.find((w) => w.id === fromWindowId) || shows[0];
+  // Schließt das Fenster vor der Sicherung unten, kennt das Abbild den Link schon
+  if (shownIn) remember([{ ...shownIn, tabs: [...shownIn.tabs, { url, groupId: -1 }] }]);
   await markSnapshotDue();
   let saved = false;
   try {

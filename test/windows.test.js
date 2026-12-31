@@ -1048,3 +1048,14 @@ test('Letztes Fenster mitten im Wechsel geschlossen, Sicherung scheitert: Es gil
   assert.equal(b.windows.length, 0);
   assert.deepEqual(b.local.data.backup, before);
 });
+
+test('Link in Workspace öffnen, letztes Fenster sofort zu: der Link steht in der Sicherung', async () => {
+  for (const call of ['tabs.create', 'action.setIcon']) {
+    const { b, w, win, ids } = await setup(SPEC);
+    const f = b.during(call, () => b.removeWindow(win));
+    await w.eval('(u, ws, win) => userAction(() => openLinkInWs(u, ws, win))')(url('n1'), ids.A, win).catch(() => {});
+    await w.settle();
+    assert.equal(f.hits, 1);
+    assert.deepEqual(b.local.data.backup[ids.A].shown.map((e) => e.url), ['a1', 'a2', 'a3', 'n1'].map(url));
+  }
+});
