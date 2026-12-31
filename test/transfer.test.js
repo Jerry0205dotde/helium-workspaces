@@ -350,6 +350,7 @@ test('Überschreiten beide Import-Arten die Tab-Grenze, bleibt Importieren gespe
     assert.equal(await p.eval('document.querySelector("input[value=merge]").disabled'), true);
     assert.equal(await p.eval('document.querySelector("input[value=replace]").disabled'), true);
     assert.equal(await p.eval('document.getElementById("import").disabled'), true);
+    assert.equal(await p.eval('getComputedStyle(document.getElementById("import")).cursor'), 'default', 'gesperrt, nicht beschäftigt');
     assert.match(await p.text('#merge-list'), /Höchstens 20000 Tabs.*20002/);
     assert.match(await p.text('#replace-list'), /Höchstens 20000 Tabs.*20001/);
 

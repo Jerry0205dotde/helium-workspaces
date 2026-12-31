@@ -36,6 +36,7 @@ function syncModes() {
 async function run(statusText, fn) {
   if (busy) return;
   busy = true;
+  document.body.classList.add('busy');
   // Kopieren gibt showKey() frei, sobald der Schlüssel da ist
   for (const b of document.querySelectorAll('button:not(#key-copy), input, select')) b.disabled = true;
   $('status').textContent = statusText;
@@ -43,6 +44,7 @@ async function run(statusText, fn) {
     await fn();
   } finally {
     busy = false;
+    document.body.classList.remove('busy');
     for (const b of document.querySelectorAll('button:not(#key-copy), input, select')) b.disabled = false;
     $('auto').disabled = autoOff;
     syncModes();
