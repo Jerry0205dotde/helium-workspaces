@@ -550,7 +550,7 @@ test('Ohne native-host.sh zeigt das Popup nur den Befehl, der alles einrichtet, 
     assert.ok(page.sent.some((m) => m.type === 'token'));
     assert.equal(await shownBox(page, 'key'), false);
     assert.equal(await shownBox(page, 'setup-hint'), true);
-    assert.match(await page.text('#setup-hint .msg'), /noch nicht eingerichtet/);
+    assert.match(await page.text('#setup-hint .msg'), /Noch nicht eingerichtet/);
     assert.equal(await page.text('#setup-hint code'), SETUP_CMD);
     await page.eval(`(() => {
       window.__copied = null;
@@ -1255,7 +1255,7 @@ test('Tasten für Workspaces: aus, bis man sie einschaltet, dann nur für die, d
     await page.click('#open-settings');
     await page.click('#ws-keys');
     assert.equal(env.b.local.data.wsKeys, true);
-    assert.ok((await page.text('#keys-list')).includes('zum Workspace, dem du sie im Stift gibst'));
+    assert.ok((await page.text('#keys-list')).includes('zum Workspace mit dieser Taste'));
     await page.click('#close-settings');
     assert.deepEqual(await shown(), ['', '', ''], 'keine vorgegeben');
 
