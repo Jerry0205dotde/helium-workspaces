@@ -72,8 +72,8 @@ test('manifest.json ist gültig und verweist nur auf vorhandene Dateien', () => 
 
 // Ohne Schlüssel leitet Chromium die ID einer entpackten Erweiterung aus ihrem Pfad ab:
 // Ein verschobener oder neu geklonter Ordner wäre eine andere Erweiterung mit leerem
-// Speicher (#156). Die README nennt die feste ID.
-test('manifest.json hat einen festen Schlüssel, die README nennt die ID daraus', () => {
+// Speicher (#156). CONTRIBUTING nennt die feste ID.
+test('manifest.json hat einen festen Schlüssel, CONTRIBUTING nennt die ID daraus', () => {
   const { key } = readJson(path.join(EXT, 'manifest.json'));
   assert.match(key || '', /^[A-Za-z0-9+/]+=*$/, 'Schlüssel fehlt');
   const der = Buffer.from(key, 'base64');
@@ -81,7 +81,7 @@ test('manifest.json hat einen festen Schlüssel, die README nennt die ID daraus'
   const id = [...crypto.createHash('sha256').update(der).digest('hex').slice(0, 32)].map((c) => String.fromCharCode(97 + parseInt(c, 16))).join('');
   assert.equal(id, 'jchklfejnmfphkbcpnhdejmeoncejjbe');
   // install.sh erkennt an der ID, in welchen Profilen die Erweiterung installiert ist
-  for (const f of ['README.md', 'README.de.md', 'install.sh']) assert.ok(fs.readFileSync(path.join(ROOT, f), 'utf8').includes(id), `${f} nennt die ID nicht`);
+  for (const f of ['CONTRIBUTING.md', 'CONTRIBUTING.de.md', 'install.sh']) assert.ok(fs.readFileSync(path.join(ROOT, f), 'utf8').includes(id), `${f} nennt die ID nicht`);
 });
 
 test('manifest.json nennt eine Mindestversion, die alle benutzten Schnittstellen hat', () => {
