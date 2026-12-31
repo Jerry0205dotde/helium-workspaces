@@ -225,8 +225,7 @@ kbd { display: inline-block; padding: 0; border: 0; background: none; color: var
 
 .scroll > :is(.error, .warning, .tip, .undo) { margin: 2px 0 6px; font-size: 12px; }
 .warning .msg { color: var(--warn); font-weight: 600; }
-.cmd-line { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
-.cmd-line code { flex: 1; min-width: 0; display: block; overflow-wrap: anywhere; user-select: all; color: var(--muted); font-size: 11px; }
+.cmd-line code { font-size: 11px; }
 .setup-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
 .setup-toggle + p { margin-top: 4px; }
 .setup-toggle .icon { width: 14px; height: 14px; }

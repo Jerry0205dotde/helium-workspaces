@@ -100,3 +100,5 @@ body.busy :is(button, input, select, label) { cursor: progress !important; }
 .detail { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .error-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .detail a { color: inherit; }
+.cmd-line { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.cmd-line code { flex: 1; min-width: 0; overflow-wrap: anywhere; user-select: all; color: var(--muted); }
