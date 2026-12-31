@@ -105,6 +105,19 @@ popupTest('Esc ohne Änderung schließt nur den Editor', async ({ page, A, types
   assert.equal(await page.focused(), `ed:${A}`);
 });
 
+popupTest('Esc schließt den offenen Editor auch, wenn der Fokus außerhalb steht, erst danach das Popup', async ({ page, A, ws }) => {
+  await page.type('Uni');
+  await page.eval(`document.getElementById('open-settings').focus()`);
+  await page.idle();
+  await page.press('Escape');
+  assert.equal(await page.eval(`!!document.querySelector('.editor')`), false);
+  assert.equal(ws('A').name, 'Uni');
+  // Das zweite lässt die Seite durch, dann schließt der Browser das Popup
+  await page.eval(`void addEventListener('keydown', (e) => (window.__kept = e.defaultPrevented))`);
+  await page.press('Escape');
+  assert.equal(await page.eval('window.__kept'), false);
+});
+
 popupTest('Name eingeben und ✎ anklicken speichert und schließt den Editor', async ({ page, A, ws, types }) => {
   await page.type('Uni');
   await page.click(`[data-focus="ed:${A}"]`);
@@ -1022,6 +1035,7 @@ popupTest('Tasten auf den Knöpfen des Editors wechseln nicht und springen nicht
   const at = await page.focused();
   await page.press('2');
   await page.press('b');
+  await page.press('/');
   assert.equal(await page.focused(), at);
   assert.equal(await page.closed(), false);
   assert.equal(page.sent.some((m) => m.type === 'show'), false);
@@ -1160,6 +1174,13 @@ test('Farbe der Oberfläche: Standard, die von KDE oder eine eigene, Schrift ble
     await page.press('Enter');
     assert.equal(env.b.local.data.accent, '#ff8800');
     assert.equal(await tint(), '#ff8800');
+    // Esc speichert ein geändertes Feld, der Fokus geht auf den Knopf der Einstellungen
+    await page.click('[data-focus="hex:accent"]');
+    await page.type('0a0');
+    await page.press('Escape');
+    assert.equal(env.b.local.data.accent, '#00aa00');
+    assert.equal(await page.focused(), 'settings');
+    await env.w.request({ type: 'accent', accent: '#ff8800' });
     await env.w.request({ type: 'accent', accent: 'rot' });
     assert.equal(env.b.local.data.accent, '#ff8800', 'nur gültige Farben');
 

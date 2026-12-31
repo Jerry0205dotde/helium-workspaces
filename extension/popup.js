@@ -687,20 +687,17 @@ function editor(ws, index) {
     }, { focus: ['undo'] }));
   actions.append(moveBox, del);
 
-  box.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    // Sonst schließt Escape das ganze Popup
-    e.preventDefault();
-    editing = null;
-    unfolded = null;
-    // Das Neuzeichnen entfernt ein geändertes Feld, dessen change dann speichert.
-    // Der Fokus soll auch danach auf dem Stift landen.
-    focusKey = `ed:${ws.id}`;
-    render([`ed:${ws.id}`]);
-  });
-
   box.append(line, sw, ownLine, actions, em);
   return box;
+}
+
+function closeEditor() {
+  // Das Neuzeichnen entfernt ein geändertes Feld, dessen change dann speichert.
+  // Der Fokus soll auch danach auf dem Stift landen.
+  focusKey = `ed:${editing}`;
+  editing = null;
+  unfolded = null;
+  render([focusKey]);
 }
 
 function reorder(ids, focus) {
@@ -805,8 +802,9 @@ wsKeysEl.addEventListener('change', () => {
 
 // Farbe der Oberfläche: Standard, die Akzentfarbe von KDE oder eine eigene. Die von KDE kennt nur
 // native-host.sh, ohne ihn steht sie nicht zur Wahl.
-const saveAccent = (accent, focus) =>
-  run(tr('saving'), tr('settingFailed'), () => send({ type: 'accent', accent }), { focus: [focus] });
+// Nach Esc sind die Einstellungen schon zu, dann geht der Fokus auf ihren Knopf.
+const saveAccent = (accent) =>
+  run(tr('saving'), tr('settingFailed'), () => send({ type: 'accent', accent }), { focus: ['accent', 'settings'] });
 function renderAccent() {
   const { accent, systemAccent } = state;
   const own = accent.startsWith('#');
@@ -819,13 +817,13 @@ function renderAccent() {
     return o;
   }));
   accentEl.value = own ? 'own' : accent;
-  accentOwnEl.replaceChildren(...(own ? colorFields(accent, ':accent', { show: applyAccent, save: (c) => saveAccent(c, 'accent') }) : []));
+  accentOwnEl.replaceChildren(...(own ? colorFields(accent, ':accent', { show: applyAccent, save: saveAccent }) : []));
 }
 accentEl.addEventListener('change', () => {
   const v = accentEl.value;
   // Eine eigene Farbe beginnt mit der, die gerade gilt
   const now = state.accent === 'system' && state.systemAccent;
-  saveAccent(v === 'own' ? now || '#1d5fd6' : v, 'accent');
+  saveAccent(v === 'own' ? now || '#1d5fd6' : v);
 });
 
 const arrows = (s) => s.replace(/\bUp\b/g, '↑').replace(/\bDown\b/g, '↓').replace(/\bLeft\b/g, '←').replace(/\bRight\b/g, '→');
@@ -879,8 +877,9 @@ showKey(document.getElementById('key-value'), document.getElementById('key-copy'
 document.addEventListener('keydown', (e) => {
   if (!state || e.defaultPrevented) return;
   if (e.key === 'Escape') {
-    // Erst die Einstellungen oder die Suche verlassen, dann schließt Escape das Popup
+    // Erst die Einstellungen, den Editor oder die Suche verlassen, dann schließt Escape das Popup
     if (!settingsView.hidden) showSettings(false);
+    else if (editing) closeEditor();
     else if (searchEl.value) {
       clearSearch();
       // Wie beim Öffnen: Die Tasten der Workspaces wechseln wieder
@@ -889,7 +888,7 @@ document.addEventListener('keydown', (e) => {
     return e.preventDefault();
   }
   if (!settingsView.hidden) return;
-  if ((e.key === 'f' && e.ctrlKey && !e.altKey) || (e.key === '/' && !e.target.matches('input'))) {
+  if ((e.key === 'f' && e.ctrlKey && !e.altKey) || (e.key === '/' && !e.target.closest('input, .editor'))) {
     e.preventDefault();
     return searchEl.select();
   }
