@@ -756,7 +756,7 @@ test('Letztes Fenster geschlossen, während nach einem Wechsel die Symbole geset
 });
 
 // Dasselbe, aber das Fenster schließt schon, während finishSwitch() die alten Tabs ablegt: Die
-// Tabs des Ziels gehen nicht verloren (die alten stehen dann wie bisher in beiden Workspaces)
+// Tabs des Ziels gehen nicht verloren
 test('Letztes Fenster geschlossen, während der Wechsel die alten Tabs ablegt: die Tabs des Ziels bleiben', async () => {
   const env = await setup(SPEC);
   const { b, w, win, ids } = env;
@@ -777,7 +777,7 @@ test('Letztes Fenster geschlossen, während der Wechsel die alten Tabs ablegt: d
   held.release();
   await w.settle();
   // Auch die Gruppe des Ziels bleibt samt Titel und Farbe
-  const b1 = b.local.data.backup[ids.B].shown.find((e) => e.url === url('b1'));
+  const b1 = b.local.data.backup[ids.B].stash.find((e) => e.url === url('b1'));
   assert.deepEqual([b1?.gt, b1?.gc], ['Lesen', 'red']);
   b.restart();
   const w2 = b.startWorker('startup');
@@ -938,4 +938,124 @@ test('Ablage-Seite einer Ablage geschlossen: der Abgleich macht das Fenster wied
   check(env, ALL);
   await ok(w.request({ type: 'switch', windowId: win, wsId: ids.B }));
   check(env, ALL);
+});
+
+// Das benutzte Fenster geht an jeder Stelle des Wechsels von A nach B zu. Danach hat jeder
+// Workspace alle Tabs, je einmal, in der Sicherung und in den Fenstern. Bleibt ein anderes Fenster
+// offen, dürfen die Tabs des geschlossenen fehlen, aber nur alle von A (vor dem Wechsel zu) oder
+// alle von B (danach zu), nie ein Teil. kill: Auch der Service Worker endet dabei, das Ereignis
+// weckt den nächsten.
+async function closeEverywhere(make, spec, { kill = false, others = false } = {}) {
+  const base = await make();
+  const allowed = others ? [spec, { ...spec, A: [] }, { ...spec, B: [] }] : [spec];
+  const failures = [];
+  for (let n = 1; ; n++) {
+    const b = base.b.clone();
+    const env = Object.defineProperties({}, { ...Object.getOwnPropertyDescriptors(base), b: { value: b } });
+    await b.startWorker(null).settle();
+    let closed;
+    const f = b.during('*', () => {
+      closed = b.windows.find((x) => x.focused)?.id;
+      if (kill) {
+        b.removeWindow(closed);
+        b.worker.kill();
+      } else b.closeWindowByX(closed);
+    }, { after: n - 1 });
+    env.w.send({ type: 'show', windowId: env.win, wsId: env.ids.B });
+    await env.w.settle();
+    if (!f.hits) {
+      assert.ok(n > 40, `Testfehler: nur ${n - 1} Aufrufe`);
+      break;
+    }
+    if (kill) {
+      b.startWorker(null);
+      b.fire('windows.onRemoved', closed);
+      await env.w.settle();
+    }
+    // Sichtbar gemachte Ablagen (keepShown) wechseln ihre Adresse, check() hielte das für ein Neuladen
+    b.calls = b.calls.filter((c) => !c.args[1]?.url?.includes?.('?shown#'));
+    if (!b.mains().length) await b.chrome.windows.create({ focused: true });
+    await env.w.settle();
+    const errors = [];
+    try {
+      for (const name of ['A', 'B']) {
+        await ok(env.w.request({ type: 'show', windowId: b.mains()[0].id, wsId: env.ids[name] }));
+        await env.w.settle();
+      }
+      for (const want of allowed) {
+        try {
+          check(env, want);
+          errors.length = 0;
+          break;
+        } catch (e) {
+          errors.push(e.message.split('\n')[0]);
+        }
+      }
+    } catch (e) {
+      errors.push(e.message);
+    }
+    if (errors.length) failures.push(`${n}. Aufruf (${f.call}): ${errors[0]}`);
+  }
+  assert.deepEqual(failures, []);
+}
+
+const LONG = Object.fromEntries(['a', 'b'].map((p) => [p.toUpperCase(), Array.from({ length: 16 }, (_, i) => `${p}${i}`)]));
+const swapping = async (spec) => {
+  const env = await setup({ workspaces: spec });
+  env.b.enableKwin();
+  await env.w.settle();
+  return env;
+};
+// B gibt es nur in der Sicherung
+const onlyShown = async () => {
+  const env = await setup(SPEC);
+  await env.b.closeWindowByX(env.win);
+  await env.w.settle();
+  env.b.restart({ restore: 'none', keepPinned: true });
+  env.win = env.b.mains()[0].id;
+  await env.b.startWorker('startup').advance(60000);
+  return env;
+};
+const twoWindows = (name) => async () => {
+  const env = await setup({ workspaces: SPEC.workspaces });
+  const win2 = await newWindow(env);
+  await ok(env.w.request({ type: 'switch', windowId: win2, wsId: env.ids[name] }));
+  await env.b.chrome.windows.update(env.win, { focused: true });
+  await env.w.settle();
+  return env;
+};
+for (const [name, make, spec, others] of [
+  ['letztes Fenster', () => setup(SPEC), ALL],
+  ['letztes Fenster, Ziel aus der Sicherung', onlyShown, ALL],
+  ['letztes Fenster, Fenstertausch', () => swapping(LONG), LONG],
+  ['eins von zwei, das andere zeigt denselben Workspace', twoWindows('A'), SPEC.workspaces, true],
+  ['eins von zwei, das andere zeigt einen dritten', twoWindows('C'), SPEC.workspaces, true],
+]) {
+  for (const kill of [false, true]) {
+    test(`Fenster an jeder Stelle des Wechsels geschlossen, ${name}${kill ? ', Service Worker endet' : ''}`, () => closeEverywhere(make, spec, { kill, others }));
+  }
+}
+
+test('Letztes Fenster mitten im Wechsel geschlossen, Sicherung scheitert: Es gilt die von davor', async () => {
+  const { b, w, win, ids } = await setup(SPEC);
+  await w.settle();
+  const before = structuredClone(b.local.data.backup);
+  const f = b.fail('storage.local.set', { when: (o) => 'backupWindows' in o && 'backup' in o });
+  b.during('tabs.move', () => b.removeWindow(win), { after: 1 });
+  await w.request({ type: 'show', windowId: win, wsId: ids.B });
+  await w.settle();
+  assert.equal(f.hits, 1);
+  assert.equal(b.windows.length, 0);
+  assert.deepEqual(b.local.data.backup, before);
+});
+
+test('Link in Workspace öffnen, letztes Fenster sofort zu: der Link steht in der Sicherung', async () => {
+  for (const call of ['tabs.create', 'action.setIcon']) {
+    const { b, w, win, ids } = await setup(SPEC);
+    const f = b.during(call, () => b.removeWindow(win));
+    await w.eval('(u, ws, win) => userAction(() => openLinkInWs(u, ws, win))')(url('n1'), ids.A, win).catch(() => {});
+    await w.settle();
+    assert.equal(f.hits, 1);
+    assert.deepEqual(b.local.data.backup[ids.A].shown.map((e) => e.url), ['a1', 'a2', 'a3', 'n1'].map(url));
+  }
 });

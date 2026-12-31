@@ -292,6 +292,33 @@ everywhere('Wechsel mit Nachlegen aus der Sicherung', {
   },
 });
 
+// Gescheiterte Tabs, auch ein angehefteter, noch einmal versuchen
+const FAILED = { A: ['a1'], B: ['b3'], pinned: ['p1'] };
+const RETRIED = { ...FAILED, B: [{ url: 'b1', group: 'Lesen', color: 'red' }, { url: 'b2', group: 'Lesen', color: 'red' }, 'b3'], pinned: ['p1', 'p2'] };
+everywhere('Erneut versuchen', {
+  make: async () => {
+    const env = await setup({ pinned: RETRIED.pinned, workspaces: { A: RETRIED.A, B: RETRIED.B } });
+    const { b } = env;
+    b.restart({ restore: 'none' });
+    const gone = ['p2', 'b1', 'b2'].map(url);
+    const f = b.fail('tabs.create', { when: (o) => gone.includes(o.url), times: Infinity });
+    await b.startWorker('startup').settle();
+    await ok(env.w.request({ type: 'switch', windowId: b.mains()[0].id, wsId: env.ids.A }));
+    await ok(env.w.request({ type: 'switch', windowId: b.mains()[0].id, wsId: env.ids.B }));
+    f.left = 0;
+    // Alle drei Einträge unter B
+    const { backup } = b.local.data;
+    const all = Object.values(backup).flatMap((x) => x.failed || []);
+    assert.deepEqual(all.map((e) => e.url).sort(), [...gone].sort(), 'Testfehler: nicht alle gescheitert');
+    for (const x of Object.values(backup)) delete x.failed;
+    backup[env.ids.B].failed = all;
+    return env;
+  },
+  act: (env) => env.w.send({ type: 'retry', windowId: env.b.mains()[0].id, wsId: env.ids.B }),
+  outcomes: { unverändert: FAILED, 'alle angelegt': RETRIED },
+  done: (env) => check(env, RETRIED),
+});
+
 // Pfad 2 (E1 + D): Aktiver Tab in der Mitte mit Gruppen davor und dahinter
 const MID_SPEC = {
   pinned: ['p1'],

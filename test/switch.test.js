@@ -1112,7 +1112,7 @@ test('Letztes Fenster gleich nach dem Wechsel geschlossen: Jeder Workspace behä
   await closeAtEnd(env, win);
   assert.equal(b.windows.length, 0);
   assert.deepEqual([savedUrls(b, ids.A), savedUrls(b, ids.B)], [['a1', 'a2', 'a3'].map(url), ['b1', 'b2', 'b3'].map(url)]);
-  assert.deepEqual(b.local.data.backup[ids.B].shown.map((e) => e.gt), [undefined, 'Lesen', 'Lesen']);
+  assert.deepEqual(b.local.data.backup[ids.B].stash.map((e) => e.gt), [undefined, 'Lesen', 'Lesen']);
 });
 
 test('Eines von zwei Fenstern gleich nach dem Wechsel geschlossen: Rückgängig holt die Tabs des Ziels', async () => {
@@ -1139,4 +1139,17 @@ test('Letztes Fenster gleich nach einem Fenstertausch geschlossen: alle Ablagen 
   assert.equal(f.hits, 1);
   assert.equal(b.windows.length, 0);
   assert.deepEqual([savedUrls(b, ids.A), savedUrls(b, ids.B)], [many('a').map(url).sort(), many('b').map(url).sort()]);
+});
+
+test('Tab verschieben und zugleich geschlossen: der Nachbar bleibt, wo er ist', async () => {
+  const env = await setup(SPEC);
+  const { b, w, ids } = env;
+  const { id } = where(env, 'a1').tab;
+  await b.chrome.tabs.update(id, { active: true });
+  await w.settle();
+  const f = b.during('windows.getAll', () => b.removeTab(id));
+  await ok(w.request({ type: 'moveTab', tabId: id, wsId: ids.B }));
+  await w.settle();
+  assert.equal(f.hits, 1);
+  check(env, { ...SPEC.workspaces, pinned: SPEC.pinned, A: SPEC.workspaces.A.slice(1) });
 });

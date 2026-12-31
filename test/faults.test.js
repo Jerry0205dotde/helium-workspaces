@@ -512,13 +512,11 @@ async function retryDeferred(stop) {
 }
 
 test('Speichern scheitert beim erneuten Versuch mit zurückgestellten Tabs: keiner geht verloren (#242)', async () => {
-  await retryDeferred(({ b, ids }) =>
-    b.fail('storage.local.set', { when: (o) => o.backup?.[ids.N]?.later }),
-  );
+  await retryDeferred(({ b }) => b.fail('storage.local.set', { when: (o) => o.backup && o.pendingFeed === null }));
 });
 
 test('Service Worker endet beim erneuten Versuch mit zurückgestellten Tabs: keiner geht verloren (#242)', async () => {
-  await retryDeferred(({ b }) => b.during('storage.session.remove', () => b.worker.kill(), { when: (k) => k === 'pendingRetry' }));
+  await retryDeferred(({ b }) => b.during('storage.local.remove', () => b.worker.kill(), { when: (k) => k === 'pendingFeed' }));
 });
 
 test('Scheiternder Speicherzugriff beim Sichern hinterlässt keine halbe Sicherung', async () => {
@@ -810,6 +808,34 @@ test('Sicherung scheitert, der Service Worker startet neu, dann wird das letzte 
 // Nach einem Neustart des Service Workers ist das Abbild leer. Kommt eine Änderung und wird
 // das letzte Fenster geschlossen, bevor das Abbild aufgefrischt ist, kann nichts nachgesichert
 // werden: Die Ablagen bleiben offen, statt die Änderung mitzunehmen (#381)
+// Ein Wechsel sichert sonst nur seine beiden Workspaces. Nach einer gescheiterten oder noch
+// ausstehenden Sicherung muss er alle sichern, auch wenn ein neuer Service Worker die Änderung an
+// C nicht mitgezählt hat.
+for (const [name, api, when] of [
+  ['scheitert', 'storage.local.set', (o) => 'backup' in o],
+  ['steht aus', 'tabGroups.query', () => true],
+]) {
+  test(`Sicherung ${name}, der Service Worker startet neu, dann ein Wechsel: ein dritter Workspace verliert nichts`, async () => {
+    const env = await setup({ workspaces: { A: ['a1'], B: ['b1'], C: ['c1'] } });
+    const { b, ids } = env;
+    const f = b.fail(api, { when, times: Infinity });
+    // Als Link in C geöffnet, vermerkt openLinkInWs() die Sicherung mit snapshotDue
+    b.fire('contextMenus.onClicked', { menuItemId: `link:${ids.C}`, linkUrl: url('c2') }, where(env, 'a1').tab);
+    await env.w.settle();
+    await env.w.advance(30000);
+    await b.startWorker(null).settle();
+    assert.ok(!JSON.stringify(b.local.data.backup).includes(url('c2')), 'Testfehler: schon gesichert');
+    f.left = 0;
+    await ok(env.w.request({ type: 'switch', windowId: env.win, wsId: ids.B }));
+    await b.closeWindowByX(env.win);
+    await env.w.settle();
+    b.restart();
+    await b.startWorker('startup').settle();
+    await ok(env.w.request({ type: 'switch', windowId: b.mains()[0].id, wsId: ids.C }));
+    check(env, { A: ['a1'], B: ['b1'], C: ['c1', 'c2'] });
+  });
+}
+
 test('Änderung nach Neustart des Service Workers, letztes Fenster schließt vor dem Abbild: Ablagen bleiben offen', async () => {
   const env = await setup(SPEC);
   const { b, w, win, ids } = env;

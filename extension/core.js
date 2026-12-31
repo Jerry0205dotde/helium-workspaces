@@ -430,7 +430,7 @@ const savedOf = (b) => [...(b?.shown || []), ...(b?.stash || []), ...(b?.later |
 // resumeSwitch() lesen sie vor jeder Aktion und Sicherung, gebündelt in einem Zugriff je
 // Speicher statt einzeln nacheinander (#305).
 const LOCAL_MARKS = ['pendingSwitch', 'pendingStash', 'pendingMove', 'pendingDelete', 'pendingFeed', 'discarding', 'pendingStart'];
-const SESSION_MARKS = ['pendingSwitch', 'pendingRetry', 'pendingStart'];
+const SESSION_MARKS = ['pendingSwitch', 'pendingStart', 'backupError', 'snapshotDue'];
 
 async function getMarks() {
   const [local, session] = await Promise.all([chrome.storage.local.get(LOCAL_MARKS), chrome.storage.session.get(SESSION_MARKS)]);
