@@ -82,7 +82,8 @@ ul { list-style: none; margin: 0; padding: 0; }
   cursor: pointer;
   font: inherit;
 }
-.btn:hover { background: var(--hover); }
+/* Gesperrte Knöpfe reagieren nicht auf den Zeiger, :where() lässt den Vorrang der Regel gleich */
+.btn:hover:where(:enabled) { background: var(--hover); }
 .btn:disabled { opacity: .4; cursor: default; }
 body.busy :is(button, input, select, label) { cursor: progress !important; }
 /* Hinweise ohne lauten Vollrahmen: ruhige Fläche mit schmaler Farblinie links */

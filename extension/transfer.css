@@ -8,6 +8,8 @@ p { margin: 0 0 8px; }
 .btn { padding: 6px 12px; }
 .btn.primary { background: var(--focus); border-color: var(--focus); color: var(--on-fill); }
 .btn.danger { background: var(--danger); border-color: var(--danger); color: var(--on-fill); }
+.btn.primary:hover:where(:enabled) { background: color-mix(in srgb, var(--focus) 86%, var(--fg)); }
+.btn.danger:hover:where(:enabled) { background: color-mix(in srgb, var(--danger) 86%, var(--fg)); }
 .error { margin: 10px 0; }
 :is(.error, .result) .btn { margin-top: 8px; }
 .error .detail { font-size: 13px; margin: 0; }
@@ -37,6 +39,7 @@ ul { margin: 0 0 8px; }
   color: var(--fg);
   font: inherit;
 }
+.setting select:hover:where(:enabled) { background: var(--hover); }
 input[type="file"] { font: inherit; max-width: 100%; }
 input[type="file"]::file-selector-button {
   margin-right: 10px;
@@ -48,4 +51,4 @@ input[type="file"]::file-selector-button {
   cursor: pointer;
   font: inherit;
 }
-input[type="file"]::file-selector-button:hover { background: var(--hover); }
+input[type="file"]:enabled::file-selector-button:hover { background: var(--hover); }
