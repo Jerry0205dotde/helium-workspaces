@@ -102,6 +102,10 @@ Workspaces are rebuilt from the backup when their windows are missing: after clo
 
 After a restart it can take up to 20 seconds until all windows are assigned to their workspaces. If something ends up in the wrong place, **Export / import → Import** offers the last three states from before a browser start.
 
+## Reporting problems
+
+**Report a problem** in the settings and **Report on GitHub** next to an unexpected error message open a prefilled issue. Names, addresses and paths in the message are removed first. It is only submitted on GitHub, where you need an account.
+
 ## Incognito windows
 
 Turn on **Allow in Incognito** in the details of the extension at `chrome://extensions`. Each incognito session starts with your workspaces but without their tabs, and changes stay within it. Incognito tabs are never backed up and are gone when you close the last incognito window.

@@ -68,6 +68,7 @@ When a higher version lands on `main`, [`tag.yml`](./.github/workflows/tag.yml) 
 | [`extension/backup.js`](./extension/backup.js), [`restore.js`](./extension/restore.js), [`reconcile.js`](./extension/reconcile.js) | backup, restoring from it, assigning windows after a restart |
 | [`extension/popup.js`](./extension/popup.js), [`search.js`](./extension/search.js) | the workspace list and its search |
 | [`extension/transfer.js`](./extension/transfer.js), [`exchange.js`](./extension/exchange.js) | the export and import page, the file format |
+| [`extension/report.js`](./extension/report.js) | "Report on GitHub": the prefilled issue, without private data from the error message |
 | [`extension/stash.js`](./extension/stash.js) | the page that marks a window as a stash |
 | [`kwin/`](./kwin) | the KWin script that hides the stashes |
 | [`install.sh`](./install.sh) | setup, updating and uninstalling |

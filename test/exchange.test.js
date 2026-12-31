@@ -245,6 +245,25 @@ test('Abgelehnte Dateien ändern nichts, weder in der Vorschau noch beim Import'
   check(envOf(b), { ...ALL, Neu: ['n1', { url: 'n2', group: 'G', color: 'pink' }], Mehr: ['m1'], pinned: [...SPEC.pinned, 'p9'] });
 });
 
+test('Lange Werte aus der Datei stehen gekürzt in der Meldung', async () => {
+  const env = await setup(SPEC);
+  const long = 'x'.repeat(1e6);
+  for (const ws of [{ groups: [{ id: 'g', color: long }], tabs: [] }, { tabs: [tab('n1', long)] }]) {
+    const r = await env.w.request({ type: 'import', text: JSON.stringify(fileOf([{ name: 'N', color: '#abcdef', ...ws }])), mode: 'merge' });
+    assert.equal(r.ok, false);
+    assert.ok(r.error.length < 300, `${r.error.length} Zeichen`);
+  }
+});
+
+test('Workspace-IDs wie constructor, die jedes Objekt schon kennt, werden neu vergeben', async () => {
+  const env = await setup(SPEC);
+  const names = ['constructor', 'toString', 'valueOf'];
+  await importFile(env, fileOf(names.map((id) => ({ id, name: id, color: '#abcdef', tabs: [tab(`n${id.toLowerCase()}`)] }))), 'merge');
+  const imported = env.b.local.data.workspaces.filter((w) => names.includes(w.name));
+  assert.equal(imported.length, 3);
+  assert.ok(imported.every((w) => !(w.id in {})));
+});
+
 // ---------------------------------------------------------------- Zusammenführen
 
 test('Zusammenführen: Treffer über ID und Name, vorhandene Adressen übersprungen, neue Tabs in der offenen Gruppe', async () => {

@@ -68,6 +68,7 @@ Landet eine höhere Version auf `main`, legt [`tag.yml`](./.github/workflows/tag
 | [`extension/backup.js`](./extension/backup.js), [`restore.js`](./extension/restore.js), [`reconcile.js`](./extension/reconcile.js) | Sicherung, Wiederherstellen daraus, Zuordnung der Fenster nach einem Neustart |
 | [`extension/popup.js`](./extension/popup.js), [`search.js`](./extension/search.js) | die Workspace-Liste und ihre Suche |
 | [`extension/transfer.js`](./extension/transfer.js), [`exchange.js`](./extension/exchange.js) | die Seite für Export und Import, das Dateiformat |
+| [`extension/report.js`](./extension/report.js) | „Auf GitHub melden“: das vorausgefüllte Issue, ohne private Daten aus der Fehlermeldung |
 | [`extension/stash.js`](./extension/stash.js) | die Seite, die ein Fenster als Ablage markiert |
 | [`kwin/`](./kwin) | das KWin-Skript, das die Ablagen versteckt |
 | [`install.sh`](./install.sh) | Einrichten, Aktualisieren, Deinstallieren |

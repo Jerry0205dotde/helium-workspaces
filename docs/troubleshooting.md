@@ -25,9 +25,9 @@ These windows have a title like `HWS-Ablage 3f9c… · Uni`.
    kreadconfig6 --file kwinrc --group Script-helium-workspaces --key token
    ```
 
-   If the title contains no key (`HWS-Ablage · Uni`), reload the extension in `chrome://extensions`.
+   If the title contains no key (`HWS-Ablage · Uni`), turn the extension off and right back on in `chrome://extensions`.
 
-Right after the extension reloads, the stashes are visible for a second or two. That is normal.
+Right after the extension is turned on or reloaded, the stashes are visible for a second or two. That is normal.
 
 If you use a browser that is not in the default list, [add it](./how-it-works.md#other-browsers).
 
@@ -57,7 +57,7 @@ If the key press does not arrive there, a Plasma shortcut catches it. Look in Sy
 
 ## The extension does not respond
 
-Click **Reload** on "Workspaces for KDE Plasma" in `chrome://extensions`. Your tabs are kept.
+In `chrome://extensions`, turn "Workspaces for KDE Plasma" off and right back on with its switch. Your tabs stay loaded. While it is off, the stashes show up in the taskbar; leave them open.
 
 If you loaded it from the repository and it is switched off, turn on **Developer mode** and enable it again.
 

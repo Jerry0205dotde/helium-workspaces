@@ -952,5 +952,59 @@
   },
   "keysLast": {
     "message": "back to the last one used"
+  },
+  "reportProblem": {
+    "message": "Report a problem"
+  },
+  "reportOnGithub": {
+    "message": "Report on GitHub"
+  },
+  "reportTitle": {
+    "message": "Opens a prefilled issue on GitHub. It is only submitted there, which needs a GitHub account."
+  },
+  "reportPublic": {
+    "message": "This issue is public. Please do not enter private addresses, names or keys."
+  },
+  "reportWhat": {
+    "message": "What happened?"
+  },
+  "reportSteps": {
+    "message": "How can it be reproduced?"
+  },
+  "reportError": {
+    "message": "Error message"
+  },
+  "reportSystem": {
+    "message": "System"
+  },
+  "reportExtension": {
+    "message": "Extension"
+  },
+  "reportBrowser": {
+    "message": "Browser"
+  },
+  "reportKwin": {
+    "message": "KWin script"
+  },
+  "reportKwinOk": {
+    "message": "no problem detected"
+  },
+  "reportKwinMissing": {
+    "message": "unknown, native-host.sh does not answer"
+  },
+  "reportUnknown": {
+    "message": "unknown"
+  },
+  "reportRemoved": {
+    "message": "[removed]"
+  },
+  "backupFailing": {
+    "message": "Backup is failing"
+  },
+  "exportFailedShort": {
+    "message": "Export failed"
+  },
+  "autoFailing": {
+    "message": "Automatic backup failed"
   }
 }

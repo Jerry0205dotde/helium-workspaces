@@ -89,11 +89,14 @@ function showError(text, err, stale) {
   const msg = el('p', 'msg', text);
   errorEl.replaceChildren(msg);
   if (detail) errorEl.append(el('p', 'detail', detail));
+  const actions = el('div', 'error-actions');
   if (stale) {
     const retry = el('button', 'btn', tr('reload'));
     retry.addEventListener('click', start);
-    errorEl.append(retry);
+    actions.append(retry);
   }
+  actions.append(...reportButton(text, err));
+  if (actions.hasChildNodes()) errorEl.append(actions);
   // In der Ansicht, die gerade offen ist, und auch bei gescrollter Liste in Sicht
   const scroll = document.querySelector('.view:not([hidden]) .scroll');
   scroll.prepend(errorEl);
@@ -150,6 +153,7 @@ function renderBackupError() {
       el('p', 'msg', tr('backupFailingSince', since)),
       el('p', null, tr('backupFailingHint')),
       el('p', 'detail', errorText(e.message)),
+      ...reportButton(tr('backupFailing'), e.message, tr('backupFailingSince', since)),
     ];
   });
 }
@@ -163,11 +167,13 @@ function renderAutoError() {
     const now = btn('btn', tr('backupNow'), 'backup-now');
     now.addEventListener('click', () =>
       run(tr('backingUp'), tr('backupNowFailed'), () => send({ type: 'autoBackupNow' }), { focus: ['backup-now', 'settings'] }));
+    const actions = el('div', 'error-actions');
+    actions.append(now, ...reportButton(tr('autoFailing'), e.message, tr('autoFailed', at)));
     return [
       el('p', 'msg', tr('autoFailed', at)),
       el('p', null, tr('autoFailedHint')),
       linkedText('detail', errorText(e.message)),
-      now,
+      actions,
     ];
   });
 }
@@ -782,6 +788,8 @@ document.getElementById('transfer').addEventListener('click', openTransfer);
 document.getElementById('shortcuts').addEventListener('click', () =>
   run(tr('opening'), tr('openShortcutsFailed'), () => send({ type: 'openShortcuts' }), { close: true }));
 
+document.getElementById('report').addEventListener('click', (e) => e.detail > 1 || report());
+
 // Den Wert vorher festhalten: Speichert run() zuerst ein verlassenes Feld, setzt dessen
 // Neuzeichnen die Checkbox auf den alten Stand zurück
 muteStashEl.addEventListener('change', () => {
@@ -938,7 +946,7 @@ function start() {
 // Erst nach dem ersten Zustand, damit das Popup nicht langsamer öffnet. Nur hier, beim Öffnen:
 // Die Hintergrundlogik fragt native-host.sh nie von sich aus (#353)
 start().then(() =>
-  send({ type: 'kwinStatus' }).then(
+  askKwin(true).then(
     (s) => {
       kwin = s;
       renderKwinHint();

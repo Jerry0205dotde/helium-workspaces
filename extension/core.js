@@ -149,9 +149,9 @@ async function noteNativeHost(on) {
 // auch das nicht hilft, höchstens alle REPAIR_RETRY ein neuer Versuch, denn er lädt dabei
 // womöglich herunter.
 // onStart: beim Browserstart, dann wie dort mit der Pause nach einem Fehlschlag (#350) und nur,
-// wenn der Host antwortet.
+// wenn der Host antwortet. repair: false liest nur den Zustand („Auf GitHub melden“).
 const REPAIR_RETRY = 10 * 60000;
-async function kwinStatus(onStart = false) {
+async function kwinStatus(onStart = false, repair = true) {
   const token = await serial(ensureToken);
   const host = await deliverKey(token, onStart);
   if (host === false || (onStart && host !== true)) return null;
@@ -163,7 +163,7 @@ async function kwinStatus(onStart = false) {
   if (HEX_COLOR.test(status.accent)) await chrome.storage.local.set({ systemAccent: status.accent });
   // Auch wenn die Reparatur unten scheitert: kwinSwap folgt dem gemeldeten Zustand (#306)
   await updateKwinSwap(status);
-  if (kwinProblem(r, version)) {
+  if (repair && kwinProblem(r, version)) {
     const { repairFailedAt = 0 } = await chrome.storage.session.get('repairFailedAt');
     if (Date.now() - repairFailedAt >= REPAIR_RETRY) {
       const fixed = await askHost({ repair: true, profile: token, version });

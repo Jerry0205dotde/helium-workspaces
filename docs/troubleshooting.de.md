@@ -25,9 +25,9 @@ Diese Fenster haben einen Titel wie `HWS-Ablage 3f9c… · Uni`.
    kreadconfig6 --file kwinrc --group Script-helium-workspaces --key token
    ```
 
-   Steht im Titel kein Schlüssel (`HWS-Ablage · Uni`), die Erweiterung in `chrome://extensions` neu laden.
+   Steht im Titel kein Schlüssel (`HWS-Ablage · Uni`), die Erweiterung in `chrome://extensions` aus- und gleich wieder einschalten.
 
-Direkt nach dem Neuladen der Erweiterung sind die Ablagen ein bis zwei Sekunden zu sehen. Das ist normal.
+Direkt nach dem Einschalten oder Neuladen der Erweiterung sind die Ablagen ein bis zwei Sekunden zu sehen. Das ist normal.
 
 Steht dein Browser nicht in der Standardliste, [trage ihn ein](./how-it-works.de.md#andere-browser).
 
@@ -57,7 +57,7 @@ Kommt der Tastendruck dort nicht an, fängt ihn ein Kurzbefehl von Plasma ab. Na
 
 ## Die Erweiterung reagiert nicht
 
-In `chrome://extensions` bei „Workspaces für KDE Plasma“ auf **Neu laden** klicken. Die Tabs bleiben erhalten.
+In `chrome://extensions` den Schalter bei „Workspaces für KDE Plasma“ aus- und gleich wieder einschalten. Die Tabs bleiben geladen. Solange sie aus ist, sind die Ablagen in der Taskleiste zu sehen, lass sie offen.
 
 Hast du sie aus dem Repository geladen und sie ist ausgeschaltet, den **Entwicklermodus** einschalten und sie wieder aktivieren.
 

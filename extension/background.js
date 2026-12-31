@@ -305,7 +305,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         return { token, nativeHost: await deliverKey(token) };
       }
       case 'kwinStatus':
-        return kwinStatus();
+        return kwinStatus(false, msg.repair);
       case 'switch':
         return userAction(() => switchTo(msg.windowId, msg.wsId));
       case 'show':

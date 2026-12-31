@@ -102,6 +102,10 @@ Aus der Sicherung aufgebaut werden Workspaces, deren Fenster fehlen: nach dem Sc
 
 Nach einem Neustart kann es bis zu 20 Sekunden dauern, bis alle Fenster ihrem Workspace zugeordnet sind. Landet dabei etwas falsch, bietet **Exportieren / Importieren → Importieren** die drei letzten Stände von vor einem Browserstart an.
 
+## Probleme melden
+
+**Problem melden** in den Einstellungen und **Auf GitHub melden** neben einer unerwarteten Fehlermeldung öffnen ein vorausgefülltes Issue. Namen, Adressen und Pfade in der Meldung werden vorher entfernt. Abgeschickt wird es erst auf GitHub, dafür brauchst du dort ein Konto.
+
 ## Inkognito-Fenster
 
 Unter `chrome://extensions` in den Details der Erweiterung **Im Inkognitomodus zulassen** einschalten. Jede Inkognito-Sitzung beginnt mit deinen Workspaces, aber ohne deren Tabs, und Änderungen bleiben in ihr. Inkognito-Tabs werden nie gesichert und sind weg, sobald du das letzte Inkognito-Fenster schließt.
