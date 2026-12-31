@@ -118,6 +118,19 @@ popupTest('Esc schließt den offenen Editor auch, wenn der Fokus außerhalb steh
   assert.equal(await page.eval('window.__kept'), false);
 });
 
+popupTest('Esc bei offenem Editor leert zuerst die Suche, wenn der Fokus in ihr steht', async ({ page }) => {
+  const now = () => page.eval(`[document.getElementById('search').value, !!document.querySelector('.editor')]`);
+  await page.click('#search');
+  await page.type('b');
+  await page.press('Escape');
+  assert.deepEqual(await now(), ['', true]);
+  await page.click('#search');
+  await page.type('b');
+  await page.eval(`document.querySelector('#list .main').focus()`);
+  await page.press('Escape');
+  assert.deepEqual(await now(), ['b', false]);
+});
+
 popupTest('Name eingeben und ✎ anklicken speichert und schließt den Editor', async ({ page, A, ws, types }) => {
   await page.type('Uni');
   await page.click(`[data-focus="ed:${A}"]`);
@@ -1100,6 +1113,10 @@ test('Beim Öffnen ist das Popup gleich so hoch wie beim letzten Mal, aber nur b
     await answer(true);
     assert.equal(await page.eval(`document.getElementById('main').style.minHeight`), '');
     assert.equal(await saved(), rest);
+    // Auch ohne Zustand führt Esc aus den Einstellungen zurück
+    await page.click('#open-settings');
+    await page.press('Escape');
+    assert.equal(await page.eval(`document.getElementById('main').hidden`), false);
   } finally {
     await page.close();
   }

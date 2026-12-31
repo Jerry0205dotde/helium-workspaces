@@ -908,11 +908,12 @@ document.addEventListener('keydown', (e) => {
     early.push(e);
     if (isFind(e)) e.preventDefault();
   }
-  if (!state || e.defaultPrevented) return;
+  // Ohne Zustand geht nur Esc aus den Einstellungen
+  if ((!state && settingsView.hidden) || e.defaultPrevented) return;
   if (e.key === 'Escape') {
     // Erst die Einstellungen, den Editor oder die Suche verlassen, dann schließt Escape das Popup
     if (!settingsView.hidden) showSettings(false);
-    else if (editing) closeEditor();
+    else if (editing && !(e.target === searchEl && searchEl.value)) closeEditor();
     else if (searchEl.value) {
       clearSearch();
       // Wie beim Öffnen: Die Tasten der Workspaces wechseln wieder
