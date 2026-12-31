@@ -24,18 +24,29 @@ function isExpected(title, err) {
   return EXPECTED.some(matches) || (title !== tr('earlierRejected') && EXPECTED_FILE.some(matches));
 }
 
-// Nimmt aus einer Fehlermeldung, was privat sein kann. Namen stehen in den Meldungen in
-// Anführungszeichen; bis zum letzten, denn ein Name kann selbst welche enthalten.
+// Punkte im Wort, die bleiben dürfen, weil sie keine Adresse und kein Dateiname von jemandem sind:
+// unsere Skripte, Versionen und die Aufrufe der Erweiterungs-API in Meldungen von Chromium
+const HARMLESS = /^\p{P}*(?:(?:native-host|install)\.sh|\d+(?:\.\d+){1,2}|(?:chrome\.)?(?:action|alarms|contextMenus|downloads|runtime|scripting|sessions|storage|tabGroups|tabs|windows)(?:\.[a-z]+)+\([\w|]*)\p{P}*$/iu;
+const CODE = /^ is not (?:a function|a constructor|iterable)\b/;
+
+// Nimmt aus einer Fehlermeldung, was privat sein kann, im Zweifel lieber zu viel. Namen stehen in
+// den Meldungen in Anführungszeichen; bis zum letzten schließenden, denn ein Name kann selbst welche
+// enthalten. Fehlt das schließende, und bei Pfaden und Adressen, die Leerzeichen und Umbrüche
+// enthalten können, verschwindet alles bis zum Ende.
 function scrub(text) {
   const gone = tr('reportRemoved');
   return text
-    .replace(/[„“"].*[“”"]/gs, gone)
-    .replace(/(?<!\w)'.*'(?!\w)/gs, gone)
-    // Pfade und solche Adressen können Leerzeichen enthalten, deshalb bis zum Zeilenende
-    .replace(/\b(?:about|blob|data|file|javascript|mailto|view-source):\S.*/gi, gone)
-    .replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, gone)
-    .replace(/(?:(?<![\w./])~?\/|\b[a-z]:\\)\S.*/gi, gone)
-    .replace(/\b[0-9a-f]{24,}\b/gi, gone)
+    .replace(/["„“”«»](?:.*["“”«»](?=$|[\s.,;:!?)\]])|.*)/gsu, gone)
+    // Ein Apostroph wie in „doesn't“ ist kein Anführungszeichen
+    .replace(/(?<![\p{L}\p{N}])['‚‘’‹›`](?:.*['‘’‹›`](?=$|[\s.,;:!?)\]])|.*)/gsu, gone)
+    // Pfade und Adressen, auch relativ oder kodiert; dann Adressen ohne Schrägstrich wie about:blank
+    .replace(/(?<!\S)[^\s/\\%]*(?:%(?!2F|5C|3A)[^\s/\\%]*)*(?:[/\\]|%2F|%5C|%3A).*/gis, gone)
+    .replace(/(?<!\S)(?!\W*\d+:\d)\S*[a-z0-9]:(?![\s:]).*/gis, gone)
+    // E-Mail-Adressen, dann Adressen und Dateien ohne alles davor wie example.org
+    .replace(/(?<!\S)\S+@\S+/g, gone)
+    .replace(/(?<!\S)\S*[\p{L}\p{N}_-]\.[\p{L}\p{N}_-]\S*/gu, (m, at, all) => (HARMLESS.test(m) || CODE.test(all.slice(at + m.length)) ? m : gone))
+    // Der Schlüssel, auch mitten in einem Wort
+    .replace(/[0-9a-f]{24,}/gi, gone)
     .slice(0, DETAIL_MAX);
 }
 

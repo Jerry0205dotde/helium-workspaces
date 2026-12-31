@@ -50,18 +50,41 @@ for (const locale of ['de', 'en']) {
       tr('autoBackupWriteFailed', `/${secret}`),
       `C:\\Users\\Max M\\${secret}.json`,
       `file:///home/max/Meine Daten/${secret}.json`,
+      // Leerzeichen und Umbrüche in Pfad und Adresse
+      `Cannot open https://x.example/a b ${secret}`,
+      `/home/max/a\n${secret}`,
+      `/home/max/a\u2028${secret}`,
+      // Relative, kodierte und Netzwerkpfade, Dateinamen allein
+      ...['../', './', '~max/', '$HOME/', 'Dokumente/', '\\\\nas\\', 'C:', '%2Fhome%2F', 'https%3A%2F%2F'].map((s) => `${s}${secret} fehlt`),
+      `${secret}.json fehlt`,
+      // Adressen ohne Schrägstrich oder ohne Protokoll
+      `chrome:${secret}`,
+      `www.${secret}.example nicht erreichbar`,
+      `(${secret}.example:8080?q=1)`,
+      `localhost:3000?${secret}`,
+      `max@${secret}`,
+      `native-host.sh?${secret}`,
+      // Andere Anführungszeichen, auch ohne das schließende
+      ...['«»', '‹›', '‚‘', '‘’', '``', '„', '“', '"', "'"].map(([a, b = '']) => `Workspace ${a}${secret} b${b} kaputt`),
+      `"a" und "${secret}`,
+      `„a“ und „${secret}`,
+      `'a' und '${secret}`,
+      `'${secret}'x`,
     ]) {
       const out = ctx.scrub(s);
       assert.ok(!out.includes(secret), `${s} → ${out}`);
       assert.ok(out.includes(tr('reportRemoved')), out);
     }
-    assert.ok(!ctx.scrub('Key 0123456789abcdef01234567 unknown').includes('0123456789'));
+    for (const s of ['Key 0123456789abcdef01234567 unknown', 'key_0123456789abcdef01234567', 'xyz0123456789ABCDEF01234567']) {
+      assert.ok(!ctx.scrub(s).includes('0123456789'), s);
+    }
   });
 }
 
 test('Gewöhnliche Fehlermeldungen bleiben lesbar', () => {
   const { ctx, tr } = load('de');
-  for (const s of ['No tab with id: 42.', "Couldn't move the tab, it doesn't exist", tr('limitTabs', 5000, 5001), tr('exportInterrupted', 'FILE_NO_SPACE')]) assert.equal(ctx.scrub(s), s);
+  for (const s of ['No tab with id: 42.', "Couldn't move the tab, it doesn't exist", 'ws.tabs.map is not a function', 'net::ERR_FAILED',
+    'Error in invocation of tabs.move(integer|array tabIds): No matching signature.', tr('autoBackupTimeout'), 'Version 0.3.89', tr('limitTabs', 5000, 5001), tr('exportInterrupted', 'FILE_NO_SPACE')]) assert.equal(ctx.scrub(s), s);
   assert.equal(ctx.scrub('x '.repeat(5000)).length, 1000);
 });
 
