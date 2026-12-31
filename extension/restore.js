@@ -628,7 +628,7 @@ function greedyMatch(saved, live) {
 // kommen wie bei recreate nach failed („Erneut versuchen“), statt mit dem nächsten
 // Snapshot aus der Sicherung zu verschwinden.
 async function repairFromBackup(cfg, s, stash, mains) {
-  const { backup } = await getBackup();
+  const { backup, backupPinned } = await getBackup();
   let changed = false;
   for (const ws of cfg.workspaces) {
     const b = backup[ws.id];
@@ -649,12 +649,12 @@ async function repairFromBackup(cfg, s, stash, mains) {
     const need = new Map();
     for (const e of saved) need.set(e.url, (need.get(e.url) || 0) + 1);
     for (const u of live.map(urlOf)) if (need.has(u)) need.set(u, need.get(u) - 1);
-    // Seit der letzten Sicherung selbst geschlossene Tabs fehlen gewollt
-    for (const c of closedTabs) {
-      if (c.at <= savedChanges || ![...wins, sw].some((w) => w?.id === c.windowId)) continue;
-      if (c.url === null) budget--;
-      else if (need.get(c.url) > 0) {
-        need.set(c.url, need.get(c.url) - 1);
+    // Seit der letzten Sicherung selbst geschlossene oder angeheftete Tabs fehlen gewollt
+    const closed = closedTabs.filter((c) => c.at > savedChanges && [...wins, sw].some((w) => w?.id === c.windowId));
+    for (const { url } of [...closed, ...missingIn(pinnedOf(wins, new Map()), backupPinned)]) {
+      if (url === null) budget--;
+      else if (need.get(url) > 0) {
+        need.set(url, need.get(url) - 1);
         budget--;
       }
     }

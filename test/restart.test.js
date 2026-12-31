@@ -1257,6 +1257,20 @@ test('Schließen per X und Neustart: das neu aufgebaute Hauptfenster zeigt den z
   }
 });
 
+test('Nach dem Start zwei Tabs angeheftet, gleich ein neues Fenster: kein Tab doppelt', async () => {
+  const spec = { A: ['a1', 'a2', 'a3'], B: ['b1'] };
+  const env = await setup({ workspaces: spec });
+  const { b } = env;
+  // a3 geht beim Wiederherstellen verloren und kommt trotzdem zurück
+  b.restart({ loseTab: (t) => t.url === url('a3') });
+  const w = b.startWorker('startup');
+  await w.advance(0);
+  for (const n of ['a1', 'a2']) await b.chrome.tabs.update(where(env, n).tab.id, { pinned: true });
+  await b.chrome.windows.create({ focused: true });
+  await w.settle();
+  check(env, { A: ['a3'], B: ['b1'], pinned: ['a1', 'a2'] });
+});
+
 test('Beim Wiederherstellen verlorene Tabs: Eine neue Tab-Seite zählt nicht als Ersatz', async () => {
   const env = await setup({ workspaces: { A: ['a1', 'a2', 'a3'], B: ['b1'] } });
   const { b } = env;
