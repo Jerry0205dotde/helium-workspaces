@@ -1112,7 +1112,7 @@ test('Letztes Fenster gleich nach dem Wechsel geschlossen: Jeder Workspace behä
   await closeAtEnd(env, win);
   assert.equal(b.windows.length, 0);
   assert.deepEqual([savedUrls(b, ids.A), savedUrls(b, ids.B)], [['a1', 'a2', 'a3'].map(url), ['b1', 'b2', 'b3'].map(url)]);
-  assert.deepEqual(b.local.data.backup[ids.B].shown.map((e) => e.gt), [undefined, 'Lesen', 'Lesen']);
+  assert.deepEqual(b.local.data.backup[ids.B].stash.map((e) => e.gt), [undefined, 'Lesen', 'Lesen']);
 });
 
 test('Eines von zwei Fenstern gleich nach dem Wechsel geschlossen: Rückgängig holt die Tabs des Ziels', async () => {

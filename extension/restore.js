@@ -634,10 +634,11 @@ async function repairFromBackup(cfg, s, stash, mains) {
     const b = backup[ws.id];
     const { sw, showing: wins } = windowsOf(ws.id, s, stash, mains);
     if (!b || (!wins.length && !sw)) continue;
-    const live = [...wins.flatMap(movableTabsOf), ...(sw ? stashTabsOf(sw) : [])];
-    const shown = (b.shown || []).filter((e) => e.url);
+    // Neue Tab-Seiten zählen nicht: Sie ersetzen keinen verlorenen Tab
+    const live = [...wins.flatMap(movableTabsOf), ...(sw ? stashTabsOf(sw) : [])].filter((t) => !isNewTab(t));
+    const shown = (b.shown || []).filter((e) => e.url && !isNewTab(e));
     // Ohne die zurückgestellten Einträge: Sie fehlen nicht, feedLater legt sie an
-    const saved = [...shown, ...(b.stash || [])].filter((e) => e.url);
+    const saved = [...shown, ...(b.stash || []).filter((e) => e.url && !isNewTab(e))];
     let budget = saved.length - live.length;
     if (budget <= 0) continue;
     const match = align(

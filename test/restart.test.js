@@ -1256,3 +1256,12 @@ test('Schließen per X und Neustart: das neu aufgebaute Hauptfenster zeigt den z
     await env.w.settle();
   }
 });
+
+test('Beim Wiederherstellen verlorene Tabs: Eine neue Tab-Seite zählt nicht als Ersatz', async () => {
+  const env = await setup({ workspaces: { A: ['a1', 'a2', 'a3'], B: ['b1'] } });
+  const { b } = env;
+  b.restart({ loseTab: (t) => t.url === url('a1') || t.url === url('a2') });
+  await b.chrome.tabs.create({ windowId: b.mains()[0].id });
+  await b.startWorker('startup').settle();
+  check(env, { A: ['a1', 'a2', 'a3'], B: ['b1'] });
+});
