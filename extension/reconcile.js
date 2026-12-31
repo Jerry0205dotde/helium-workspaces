@@ -234,7 +234,7 @@ async function unpinMarks(shared, { stash, mains, dups }) {
 // snapshotDue, discarding), Kopien aus dem Aufbau nach dem Start noch offen sind, die Ablagen
 // nach einer gescheiterten Sicherung sichtbar sind oder zurückgestellte Tabs warten (#301).
 async function reconcileDue() {
-  const session = ['entriesUntil', 'snapshotDue', 'pendingSwitch', 'pendingStart', 'pendingRetry', 'startCopies', 'keepShown'];
+  const session = ['entriesUntil', 'snapshotDue', 'pendingSwitch', 'pendingStart', 'startCopies', 'keepShown'];
   const local = ['pendingSwitch', 'pendingStash', 'pendingMove', 'pendingFeed', 'pendingDelete', 'pendingStart', 'discarding', 'pinnedLater', 'hasLater'];
   const { entriesUntil, ...ses } = await chrome.storage.session.get(session);
   if (entriesUntil === undefined || Date.now() <= entriesUntil) return true;

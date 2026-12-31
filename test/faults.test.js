@@ -512,13 +512,11 @@ async function retryDeferred(stop) {
 }
 
 test('Speichern scheitert beim erneuten Versuch mit zurückgestellten Tabs: keiner geht verloren (#242)', async () => {
-  await retryDeferred(({ b, ids }) =>
-    b.fail('storage.local.set', { when: (o) => o.backup?.[ids.N]?.later }),
-  );
+  await retryDeferred(({ b }) => b.fail('storage.local.set', { when: (o) => o.backup && o.pendingFeed === null }));
 });
 
 test('Service Worker endet beim erneuten Versuch mit zurückgestellten Tabs: keiner geht verloren (#242)', async () => {
-  await retryDeferred(({ b }) => b.during('storage.session.remove', () => b.worker.kill(), { when: (k) => k === 'pendingRetry' }));
+  await retryDeferred(({ b }) => b.during('storage.local.remove', () => b.worker.kill(), { when: (k) => k === 'pendingFeed' }));
 });
 
 test('Scheiternder Speicherzugriff beim Sichern hinterlässt keine halbe Sicherung', async () => {

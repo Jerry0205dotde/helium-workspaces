@@ -141,16 +141,15 @@ async function noteFailed(i, e) {
 }
 
 // Nimmt ein abgebrochenes Löschen zurück (resumeDelete), setzt einen unterbrochenen Aufbau nach
-// dem Start (resumeStart), Aufbau einer Ablage, Tab-Transfer, Wechsel, ein unterbrochenes
-// Nachlegen (resumeFeed) oder einen unterbrochenen erneuten Versuch (resumeRetry) fort,
-// bevor etwas anderes die Zuordnung liest.
+// dem Start (resumeStart), Aufbau einer Ablage, Tab-Transfer, Wechsel oder ein unterbrochenes
+// Nachlegen (resumeFeed) fort, bevor etwas anderes die Zuordnung liest.
 async function resumeSwitch() {
   // Steht nichts an, wie meist, genügt ein Blick auf alle Vermerke zugleich
   const { local, session } = await getMarks();
   // Eine Sicherung aus einer früheren Aktion fehlt noch, die Zähler wissen nach einem Neustart des
   // Service Workers nichts davon: scopedSnapshot() sichert dann wieder alle Workspaces
   if (session.backupError || session.snapshotDue) changes++;
-  const due = [local.pendingDelete, session.pendingStart, local.pendingStart, local.pendingStash, local.pendingMove, session.pendingSwitch, local.pendingSwitch, local.pendingFeed, session.pendingRetry];
+  const due = [local.pendingDelete, session.pendingStart, local.pendingStart, local.pendingStash, local.pendingMove, session.pendingSwitch, local.pendingSwitch, local.pendingFeed];
   if (!due.some(Boolean)) return false;
   // Was hier fortgesetzt wird, kennt der Hinweis eines folgenden Wechsels nicht
   setMuteHint(null);
@@ -160,10 +159,7 @@ async function resumeSwitch() {
   const moved = await resumeMove();
   const resumed = stashed || moved || started || undeleted;
   const p = await getPending();
-  if (!p) {
-    const fed = !!(await resumeFeed());
-    return (await resumeRetry()) || fed || resumed;
-  }
+  if (!p) return !!(await resumeFeed()) || resumed;
   console.info('[workspaces] setze unterbrochenen Wechsel fort:', p.from, '→', p.to);
   const r = await finishSwitch();
   console.info('[workspaces] Ergebnis:', r);
