@@ -1289,6 +1289,13 @@ test('Farbe der Oberfläche: Standard, die von KDE oder eine eigene, Schrift ble
     await page.press('Escape');
     assert.equal(env.b.local.data.accent, '#00aa00');
     assert.equal(await page.focused(), 'settings');
+    // Ein ungültiger Wert steht beim nächsten Öffnen nicht mehr da
+    await page.click('#open-settings');
+    await page.click('[data-focus="hex:accent"]');
+    await page.type('blau');
+    await page.press('Escape');
+    await page.click('#open-settings');
+    assert.deepEqual(await page.eval(`(() => { const h = document.querySelector('[data-focus="hex:accent"]'); return [h.value, h.ariaInvalid]; })()`), ['#00aa00', null]);
     await env.w.request({ type: 'accent', accent: '#ff8800' });
     await env.w.request({ type: 'accent', accent: 'rot' });
     assert.equal(env.b.local.data.accent, '#ff8800', 'nur gültige Farben');
@@ -1310,7 +1317,7 @@ test('Farbe der Oberfläche: Standard, die von KDE oder eine eigene, Schrift ble
       off.style.transition = 'none';
       for (const c of [null, '#ffff00', '#00ff00', '#00ffff', '#ff0000', '#0000ff', '#ff00ff', '#e93a9a', '#000000', '#ffffff', '#808080']) {
         applyAccent(c);
-        for (const [a, b, min] of [['--fg', '--bg', 7], ['--fg', '--hover', 7], ['--muted', '--bg', 4.5], ['--muted', '--card', 4.5], ['--muted', '--hover', 4.5], ['--danger', '--bg', 4.5], ['--focus', '--bg', 3], ['--on-fill', '--focus', 4.5], [getComputedStyle(off).backgroundColor, '--bg', 3]]) {
+        for (const [a, b, min] of [['--fg', '--bg', 7], ['--fg', '--hover', 7], ['--muted', '--bg', 4.5], ['--muted', '--card', 4.5], ['--muted', '--hover', 4.5], ['--danger', '--bg', 4.5], ['--focus', '--bg', 3], ['--on-fill', '--focus', 4.5], [getComputedStyle(off).backgroundColor, '--bg', 3], [getComputedStyle(off).backgroundColor, '--hover', 3]]) {
           const got = ratio(a, b);
           if (got < min) low.push(['${scheme}', c, a, b, got.toFixed(2)].join(' '));
         }

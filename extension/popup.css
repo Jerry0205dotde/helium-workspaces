@@ -187,7 +187,7 @@ body.searching #main footer { display: none; }
   height: 18px;
   margin: 0;
   border-radius: 9px;
-  background: color-mix(in srgb, var(--fg) 50%, var(--bg));
+  background: color-mix(in srgb, var(--fg) 54%, var(--bg));
   cursor: pointer;
   transition: background .12s;
 }
@@ -205,7 +205,7 @@ body.searching #main footer { display: none; }
 .switch:checked { background: var(--focus); }
 .switch:checked::after { transform: translateX(12px); }
 .setting select { max-width: 48%; height: 26px; padding: 0 4px 0 6px; border: 1px solid transparent; border-radius: var(--radius); background: transparent; color: var(--muted); font: inherit; font-size: 12px; text-align: right; cursor: pointer; }
-#accent-own input { height: 26px; background: var(--card); font-size: 12px; }
+.setting input { height: 26px; border-color: var(--border); font-size: 12px; }
 #accent-own .color-in { width: 30px; }
 #accent-own .hex-in { width: 72px; }
 .setting select:hover, .setting select:focus { background: var(--hover); color: var(--fg); }

@@ -771,6 +771,8 @@ addTabEl.addEventListener('click', () => {
 function showSettings(on) {
   mainView.hidden = on;
   settingsView.hidden = !on;
+  // Ein ungültiger Hex-Code bleibt sonst stehen
+  if (on && state) renderAccent();
   document.querySelector(`[data-focus="${on ? 'back' : 'settings'}"]`).focus();
 }
 document.getElementById('open-settings').addEventListener('click', () => showSettings(true));
