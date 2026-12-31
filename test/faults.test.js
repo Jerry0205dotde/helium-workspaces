@@ -1017,6 +1017,18 @@ test('Letztes Fenster an jeder Stelle von „Erneut versuchen“ zu: Kein Tab ge
   assert.deepEqual(lost, []);
 });
 
+test('Link in Workspace öffnen scheitert: Er steht nicht in der Sicherung', async () => {
+  const env = await setup(SPEC);
+  const { b, win, ids } = env;
+  await env.w.settle();
+  const f = b.fail('tabs.create', { times: Infinity });
+  await env.w.eval('(u, ws, win) => userAction(() => openLinkInWs(u, ws, win))')(url('l1'), ids.A, win).catch(() => {});
+  assert.ok(f.hits);
+  await b.closeWindowByX(win);
+  await env.w.settle();
+  assert.deepEqual(b.local.data.backup[ids.A].shown.map((e) => e.url), ['a1', 'a2', 'a3', 'a4'].map(url));
+});
+
 for (const fails of [false, true]) {
   test(`Gescheiterter Wechsel, neuer Tab, letztes Fenster zu${fails ? ', Sicherung scheitert' : ''}: Der Tab oder die Ablagen bleiben`, async () => {
     const env = await setup(SPEC);

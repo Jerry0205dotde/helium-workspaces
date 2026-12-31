@@ -1237,13 +1237,20 @@ async function openLinkInWs(url, wsId, fromWindowId) {
   const shows = mains.filter((w) => s.windowWs[w.id] === wsId);
   const shownIn = shows.find((w) => w.id === fromWindowId) || shows[0];
   // Schließt das Fenster vor der Sicherung unten, kennt das Abbild den Link schon
-  if (shownIn) remember([{ ...shownIn, tabs: [...shownIn.tabs, { url, groupId: -1 }] }]);
+  const link = { url, groupId: -1 };
+  if (shownIn) remember([{ ...shownIn, tabs: [...shownIn.tabs, link] }]);
   await markSnapshotDue();
   let saved = false;
   try {
     // Wie in moveTabToWs() frischt erst snapshot() das Abbild auf, nicht schon moving() (#345)
     const tab = await moving(async () => {
-      if (shownIn) return chrome.tabs.create({ windowId: shownIn.id, url, active: false });
+      if (shownIn) {
+        return await chrome.tabs.create({ windowId: shownIn.id, url, active: false }).catch((e) => {
+          const img = !isClosing(shownIn.id) && image.get(shownIn.id);
+          if (img) img.win = { ...img.win, tabs: img.win.tabs.filter((t) => t !== link) };
+          throw e;
+        });
+      }
       const st = await ensureStash(wsId, true, stash);
       // Lädt die Erweiterung neu, bevor snapshot() den Tab in stashWins einträgt, hätte eine
       // leere Ablage keinen bekannten Tab und würde zum Hauptfenster. Der Vermerk lässt
