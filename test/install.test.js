@@ -1021,6 +1021,55 @@ test('install.sh kopiert sich und native-host.sh an einen festen Ort und meldet 
   fs.accessSync(path.join(ROOT, 'native-host.sh'), fs.constants.X_OK);
 });
 
+// Ein schon installierter Stand, name: Ordner neben app/, und was nach dem Lauf davon da ist
+const oldApp = (dir, name = 'app') => {
+  const d = path.join(appDir(dir), '..', name);
+  fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(d, 'install.sh'), 'alt');
+};
+const apps = (dir) => Object.fromEntries(fs.readdirSync(path.join(appDir(dir), '..')).filter((n) => n.startsWith('app')).sort().map((n) => {
+  const f = path.join(appDir(dir), '..', n, 'install.sh');
+  return [n, !fs.existsSync(f) ? 'leer' : fs.readFileSync(f, 'utf8') === 'alt' ? 'alt' : 'neu'];
+}));
+
+test('Wird install.sh beim Anlegen, Kopieren oder mitten im Tausch beendet, bleibt nur der alte Stand in app/', () => {
+  for (const [tool, when] of [['mkdir', '*/app.new.*'], ['cp', '*'], ['mv', '*/app.old.*']]) {
+    const r = run([TOKEN], {
+      setup: (dir) => {
+        oldApp(dir);
+        // Erst die echte Arbeit, dann das Ende von außen, sobald das Ziel passt
+        fs.writeFileSync(path.join(dir, 'bin', tool), `#!/bin/bash\n${which(tool)} "$@"\ncase "\${@: -1}" in ${when}) kill -TERM $PPID ;; esac\n`, { mode: 0o755 });
+        return INSTALL;
+      },
+      check: apps,
+    });
+    assert.notEqual(r.status, 0, tool);
+    assert.deepEqual(r.checked, { app: 'alt' }, tool);
+  }
+});
+
+test('Installation räumt Reste abgebrochener Läufe weg, außer sie laufen noch oder sind die einzige Kopie', () => {
+  const live = `app.old.${process.pid}`;
+  const setup = (dir) => {
+    for (const n of ['app', 'app.new.aB3xYz', 'app.old.99999999', live]) oldApp(dir, n);
+    return INSTALL;
+  };
+  const r = run([TOKEN], { setup, check: apps });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(r.checked, { app: 'neu', [live]: 'alt' });
+  // app/ fehlt und das Kopieren scheitert: Der alte Stand bleibt liegen
+  const only = run([TOKEN], {
+    setup: (dir) => {
+      oldApp(dir, 'app.old.99999999');
+      fs.writeFileSync(path.join(dir, 'bin', 'cp'), '#!/bin/bash\nexit 1\n', { mode: 0o755 });
+      return INSTALL;
+    },
+    check: apps,
+  });
+  assert.notEqual(only.status, 0);
+  assert.equal(only.checked['app.old.99999999'], 'alt');
+});
+
 test('Anführungszeichen und Backslash im Pfad des Host bleiben gültiges JSON', () => {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'mein "data" \\ x-'));
   try {
@@ -1353,6 +1402,8 @@ test('--uninstall entfernt auch den installierten Host, die Sicherungen bleiben'
   const r = uninstall({
     setup: (dir) => {
       fs.mkdirSync(path.join(appDir(dir), 'kwin'), { recursive: true });
+      // Reste abgebrochener Läufe
+      for (const end of ['.new.aB3xYz', '.old.4242']) fs.mkdirSync(path.join(appDir(dir) + end, 'kwin'), { recursive: true });
       fs.mkdirSync(path.join(dir, 'home/.local/share/helium-workspaces/backups/x'), { recursive: true });
       fs.writeFileSync(path.join(dir, 'home/.local/share/helium-workspaces/prefs-pending'), '');
       return INSTALL;
