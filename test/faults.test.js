@@ -973,3 +973,183 @@ test('Tab gleich wieder geschlossen: kein ungeprüfter Fehler beim Setzen des Sy
   assert.ok(b.calls.slice(from).some((c) => c.name === 'action.setIcon' && c.args[0].tabId === tab.id), 'setIcon für den geschlossenen Tab wurde nicht aufgerufen');
   check(env, ALL);
 });
+
+// Alles, was nach dem Schließen noch da ist: offene Fenster, Sicherung und Zurückgestelltes
+const kept = (b) => JSON.stringify([b.windows.map((w) => w.tabs.map((t) => t.url)), b.local.data.backup, b.local.data.backupPinned, b.local.data.pinnedLater]);
+const missing = (b, names) => names.filter((n) => !kept(b).includes(url(n)));
+const NAMES = ['p1', 'a1', 'a2', 'a3', 'a4', 'b1', 'b2', 'b3', 'c1'];
+const newTab = (env, name) => env.b.chrome.tabs.create({ windowId: env.win, url: url(name), active: false });
+const show = (env, name) => env.w.send({ type: 'show', windowId: env.win, wsId: env.ids[name] });
+
+// Ein neuer Tab ist noch nicht gesichert, da beginnt ein Wechsel, und das letzte Fenster schließt.
+// Ohne neue Sicherung enthält ihn nur, was offen bleibt.
+for (const [name, close] of [
+  ['die Sicherung scheitert', ({ b, win }) => {
+    b.fail('storage.local.set', { when: (o) => 'backup' in o });
+    b.closeWindowByX(win);
+  }],
+  ['der Speicher nimmt nichts mehr an', ({ b, win }) => {
+    b.fail('storage.local.set', { times: Infinity });
+    b.closeWindowByX(win);
+  }],
+  ['der Service Worker endet davor', ({ b, win }) => {
+    b.removeWindow(win);
+    b.worker.kill();
+  }],
+]) {
+  test(`Neuer Tab, Wechsel, letztes Fenster zu, ${name}: Die Ablagen bleiben offen`, async () => {
+    const env = await setup(SPEC);
+    const { b, win } = env;
+    await env.w.settle();
+    await newTab(env, 'n1');
+    const f = b.during('tabs.move', () => close(env), { after: 1 });
+    show(env, 'B');
+    await env.w.settle();
+    assert.equal(f.hits, 1);
+    if (name.includes('endet')) {
+      b.startWorker(null);
+      b.fire('windows.onRemoved', win);
+      await env.w.settle();
+    }
+    assert.ok(b.windows.length, 'die Ablagen sind zu');
+    assert.ok(b.session.data.keepShown, 'die Ablagen sind nicht als sichtbar vermerkt');
+    assert.deepEqual(missing(b, NAMES), []);
+  });
+}
+
+// „Erneut versuchen“ für einen angehefteten und zwei normale Tabs von A
+async function retrying() {
+  const env = await setup(SPEC);
+  await env.w.settle();
+  env.b.local.data.backup[env.ids.A].failed = [{ url: url('p9'), title: 'p9', p: true }, { url: url('f1'), title: 'f1' }, { url: url('f2'), title: 'f2' }];
+  return env;
+}
+const retry = (env) => env.w.send({ type: 'retry', windowId: env.win, wsId: env.ids.A });
+
+test('„Erneut versuchen“ scheitert nach dem Vermerk: Danach wird wieder gesichert', async () => {
+  for (const [call, when] of [
+    ['storage.local.get', (k) => [].concat(k).includes('backup')],
+    ['storage.session.set', (o) => 'snapshotDue' in o],
+    ['storage.local.remove', (k) => [].concat(k).includes('pendingFeed')],
+  ]) {
+    const env = await retrying();
+    const { b } = env;
+    let f;
+    // Erst ab dem Vermerk
+    b.during('storage.local.set', () => { f = b.fail(call, { when }); }, { when: (o) => o.pendingFeed });
+    retry(env);
+    await env.w.settle();
+    assert.equal(f?.hits, 1, call);
+    await newTab(env, 'n1');
+    await env.w.settle();
+    assert.equal(b.local.data.pendingFeed ?? null, null, call);
+    assert.ok(JSON.stringify(b.local.data.backup).includes(url('n1')), `${call}: keine Sicherung mehr`);
+    for (const n of ['p9', 'f1', 'f2']) assert.equal(b.tabsByUrl(url(n)).length, 1, `${call}: ${n}`);
+  }
+});
+
+test('Letztes Fenster an jeder Stelle von „Erneut versuchen“ zu: Kein Tab geht verloren', async () => {
+  const base = await retrying();
+  const lost = [];
+  let n = 0;
+  for (let hit = true; hit; ) {
+    const b = base.b.clone();
+    const env = Object.defineProperties({}, { ...Object.getOwnPropertyDescriptors(base), b: { value: b } });
+    await b.startWorker(null).settle();
+    const f = b.during('*', () => b.closeWindowByX(env.win), { after: n++ });
+    retry(env);
+    await env.w.settle();
+    hit = f.hits > 0;
+    const m = missing(b, [...NAMES, 'p9', 'f1', 'f2']);
+    if (m.length) lost.push(`${n}. Aufruf (${f.call}): ${m}`);
+  }
+  assert.ok(n > 30, `Testfehler: nur ${n - 1} Aufrufe`);
+  assert.deepEqual(lost, []);
+});
+
+test('Link in Workspace öffnen scheitert: Er steht nicht in der Sicherung', async () => {
+  const env = await setup(SPEC);
+  const { b, win, ids } = env;
+  await env.w.settle();
+  const f = b.fail('tabs.create', { times: Infinity });
+  await env.w.eval('(u, ws, win) => userAction(() => openLinkInWs(u, ws, win))')(url('l1'), ids.A, win).catch(() => {});
+  assert.ok(f.hits);
+  await b.closeWindowByX(win);
+  await env.w.settle();
+  assert.deepEqual(b.local.data.backup[ids.A].shown.map((e) => e.url), ['a1', 'a2', 'a3', 'a4'].map(url));
+});
+
+// Ein gescheiterter Wechsel bleibt vermerkt, bis der Abgleich ihn abschließt. Ändert der Nutzer
+// vorher Tabs und schließt das letzte Fenster, ist weder der Stand vor dem Wechsel noch die Sicherung
+// aktuell: Die Ablagen bleiben offen, und die Sicherung bleibt, wie sie ist.
+for (const kill of [false, true]) {
+  for (const [name, change] of [
+    ['neuer Tab', (env) => newTab(env, 'n1')],
+    ['Tab lädt eine andere Adresse', ({ b, win }) => b.chrome.tabs.update(b.windows.find((w) => w.id === win).tabs.at(-1).id, { url: url('n1') })],
+  ]) {
+    test(`Gescheiterter Wechsel${kill ? ', Service Worker endet' : ''}, ${name}, letztes Fenster zu: Die Ablagen bleiben offen`, async () => {
+      const env = await setup(SPEC);
+      const { b, win } = env;
+      await env.w.settle();
+      const saved = backupJson(env);
+      const move = b.fail('tabs.move', { times: Infinity });
+      const f = b.fail('storage.session.set', { when: (o) => 'snapshotDue' in o });
+      show(env, 'B');
+      await env.w.advance(5);
+      assert.ok(f.hits);
+      assert.ok(b.session.data.pendingSwitch, 'Testfehler: kein Vermerk mehr');
+      if (kill) b.worker.kill();
+      await change(env);
+      if (kill) b.startWorker(null);
+      await env.w.advance(5);
+      await b.closeWindowByX(win);
+      await env.w.advance(100); // vor dem Abgleich
+      assert.ok(b.windows.length, 'die Ablagen sind zu');
+      assert.equal(backupJson(env), saved);
+      move.left = 0;
+      await env.w.settle();
+      assert.deepEqual(missing(b, NAMES), []);
+    });
+  }
+}
+
+test('Eins von zwei Fenstern mitten im Wechsel zu, Sicherung scheitert: „Rückgängig“ kennt auch den neuen Tab', async () => {
+  const env = await setup(SPEC);
+  const { b, win, ids } = env;
+  const win2 = (await b.chrome.windows.create({ focused: true })).id;
+  await env.w.settle();
+  await ok(env.w.request({ type: 'switch', windowId: win2, wsId: ids.C }));
+  await env.w.settle();
+  await newTab(env, 'n1');
+  const f = b.during('storage.session.set', () => {
+    b.fail('storage.local.set', { times: Infinity, when: (o) => 'backup' in o });
+    b.closeWindowByX(win);
+  }, { when: (o) => o.pendingSwitch });
+  show(env, 'B');
+  await env.w.settle();
+  assert.equal(f.hits, 1);
+  assert.ok(JSON.stringify(b.local.data.deleted || []).includes(url('n1')));
+});
+
+test('Letztes Fenster mitten im Wechsel zu, der Sitzungsspeicher scheitert länger: Danach wird wieder gesichert', async () => {
+  const env = await setup(SPEC);
+  const { b, win } = env;
+  await env.w.settle();
+  let f;
+  b.during('tabs.move', () => {
+    f = b.fail('storage.session.get', { times: Infinity });
+    b.closeWindowByX(win);
+  }, { after: 1 });
+  show(env, 'B');
+  await env.w.settle();
+  assert.ok(f.hits > 5);
+  f.left = 0;
+  await env.w.advance(61000);
+  env.win = (await b.chrome.windows.create({ focused: true })).id;
+  await env.w.settle();
+  await newTab(env, 'n1');
+  await env.w.settle();
+  assert.ok(JSON.stringify(b.local.data.backup).includes(url('n1')), 'keine Sicherung mehr');
+  // p1 schloss mit dem Fenster, das neue zeigt ihn nicht
+  assert.deepEqual(missing(b, NAMES.slice(1)), []);
+});

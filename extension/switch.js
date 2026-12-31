@@ -107,9 +107,30 @@ async function getPending() {
 
 // Fenster vor dem laufenden Wechsel ({ win, ws, stash, groups }): win zeigte ws, stash nennt die
 // Ablagen beider Workspaces. Geht das Fenster mittendrin zu, sichert onWindowRemoved() diesen
-// Stand. Kennt ein neuer Service Worker ihn nicht, gilt die Sicherung: Sie ist so alt wie der
-// Vermerk.
+// Stand. Er gilt nur, solange der Wechsel läuft: Danach bleiben beim Schließen die Ablagen offen,
+// und nichts wird überschrieben. Endete der Service Worker mittendrin, gilt die Sicherung, wenn sie
+// zu Beginn aktuell war (current im Vermerk) und seither nichts geschah.
 let before = null;
+
+// Ein gescheiterter Wechsel bleibt vermerkt, bis der Abgleich ihn abschließt: Bis dahin kann der
+// Nutzer die Tabs ändern. Es genügt, wenn einer der beiden Speicher das festhält
+async function distrustPending() {
+  const p = await getPending();
+  if (!p?.current) return;
+  const pendingSwitch = { ...p, current: false };
+  await Promise.allSettled([setSession({ pendingSwitch }), chrome.storage.local.set({ pendingSwitch })]);
+}
+
+// Nach einem Wechsel: Schließt sein Fenster nicht gerade, ist er gescheitert
+async function dropBefore() {
+  if (!before) return;
+  const { id } = before.win;
+  const open = await chrome.windows.getAll().catch(() => null);
+  if (!isClosing(id) && (!open || open.some((w) => w.id === id))) {
+    before = null;
+    await distrustPending();
+  }
+}
 
 // Das Fenster geht mitten im Wechsel zu: Der Vermerk bleibt für onWindowRemoved() stehen
 function stopIfClosed(open, windowId) {
@@ -161,6 +182,7 @@ async function resumeSwitch() {
   const p = await getPending();
   if (!p) return !!(await resumeFeed()) || resumed;
   console.info('[workspaces] setze unterbrochenen Wechsel fort:', p.from, '→', p.to);
+  await distrustPending();
   const r = await finishSwitch();
   console.info('[workspaces] Ergebnis:', r);
   // Die Tabs des Ziels tragen sonst das Symbol des alten Workspace
@@ -216,7 +238,15 @@ async function querySwitchEnd(mainId, fromStashId, toStashId) {
 
 // shown() meldet, dass der Wechsel zu sehen ist (userActionShown). read: der schon nach
 // resumeSwitch() gelesene Laufzeitzustand s (showWs).
-async function switchTo(windowId, targetWs, shown = () => {}, read = null) {
+async function switchTo(...args) {
+  try {
+    return await runSwitch(...args);
+  } finally {
+    await dropBefore();
+  }
+}
+
+async function runSwitch(windowId, targetWs, shown = () => {}, read = null) {
   if (!read) await resumeSwitch();
   const [cfg, s] = await Promise.all([getConfig(), read?.s ? Promise.resolve(read.s) : sess()]);
   if (!cfg.workspaces.some((w) => w.id === targetWs)) return;
@@ -269,6 +299,7 @@ async function switchTo(windowId, targetWs, shown = () => {}, read = null) {
 
     const p = {
       windowId,
+      current: changes <= savedChanges,
       from: cur,
       to: targetWs,
       oldTabs: oldTabs.map((t) => t.id),
@@ -321,7 +352,7 @@ async function switchTo(windowId, targetWs, shown = () => {}, read = null) {
             await setSession({ windowWs: s.windowWs, prevWs: s.prevWs, snapshotDue: true });
             shown();
 
-            // 2. Alte Tabs zuerst wegräumen (Ansatz D: Tab-Leiste schrumpft vor dem Rest)
+            // 2. Alte Tabs zuerst wegräumen (die Tab-Leiste schrumpft vor dem Rest)
             const blanks = oldTabs.filter(isBlankNewTab);
             const oldLeft = oldTabs.filter((t) => !isBlankNewTab(t));
             if (!oldLeft.length && (!p.oldTabs.length || blanks.length) && !fStash) {
@@ -421,7 +452,7 @@ async function switchTo(windowId, targetWs, shown = () => {}, read = null) {
   }
 
   // Fallback-Pfad: Ziel hat noch keine Ablage (Wiederherstellen aus Sicherung) oder ist leer
-  const p = { windowId, from: cur, to: targetWs, oldTabs: oldTabs.map((t) => t.id) };
+  const p = { windowId, current: changes <= savedChanges, from: cur, to: targetWs, oldTabs: oldTabs.map((t) => t.id) };
   let failed = null;
   let done;
   let saved = false;
@@ -830,13 +861,20 @@ async function openLinkInWs(url, wsId, fromWindowId) {
   const shows = mains.filter((w) => s.windowWs[w.id] === wsId);
   const shownIn = shows.find((w) => w.id === fromWindowId) || shows[0];
   // Schließt das Fenster vor der Sicherung unten, kennt das Abbild den Link schon
-  if (shownIn) remember([{ ...shownIn, tabs: [...shownIn.tabs, { url, groupId: -1 }] }]);
+  const link = { url, groupId: -1 };
+  if (shownIn) remember([{ ...shownIn, tabs: [...shownIn.tabs, link] }]);
   await markSnapshotDue();
   let saved = false;
   try {
     // Wie in moveTabToWs() frischt erst snapshot() das Abbild auf, nicht schon moving() (#345)
     const tab = await moving(async () => {
-      if (shownIn) return chrome.tabs.create({ windowId: shownIn.id, url, active: false });
+      if (shownIn) {
+        return await chrome.tabs.create({ windowId: shownIn.id, url, active: false }).catch((e) => {
+          const img = !isClosing(shownIn.id) && image.get(shownIn.id);
+          if (img) img.win = { ...img.win, tabs: img.win.tabs.filter((t) => t !== link) };
+          throw e;
+        });
+      }
       const st = await ensureStash(wsId, true, stash);
       // Lädt die Erweiterung neu, bevor snapshot() den Tab in stashWins einträgt, hätte eine
       // leere Ablage keinen bekannten Tab und würde zum Hauptfenster. Der Vermerk lässt

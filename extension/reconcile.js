@@ -269,6 +269,7 @@ async function reconcileDue() {
 }
 
 let resumeTries = 0;
+let resumeTriedAt = 0;
 
 async function reconcile() {
   let changed = false;
@@ -279,6 +280,7 @@ async function reconcile() {
     resumeTries = 0;
   } catch (err) {
     console.warn('[workspaces] Wechsel noch nicht abschließbar:', err);
+    resumeTriedAt = Date.now();
     if (++resumeTries < 20) scheduleReconcile();
     return; // Zuordnung stimmt noch nicht, z. B. würde repairFromBackup sonst Tabs doppelt anlegen
   }
@@ -805,13 +807,18 @@ async function onWindowRemoved(winId) {
   let ws = s.windowWs[winId];
   const pm = await getPendingMove();
   const pending = await getPending();
-  // Mitten in einem Wechsel geschlossen: Es gilt der Stand davor
-  const mid = pending?.windowId === winId;
+  // Mitten in einem laufenden Wechsel geschlossen: Es gilt der Stand davor (before). Endete auch der
+  // Service Worker, gilt die Sicherung, wenn seither nachweislich nichts geschah (distrustPending)
+  const own = pending?.windowId === winId;
+  const mid =
+    own &&
+    (!!before || (!changes && !!pending.current && (await chrome.storage.local.get('pendingSwitch')).pendingSwitch?.current !== false));
   if (mid) {
     img = before && { ...before, groups: (await before.groups).map((g) => [g.id, g]) };
+    before = null;
     ws ??= pending.to;
   }
-  if (mid || pm?.fromWindowId === winId || pm?.targetWindowId === winId) scheduleReconcile();
+  if (own || pm?.fromWindowId === winId || pm?.targetWindowId === winId) scheduleReconcile();
   if (ws === undefined) {
     scheduleReconcile();
     return;
@@ -846,17 +853,14 @@ async function onWindowRemoved(winId) {
     // Die Zähler gelten nur seit dem Start des Service Workers. Scheiterte die Sicherung davor
     // oder steht sie aus, weiß das nur noch storage.session (#343).
     const { backupError, snapshotDue } = await chrome.storage.session.get(['backupError', 'snapshotDue']);
-    if (mid || changes > savedChanges || backupError || snapshotDue) {
+    if (own || changes > savedChanges || backupError || snapshotDue) {
       // Sichert snapshot() wegen eines unterbrochenen Ablaufs nichts, gilt das wie ein Fehler,
-      // ebenso ein fehlendes Abbild. Mitten im Wechsel gilt dann die Sicherung davor.
+      // ebenso ein fehlendes Abbild. Mitten im Wechsel gilt dann die Sicherung davor, wenn sie
+      // aktuell war.
       const saved = (img && await snapshot({ ws, ...img }).catch((e) => {
         console.warn('[workspaces] Sicherung beim Schließen, Ablagen bleiben offen', e);
         return false;
-      })) || (mid && !backupError);
-      if (mid) {
-        await chrome.storage.local.set({ lastWs: pending.to });
-        await setPending(null);
-      }
+      })) || (mid && pending.current);
       if (!saved) {
         // Ohne Sicherung gingen die Tabs der Ablagen verloren. Sie bleiben deshalb offen
         // und verlieren den Schlüssel im Titel, damit das KWin-Skript sie wieder in die
@@ -866,7 +870,13 @@ async function onWindowRemoved(winId) {
           const st = w.tabs.find(isStashTab);
           await chrome.tabs.update(st.id, { url: `${STASH_PAGE}?${SHOWN}#${id}` }).catch(() => {});
         }
+        // Was die Ablagen gegenüber der Sicherung nicht mehr haben, kommt zurück. Gelingt das
+        // Speichern nicht, bleibt der Vermerk, und die nächste Sicherung überschreibt nichts
+        if (mid) await keepMissing(pending).then(() => setPending(null)).catch((e) => console.warn('[workspaces] Wechsel beim Schließen', e));
         return;
+      }
+      if (mid) {
+        await chrome.storage.local.set({ lastWs: pending.to }).then(() => setPending(null)).catch((e) => console.warn('[workspaces] Wechsel beim Schließen', e));
       }
     }
     // Chromium stellt beim nächsten Start nur das zuletzt geschlossene Fenster samt Verlauf
@@ -885,8 +895,13 @@ async function onWindowRemoved(winId) {
   }
   if (mid) {
     // Beide Workspaces behalten alle Tabs: erst den Stand davor sichern, dann die mit dem Fenster
-    // geschlossenen neu anlegen
-    if (img) await snapshot({ ws, ...img });
+    // geschlossenen neu anlegen. Scheitert das Sichern, holt sie wenigstens „Rückgängig“ zurück
+    if (img) {
+      await snapshot({ ws, ...img }).catch(async (e) => {
+        console.warn('[workspaces] Sicherung beim Schließen', e);
+        await keepClosedWs(ws, { ...img, groups: new Map(img.groups) }, s.lastTab[ws], stash.get(ws));
+      });
+    }
     await keepMissing(pending);
     await setPending(null);
   } else if (!mains.some((w) => s.windowWs[w.id] === ws)) {

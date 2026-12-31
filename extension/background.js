@@ -36,7 +36,12 @@ importScripts(
 // ---------------------------------------------------------------- Ereignisse
 
 chrome.windows.onCreated.addListener((win) => onWindowCreated(win.id), { windowTypes: ['normal'] });
-chrome.windows.onRemoved.addListener((id) => serial(() => onWindowRemoved(id)), { windowTypes: ['normal'] });
+chrome.windows.onRemoved.addListener((id) => serial(() => onWindowRemoved(id).catch((e) => {
+  // Sonst wartete ein vermerkter Wechsel für immer auf dieses Ereignis (stopIfClosed)
+  before = null;
+  scheduleReconcile();
+  throw e;
+})), { windowTypes: ['normal'] });
 
 // Beim Beenden kommen noch Fokuswechsel, deren Speichern dann scheitert. Das ist harmlos.
 // In der Reihe, damit ein Wechsel, der sein Fenster wieder fokussiert, schon fertig ist und

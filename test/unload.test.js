@@ -398,7 +398,7 @@ test('Neue ID durch Entladen: ein unterbrochener Wechsel kennt den Tab weiterhin
   const id = where(env, 'a1').tab.id;
   await b.chrome.storage.session.set({ pendingSwitch: { windowId: win, from: env.ids.A, to: env.ids.B, oldTabs: [id, 999] } });
   await b.chrome.tabs.discard(id);
-  await w.settle();
+  await w.advance(100); // vor dem Abgleich, der den Wechsel abschließt
   assert.deepEqual(b.session.data.pendingSwitch?.oldTabs, [where(env, 'a1').tab.id, 999]);
   assert.notEqual(where(env, 'a1').tab.id, id);
 });

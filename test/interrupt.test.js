@@ -319,7 +319,7 @@ everywhere('Erneut versuchen', {
   done: (env) => check(env, RETRIED),
 });
 
-// Pfad 2 (E1 + D): Aktiver Tab in der Mitte mit Gruppen davor und dahinter
+// Aktiver Tab in der Mitte mit Gruppen davor und dahinter
 const MID_SPEC = {
   pinned: ['p1'],
   workspaces: {
