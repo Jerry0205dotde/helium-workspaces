@@ -979,6 +979,56 @@ test('Einstellungen haben eine eigene Ansicht, Esc führt zurück zur Liste', { 
   }
 });
 
+// Öffnet das Popup neu, der erste Zustand kommt erst mit answer(), mit answer(true) stattdessen ein Fehler
+async function reopen(page) {
+  let answer;
+  const asked = new Promise((r) => {
+    page.overrides.state = (msg) => new Promise((done) => {
+      answer = async (fail) => {
+        if (fail) page.overrides.state = () => ({ ok: false, error: 'kaputt' });
+        else delete page.overrides.state;
+        done(fail ? { ok: false, error: 'kaputt' } : page.env.w.request(msg));
+        await page.idle();
+      };
+      r();
+    });
+  });
+  await page.send('Page.reload');
+  await asked;
+  return answer;
+}
+
+test('Beim Öffnen ist das Popup gleich so hoch wie beim letzten Mal, aber nur bis der Zustand da ist oder scheitert', { skip }, async () => {
+  const env = await setup({ workspaces: { A: ['a1'], B: ['b1'], C: ['c1'] } });
+  env.b.installHost();
+  const page = await browser.open('popup.html', env);
+  const height = () => page.eval(`document.getElementById('main').offsetHeight`);
+  try {
+    const last = await height();
+    let answer = await reopen(page);
+    assert.equal(await page.eval(`document.querySelectorAll('#list li').length`), 0);
+    assert.equal(await height(), last);
+    await answer();
+    assert.equal(await height(), last);
+
+    // Weniger Workspaces: Die alte Höhe bleibt nicht stehen
+    await env.w.request({ type: 'delete', wsId: env.ids.C });
+    await env.w.request({ type: 'forgetDeleted' });
+    answer = await reopen(page);
+    await answer();
+    const less = await height();
+    assert.ok(less < last, `${less} < ${last}`);
+
+    // Der Zustand kommt nie, die nächste Öffnung merkt sich die Höhe der Fehlermeldung nicht
+    answer = await reopen(page);
+    await answer(true);
+    assert.equal(await page.eval(`document.getElementById('main').style.minHeight`), '');
+    assert.equal(await page.eval(`localStorage.getItem('height')`), `${less}px`);
+  } finally {
+    await page.close();
+  }
+});
+
 // Chromium macht ein Popup höchstens 600 px hoch
 test('Bei vielen Workspaces scrollt nur die Liste, der aktuelle ist in Sicht, Suche und Fuß bleiben stehen', { skip }, async () => {
   const names = Array.from({ length: 30 }, (_, i) => `W${i}`);

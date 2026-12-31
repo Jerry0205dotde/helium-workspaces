@@ -28,6 +28,8 @@ let busy = false; // läuft gerade eine Aktion?
 let kwin = null; // was am KWin-Skript nicht stimmt (kwinStatus in core.js), null wenn nichts
 
 localize();
+// Bis zum ersten Zustand so hoch wie beim letzten Öffnen, sonst springt das Popup auf
+mainView.style.minHeight = localStorage.getItem('height');
 listEl.ariaLabel = tr('extName');
 
 const COLOR_NAMES = {
@@ -74,6 +76,9 @@ async function load() {
   index = null;
   if (words.length) loadIndex();
   render();
+  mainView.style.minHeight = '';
+  // Nur in Ruhe, so sieht das Popup auch beim nächsten Öffnen aus
+  if (!words.length && !editing && settingsView.hidden) localStorage.setItem('height', `${mainView.offsetHeight}px`);
 }
 
 function setBusy(text) {
@@ -935,7 +940,7 @@ function start() {
       if (tab) marked = tabs.length;
     }
   }).then((ok) => {
-    if (!ok) return;
+    if (!ok) return void (mainView.style.minHeight = '');
     // Schon getippt, bevor der erste Zustand da war
     if (searchEl.value) search();
     else listEl.querySelector('li.current')?.scrollIntoView({ block: 'nearest' });
