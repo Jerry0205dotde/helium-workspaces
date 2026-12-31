@@ -107,8 +107,8 @@ async function getPending() {
 
 // Fenster vor dem laufenden Wechsel ({ win, ws, stash, groups }): win zeigte ws, stash nennt die
 // Ablagen beider Workspaces. Geht das Fenster mittendrin zu, sichert onWindowRemoved() diesen
-// Stand. Kennt ein neuer Service Worker ihn nicht, gilt die Sicherung: Sie ist so alt wie der
-// Vermerk.
+// Stand. Kennt ein neuer Service Worker ihn nicht, gilt die Sicherung, wenn sie zu Beginn aktuell
+// war (current im Vermerk).
 let before = null;
 
 // Das Fenster geht mitten im Wechsel zu: Der Vermerk bleibt für onWindowRemoved() stehen
@@ -331,6 +331,7 @@ async function swapTo(main, tStash, fStash, stTo, stFrom, cur, targetWs, s, oldT
 
   const p = {
     windowId: main.id,
+    current: changes <= savedChanges,
     from: cur,
     to: targetWs,
     oldTabs: oldTabs.map((t) => t.id),
@@ -522,6 +523,7 @@ async function switchTo(windowId, targetWs, shown = () => {}, read = null) {
 
     const p = {
       windowId,
+      current: changes <= savedChanges,
       from: cur,
       to: targetWs,
       oldTabs: oldTabs.map((t) => t.id),
@@ -675,7 +677,7 @@ async function switchTo(windowId, targetWs, shown = () => {}, read = null) {
   }
 
   // Fallback-Pfad: Ziel hat noch keine Ablage (Wiederherstellen aus Sicherung) oder ist leer
-  const p = { windowId, from: cur, to: targetWs, oldTabs: oldTabs.map((t) => t.id) };
+  const p = { windowId, current: changes <= savedChanges, from: cur, to: targetWs, oldTabs: oldTabs.map((t) => t.id) };
   let failed = null;
   let done;
   let saved = false;

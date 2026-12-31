@@ -931,6 +931,42 @@ const NAMES = ['p1', 'a1', 'a2', 'a3', 'a4', 'b1', 'b2', 'b3', 'c1'];
 const newTab = (env, name) => env.b.chrome.tabs.create({ windowId: env.win, url: url(name), active: false });
 const show = (env, name) => env.w.send({ type: 'show', windowId: env.win, wsId: env.ids[name] });
 
+// Ein neuer Tab ist noch nicht gesichert, da beginnt ein Wechsel, und das letzte Fenster schließt.
+// Ohne neue Sicherung enthält ihn nur, was offen bleibt.
+for (const [name, close] of [
+  ['die Sicherung scheitert', ({ b, win }) => {
+    b.fail('storage.local.set', { when: (o) => 'backup' in o });
+    b.closeWindowByX(win);
+  }],
+  ['der Speicher nimmt nichts mehr an', ({ b, win }) => {
+    b.fail('storage.local.set', { times: Infinity });
+    b.closeWindowByX(win);
+  }],
+  ['der Service Worker endet davor', ({ b, win }) => {
+    b.removeWindow(win);
+    b.worker.kill();
+  }],
+]) {
+  test(`Neuer Tab, Wechsel, letztes Fenster zu, ${name}: Die Ablagen bleiben offen`, async () => {
+    const env = await setup(SPEC);
+    const { b, win } = env;
+    await env.w.settle();
+    await newTab(env, 'n1');
+    const f = b.during('tabs.move', () => close(env), { after: 1 });
+    show(env, 'B');
+    await env.w.settle();
+    assert.equal(f.hits, 1);
+    if (name.includes('endet')) {
+      b.startWorker(null);
+      b.fire('windows.onRemoved', win);
+      await env.w.settle();
+    }
+    assert.ok(b.windows.length, 'die Ablagen sind zu');
+    assert.ok(b.session.data.keepShown, 'die Ablagen sind nicht als sichtbar vermerkt');
+    assert.deepEqual(missing(b, NAMES), []);
+  });
+}
+
 // „Erneut versuchen“ für einen angehefteten und zwei normale Tabs von A
 async function retrying() {
   const env = await setup(SPEC);
@@ -979,4 +1015,66 @@ test('Letztes Fenster an jeder Stelle von „Erneut versuchen“ zu: Kein Tab ge
   }
   assert.ok(n > 30, `Testfehler: nur ${n - 1} Aufrufe`);
   assert.deepEqual(lost, []);
+});
+
+for (const fails of [false, true]) {
+  test(`Gescheiterter Wechsel, neuer Tab, letztes Fenster zu${fails ? ', Sicherung scheitert' : ''}: Der Tab oder die Ablagen bleiben`, async () => {
+    const env = await setup(SPEC);
+    const { b, win } = env;
+    await env.w.settle();
+    b.fail('tabs.move', { times: Infinity });
+    const f = b.fail('storage.session.set', { when: (o) => 'snapshotDue' in o });
+    show(env, 'B');
+    await env.w.advance(5);
+    assert.ok(f.hits);
+    assert.ok(b.session.data.pendingSwitch, 'Testfehler: kein Vermerk mehr');
+    await newTab(env, 'n1');
+    await env.w.advance(5);
+    if (fails) b.fail('storage.local.set', { when: (o) => 'backup' in o });
+    await b.closeWindowByX(win);
+    await env.w.settle();
+    if (fails) assert.ok(b.windows.length, 'die Ablagen sind zu');
+    assert.deepEqual(missing(b, fails ? NAMES : [...NAMES, 'n1']), []);
+  });
+}
+
+test('Eins von zwei Fenstern mitten im Wechsel zu, Sicherung scheitert: „Rückgängig“ kennt auch den neuen Tab', async () => {
+  const env = await setup(SPEC);
+  const { b, win, ids } = env;
+  const win2 = (await b.chrome.windows.create({ focused: true })).id;
+  await env.w.settle();
+  await ok(env.w.request({ type: 'switch', windowId: win2, wsId: ids.C }));
+  await env.w.settle();
+  await newTab(env, 'n1');
+  const f = b.during('storage.session.set', () => {
+    b.fail('storage.local.set', { times: Infinity, when: (o) => 'backup' in o });
+    b.closeWindowByX(win);
+  }, { when: (o) => o.pendingSwitch });
+  show(env, 'B');
+  await env.w.settle();
+  assert.equal(f.hits, 1);
+  assert.ok(JSON.stringify(b.local.data.deleted || []).includes(url('n1')));
+});
+
+test('Letztes Fenster mitten im Wechsel zu, der Sitzungsspeicher scheitert länger: Danach wird wieder gesichert', async () => {
+  const env = await setup(SPEC);
+  const { b, win } = env;
+  await env.w.settle();
+  let f;
+  b.during('tabs.move', () => {
+    f = b.fail('storage.session.get', { times: Infinity });
+    b.closeWindowByX(win);
+  }, { after: 1 });
+  show(env, 'B');
+  await env.w.settle();
+  assert.ok(f.hits > 5);
+  f.left = 0;
+  await env.w.advance(61000);
+  env.win = (await b.chrome.windows.create({ focused: true })).id;
+  await env.w.settle();
+  await newTab(env, 'n1');
+  await env.w.settle();
+  assert.ok(JSON.stringify(b.local.data.backup).includes(url('n1')), 'keine Sicherung mehr');
+  // p1 schloss mit dem Fenster, das neue zeigt ihn nicht
+  assert.deepEqual(missing(b, NAMES.slice(1)), []);
 });

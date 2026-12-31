@@ -796,8 +796,16 @@ async function onWindowRemoved(winId) {
   const pending = await getPending();
   // Mitten in einem Wechsel geschlossen: Es gilt der Stand davor
   const mid = [pending?.windowId, pending?.swap?.into].includes(winId);
+  let current = mid && pending.current; // enthielt die Sicherung den Stand davor?
   if (mid) {
-    img = before && { ...before, groups: (await before.groups).map((g) => [g.id, g]) };
+    // Tabs, die erst nach dem Stand davor dazukamen (ein gescheiterter Wechsel bleibt vermerkt)
+    // und nicht aus der Sicherung des Ziels stammen
+    const known = new Set([before?.win, ...(before?.stash || []).map(([, w]) => w)].flatMap((w) => w?.tabs.map((t) => t.id) || []));
+    const made = new Set(savedOf((await getBackup()).backup[pending.to]).map((e) => e.url));
+    const extra = (img?.win.tabs || []).filter((t) => !known.has(t.id) && !isStashTab(t) && !made.has(urlOf(t)));
+    if (before && extra.length) current = false;
+    img = before && { ...before, win: { ...before.win, tabs: [...before.win.tabs, ...extra] }, groups: (await before.groups).map((g) => [g.id, g]) };
+    before = null;
     ws ??= pending.to;
   }
   if (
@@ -853,15 +861,12 @@ async function onWindowRemoved(winId) {
     const { backupError, snapshotDue } = await chrome.storage.session.get(['backupError', 'snapshotDue']);
     if (mid || changes > savedChanges || backupError || snapshotDue) {
       // Sichert snapshot() wegen eines unterbrochenen Ablaufs nichts, gilt das wie ein Fehler,
-      // ebenso ein fehlendes Abbild. Mitten im Wechsel gilt dann die Sicherung davor.
+      // ebenso ein fehlendes Abbild. Mitten im Wechsel gilt dann die Sicherung davor, wenn sie
+      // aktuell war.
       const saved = (img && await snapshot({ ws, ...img }).catch((e) => {
         console.warn('[workspaces] Sicherung beim Schließen, Ablagen bleiben offen', e);
         return false;
-      })) || (mid && !backupError);
-      if (mid) {
-        await chrome.storage.local.set({ lastWs: pending.to });
-        await setPending(null);
-      }
+      })) || current;
       if (!saved) {
         // Ohne Sicherung gingen die Tabs der Ablagen verloren. Sie bleiben deshalb offen
         // und verlieren den Schlüssel im Titel, damit das KWin-Skript sie wieder in die
@@ -871,7 +876,13 @@ async function onWindowRemoved(winId) {
           const st = w.tabs.find(isStashTab);
           await chrome.tabs.update(st.id, { url: `${STASH_PAGE}?${SHOWN}#${id}` }).catch(() => {});
         }
+        // Was die Ablagen gegenüber der Sicherung nicht mehr haben, kommt zurück. Gelingt das
+        // Speichern nicht, bleibt der Vermerk, und die nächste Sicherung überschreibt nichts
+        if (mid) await keepMissing(pending).then(() => setPending(null)).catch((e) => console.warn('[workspaces] Wechsel beim Schließen', e));
         return;
+      }
+      if (mid) {
+        await chrome.storage.local.set({ lastWs: pending.to }).then(() => setPending(null)).catch((e) => console.warn('[workspaces] Wechsel beim Schließen', e));
       }
     }
     // Chromium stellt beim nächsten Start nur das zuletzt geschlossene Fenster samt Verlauf
@@ -890,8 +901,13 @@ async function onWindowRemoved(winId) {
   }
   if (mid) {
     // Beide Workspaces behalten alle Tabs: erst den Stand davor sichern, dann die mit dem Fenster
-    // geschlossenen neu anlegen
-    if (img) await snapshot({ ws, ...img });
+    // geschlossenen neu anlegen. Scheitert das Sichern, holt sie wenigstens „Rückgängig“ zurück
+    if (img) {
+      await snapshot({ ws, ...img }).catch(async (e) => {
+        console.warn('[workspaces] Sicherung beim Schließen', e);
+        await keepClosedWs(ws, { ...img, groups: new Map(img.groups) }, s.lastTab[ws], stash.get(ws));
+      });
+    }
     if (into) {
       s.windowWs[into.id] = pending.to;
       await saveSess(s);
