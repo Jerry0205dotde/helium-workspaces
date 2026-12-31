@@ -1076,11 +1076,30 @@ test('Beim Öffnen ist das Popup gleich so hoch wie beim letzten Mal, aber nur b
     const less = await height();
     assert.ok(less < last, `${less} < ${last}`);
 
+    // Neu, dann Esc: Auch der neue Workspace zählt
+    const saved = () => page.eval(`new Promise((r) => requestAnimationFrame(() => setTimeout(() => r(localStorage.getItem('height')))))`);
+    await page.click('#add');
+    assert.equal(await saved(), `${less}px`, 'der offene Editor zählt nicht');
+    await page.press('Escape');
+    assert.equal(await saved(), `${await height()}px`);
+    assert.ok(await height() > less);
+    // Hinweise, die erst nach der Liste kommen oder gehen: Der von KWin fehlt auch beim nächsten Öffnen zuerst
+    const rest = await saved();
+    await page.eval(`kwin = { problem: 'notLoaded' }; renderKwinHint()`);
+    await page.click('#open-settings');
+    await page.click('#mute-stash');
+    await page.click('#close-settings');
+    assert.equal(await saved(), rest);
+    await page.eval(`kwin = null; renderKwinHint(); nativeHost = false; renderSetupHint()`);
+    assert.notEqual(await saved(), rest);
+    await page.eval(`nativeHost = true; renderSetupHint()`);
+    assert.equal(await saved(), rest);
+
     // Der Zustand kommt nie, die nächste Öffnung merkt sich die Höhe der Fehlermeldung nicht
     answer = await reopen(page);
     await answer(true);
     assert.equal(await page.eval(`document.getElementById('main').style.minHeight`), '');
-    assert.equal(await page.eval(`localStorage.getItem('height')`), `${less}px`);
+    assert.equal(await saved(), rest);
   } finally {
     await page.close();
   }

@@ -76,10 +76,13 @@ async function load() {
   index = null;
   if (words.length) loadIndex();
   render();
-  mainView.style.minHeight = '';
-  // Nur in Ruhe, so sieht das Popup auch beim nächsten Öffnen aus
-  if (!words.length && !editing && settingsView.hidden) localStorage.setItem('height', `${mainView.offsetHeight}px`);
 }
+
+// Höhe fürs nächste Öffnen, nur in Ruhe. Der KWin-Hinweis kommt auch dann erst nach der Liste
+new ResizeObserver(() => {
+  if (!state || words.length || editing || mainView.hidden || !errorEl.hidden || !kwinHintEl.hidden) return;
+  localStorage.setItem('height', `${mainView.offsetHeight}px`);
+}).observe(mainView);
 
 function setBusy(text) {
   busy = !!text;
@@ -966,7 +969,8 @@ function start() {
       if (tab) marked = tabs.length;
     }
   }).then((ok) => {
-    if (!ok) return void (mainView.style.minHeight = '');
+    mainView.style.minHeight = '';
+    if (!ok) return;
     // Schon getippt, bevor der erste Zustand da war
     if (searchEl.value) search();
     else listEl.querySelector('li.current')?.scrollIntoView({ block: 'nearest' });
