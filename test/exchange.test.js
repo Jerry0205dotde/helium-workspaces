@@ -59,7 +59,7 @@ async function source() {
 const exportedFrom = (ids) => ({
   format: 'helium-workspaces',
   version: 1,
-  settings: { muteStash: false, unloadAfter: 0, autoBackup: 0 },
+  settings: { muteStash: false, unloadAfter: 0, autoBackup: 0, wsKeys: false, accent: 'default' },
   pinned: [tab('p1'), tab('p2')],
   workspaces: [
     { id: ids.C, name: 'C', color: '#22c55e', emoji: '', groups: [], tabs: [tab('c1'), tab('c2')] },
@@ -967,10 +967,10 @@ test('Import ergänzt angeheftete Tabs, bis die Sicherung sie so oft enthält wi
 
 // ---------------------------------------------------------------- Einstellungen (#161)
 
-const SETTINGS = { muteStash: true, unloadAfter: 30, autoBackup: 7 };
+const SETTINGS = { muteStash: true, unloadAfter: 30, autoBackup: 7, wsKeys: true, accent: '#ff8800' };
 const settingsOf = (b) => {
-  const { muteStash, unloadAfter, autoBackup } = b.local.data;
-  return { muteStash, unloadAfter, autoBackup };
+  const { muteStash, unloadAfter, autoBackup, wsKeys, accent } = b.local.data;
+  return { muteStash, unloadAfter, autoBackup, wsKeys, accent };
 };
 
 test('Einstellungen kommen mit dem Export in ein neues Profil, bei beiden Arten', async () => {
@@ -978,6 +978,8 @@ test('Einstellungen kommen mit dem Export in ein neues Profil, bei beiden Arten'
   await ok(src.w.request({ type: 'muteStash', on: true }));
   await ok(src.w.request({ type: 'unloadAfter', minutes: 30 }));
   await ok(src.w.request({ type: 'autoBackup', days: 7 }));
+  await ok(src.w.request({ type: 'wsKeys', on: true }));
+  await ok(src.w.request({ type: 'accent', accent: '#ff8800' }));
   const file = await request(src, { type: 'export' });
   assert.deepEqual(file.settings, SETTINGS);
 
@@ -989,7 +991,7 @@ test('Einstellungen kommen mit dem Export in ein neues Profil, bei beiden Arten'
     assert.equal(dst.b.local.data.unloadAfter, undefined, `${mode}: die Vorschau hat etwas gesetzt`);
 
     const res = await importFile(dst, file, mode, true);
-    assert.equal(res.settings, 3, mode);
+    assert.equal(res.settings, 5, mode);
     assert.deepEqual(settingsOf(dst.b), SETTINGS, mode);
     // Die Wecker laufen wie nach dem Einstellen im Popup bzw. auf der Exportseite
     assert.ok(dst.b.alarms.has('unload'), mode);
@@ -1021,10 +1023,10 @@ test('Ungültige Einstellungen werden übergangen, Dateien ohne Einstellungen ä
   const old = fileOf(ws);
   assert.deepEqual((await request(env, { type: 'importPreview', text: JSON.stringify(old) })).settings, []);
   assert.equal((await importFile(env, old, 'merge')).settings, 0);
-  assert.deepEqual(settingsOf(env.b), { muteStash: undefined, unloadAfter: 15, autoBackup: undefined });
+  assert.deepEqual(settingsOf(env.b), { muteStash: undefined, unloadAfter: 15, autoBackup: undefined, wsKeys: undefined, accent: undefined });
 
   // Kaputte Werte lehnen die Datei nicht ab, nur der gültige wird übernommen
-  for (const settings of [null, 'an', [true], { muteStash: 'ja', unloadAfter: 7, autoBackup: 2 }]) {
+  for (const settings of [null, 'an', [true], { muteStash: 'ja', unloadAfter: 7, autoBackup: 2, wsKeys: 1, accent: 'rot' }]) {
     const f = { ...fileOf(ws), settings };
     assert.deepEqual((await request(env, { type: 'importPreview', text: JSON.stringify(f) })).settings, [], JSON.stringify(settings));
     assert.equal((await importFile(env, f, 'merge')).settings, 0);
@@ -1032,7 +1034,27 @@ test('Ungültige Einstellungen werden übergangen, Dateien ohne Einstellungen ä
   const mixed = { ...fileOf(ws), settings: { muteStash: 1, unloadAfter: '30', autoBackup: 1 } };
   assert.deepEqual((await request(env, { type: 'importPreview', text: JSON.stringify(mixed) })).settings, [{ key: 'autoBackup', value: 1, changed: true }]);
   assert.equal((await importFile(env, mixed, 'merge')).settings, 1);
-  assert.deepEqual(settingsOf(env.b), { muteStash: undefined, unloadAfter: 15, autoBackup: 1 });
+  assert.deepEqual(settingsOf(env.b), { muteStash: undefined, unloadAfter: 15, autoBackup: 1, wsKeys: undefined, accent: undefined });
+});
+
+test('Eigene Tasten kommen mit dem Export mit, doppelte behält nur einer', async () => {
+  const src = await source();
+  await ok(src.w.request({ type: 'update', wsId: src.ids.A, patch: { key: 'U' } }));
+  const file = await request(src, { type: 'export' });
+  assert.deepEqual(file.workspaces.filter((w) => w.key).map((w) => [w.name, w.key]), [['A', 'u']]);
+  const keys = (b) => b.local.data.workspaces.filter((w) => w.key).map((w) => `${w.name}:${w.key}`);
+  const ws = ['X', 'Y', 'Z'].map((name, i) => ({ name, color: '#abcdef', key: ['u', 'u', '/'][i], tabs: [tab(`k${i}`)] }));
+  // Zusammenführen: Die Taste hat hier schon A
+  await importFile(src, fileOf(ws), 'merge');
+  assert.deepEqual(keys(src.b), ['A:u']);
+  const dst = await fresh();
+  await importFile(dst, fileOf(ws), 'replace', true);
+  assert.deepEqual(keys(dst.b), ['X:u']);
+  // Zurückgeholt wird ein Workspace ohne die inzwischen anders vergebene Taste
+  await ok(src.w.request({ type: 'delete', wsId: src.ids.A }));
+  await ok(src.w.request({ type: 'update', wsId: src.ids.B, patch: { key: 'u' } }));
+  await ok(src.w.request({ type: 'undoDelete' }));
+  assert.deepEqual(keys(src.b), ['B:u']);
 });
 
 // ---------------------------------------------------------------- Importgrenzen (#232)

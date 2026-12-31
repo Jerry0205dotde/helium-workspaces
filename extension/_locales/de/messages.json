@@ -98,6 +98,9 @@
   "newWorkspace": {
     "message": "Neuer Workspace"
   },
+  "newWorkspaceShort": {
+    "message": "Neu"
+  },
   "openTransfer": {
     "message": "Exportieren / Importieren"
   },
@@ -105,7 +108,7 @@
     "message": "Einstellungen"
   },
   "shortcuts": {
-    "message": "Tastenkürzel anpassen"
+    "message": "Anpassen"
   },
   "shortcutsTitle": {
     "message": "Öffnet die Seite für Tastenkürzel im Browser"
@@ -115,6 +118,33 @@
   },
   "muteStashTitle": {
     "message": "Tabs in nicht gezeigten Workspaces spielen keinen Ton ab"
+  },
+  "wsKeys": {
+    "message": "Tasten für Workspaces"
+  },
+  "wsKeysTitle": {
+    "message": "Im Stift eines Workspace eine Taste festlegen, die in der offenen Liste dorthin wechselt"
+  },
+  "key": {
+    "message": "Taste"
+  },
+  "keyTitle": {
+    "message": "Diese Taste wechselt in der offenen Liste hierher (leer = keine)"
+  },
+  "keyLabel": {
+    "message": "Taste zum Wechseln"
+  },
+  "accent": {
+    "message": "Farbe"
+  },
+  "accentDefault": {
+    "message": "Standard"
+  },
+  "accentSystem": {
+    "message": "Systemfarbe"
+  },
+  "accentOwn": {
+    "message": "Eigene"
   },
   "unloadAfter": {
     "message": "Ablagen entladen nach"
@@ -301,6 +331,15 @@
   },
   "color": {
     "message": "Farbe"
+  },
+  "colorOwn": {
+    "message": "Eigene Farbe"
+  },
+  "colorPick": {
+    "message": "Farbe auswählen"
+  },
+  "colorHex": {
+    "message": "Hex-Code der Farbe"
   },
   "moveUp": {
     "message": "Nach oben"
@@ -780,13 +819,16 @@
     "message": "native-host.sh antwortet nicht."
   },
   "setupHint": {
-    "message": "Ablage-Fenster und automatische Sicherung sind noch nicht eingerichtet"
+    "message": "Ablagen noch nicht eingerichtet"
+  },
+  "setupHintWhy": {
+    "message": "Ohne die Einrichtung geht nicht alles: Die Fenster der anderen Workspaces bleiben in Taskleiste und Alt+Tab sichtbar, und deine Tabs werden nicht automatisch als Datei gesichert."
   },
   "setupHintHow": {
-    "message": "Einmal diesen Befehl kopieren und in einem Terminal ausführen. Er richtet alles ein, danach ist nichts weiter zu tun:"
+    "message": "Diesen Befehl einmal in einem Terminal ausführen, er richtet alles ein:"
   },
-  "setupHintHide": {
-    "message": "Hinweis nicht mehr zeigen"
+  "setupHintShort": {
+    "message": "Ablagen bleiben sichtbar, keine automatische Sicherung"
   },
   "shortcutHint": {
     "message": "Diese Tastenkürzel sind nicht gesetzt, meist weil eine andere Erweiterung sie schon belegt: $1"
@@ -840,7 +882,7 @@
     "message": "Die automatische Reparatur hat nicht geklappt, deshalb erscheinen Ablagen in Taskleiste und Alt+Tab. Diesen Befehl kopieren und in einem Terminal ausführen, er richtet alles neu ein:"
   },
   "searchPlaceholder": {
-    "message": "Workspaces und Tabs suchen"
+    "message": "Suchen"
   },
   "foundTabs": {
     "message": "Tabs"
@@ -881,11 +923,23 @@
   "emojiNone": {
     "message": "Anfangsbuchstabe statt Emoji"
   },
-  "keysTitle": {
-    "message": "Tasten"
+  "keysAnywhere": {
+    "message": "Überall im Browser"
+  },
+  "keysInList": {
+    "message": "Wenn die Liste offen ist"
+  },
+  "keysOpen": {
+    "message": "Liste öffnen"
   },
   "keysSwitch": {
-    "message": "direkt zum Workspace"
+    "message": "zum Workspace, dem du sie im Stift gibst"
+  },
+  "keysFree": {
+    "message": "frei"
+  },
+  "keysMore": {
+    "message": "direkt zu Workspace 1–20, Tab verschieben"
   },
   "keysChoose": {
     "message": "auswählen und öffnen"
@@ -894,7 +948,7 @@
     "message": "suchen, oder einfach lostippen"
   },
   "keysCycle": {
-    "message": "nächster oder vorheriger Workspace"
+    "message": "nächster / vorheriger"
   },
   "keysLast": {
     "message": "zurück zum zuletzt benutzten"

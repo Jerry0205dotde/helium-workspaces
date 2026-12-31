@@ -25,14 +25,18 @@ function hostOf(url) {
 }
 
 // Die passenden Einträge, die besten zuerst: Alle Wörter beginnen ein Wort im Titel, stehen
-// irgendwo im Titel, stehen in Titel und Adresse. Sonst bleibt die Reihenfolge.
+// irgendwo im Titel, stehen in Titel und Adresse. Sonst bleibt die Reihenfolge. Die gefalteten
+// Texte bleiben am Eintrag hängen: Bei 1000 Tabs kosteten sie jeden Buchstaben fast 10 ms.
+const foldedOf = new WeakMap();
 function ranked(items, titleOf, urlOf = () => '') {
   const ranks = [[], [], []];
   for (const x of items) {
-    const title = fold(titleOf(x));
-    const all = `${title} ${fold(urlOf(x))}`;
+    if (!foldedOf.has(x)) {
+      const title = fold(titleOf(x));
+      foldedOf.set(x, { title, all: `${title} ${fold(urlOf(x))}`, starts: title.split(/[^\p{L}\p{N}]+/u) });
+    }
+    const { title, all, starts } = foldedOf.get(x);
     if (!words.every((w) => all.includes(w))) continue;
-    const starts = title.split(/[^\p{L}\p{N}]+/u);
     ranks[words.every((w) => starts.some((s) => s.startsWith(w))) ? 0 : words.every((w) => title.includes(w)) ? 1 : 2].push(x);
   }
   return ranks.flat();
@@ -134,6 +138,7 @@ function loadIndex() {
 
 function search() {
   words = fold(searchEl.value).split(/\s+/).filter(Boolean);
+  document.body.classList.toggle('searching', words.length > 0);
   if (words.length && !index && !indexing) loadIndex();
   render();
   document.querySelector('.scroll').scrollTop = 0;

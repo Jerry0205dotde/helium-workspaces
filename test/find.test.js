@@ -111,3 +111,40 @@ test('Ein entladener Tab im selben Fenster lädt', async () => {
   const { tab } = where(env, 'a1');
   assert.deepEqual([tab.active, !!tab.discarded], [true, false]);
 });
+
+// Nach „Rückgängig“ oder einem Start legt feedLater die Tabs erst nach und nach an
+test('Die Suche findet noch nicht angelegte Tabs eines offenen Workspace und springt hin', async () => {
+  const names = Array.from({ length: 20 }, (_, i) => `b${i}`);
+  const { b, w, win, ids } = await setup({ workspaces: { A: ['a1'], B: names } });
+  const ask = async (msg) => {
+    let r;
+    w.send(msg).then((x) => (r = x));
+    await w.advance(10);
+    return ok(Promise.resolve(r));
+  };
+  await ok(w.request({ type: 'delete', wsId: ids.B }));
+  await ok(w.request({ type: 'undoDelete' }));
+  b.holdLoads = true; // die ersten Seiten laden noch
+  w.send({ type: 'show', windowId: win, wsId: ids.B });
+  await w.advance(1000);
+  const list = JSON.parse(JSON.stringify(await ask({ type: 'tabs', windowId: win }))).filter((t) => t.ws === ids.B);
+  assert.equal(list.length, 20);
+  assert.equal(b.tabsByUrl(url('b18')).length, 0);
+  await ask({ type: 'showTab', windowId: win, tab: list.find((t) => t.url === url('b18')) });
+  assert.deepEqual(b.tabsByUrl(url('b18')).map((t) => [t.windowId, t.active]), [[win, true]]);
+  b.holdLoads = false;
+  await w.settle();
+  for (const n of names) assert.equal(b.tabsByUrl(url(n)).length <= 1, true, `${n} doppelt`);
+  const { shown = [], stash = [], later = [] } = b.local.data.backup[ids.B];
+  assert.deepEqual([...shown, ...stash, ...later].map((e) => e.url).sort(), names.map(url).sort());
+});
+
+test('„Mit diesem Tab“ scheitert: kein leerer Workspace bleibt zurück', async () => {
+  const env = await setup({ workspaces: { A: ['a1', 'a2'], B: ['b1'] } });
+  env.b.fail('tabs.move', { times: 1 });
+  const r = await env.w.request({ type: 'moveTabNew', tabId: where(env, 'a1').tab.id });
+  await env.w.settle();
+  assert.equal(r.ok, false);
+  check(env, { A: ['a1', 'a2'], B: ['b1'] });
+  assert.deepEqual(env.b.local.data.workspaces.map((x) => x.name), ['A', 'B']);
+});

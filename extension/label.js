@@ -25,6 +25,24 @@ function wsName(s) {
   return name.trim() || tr('workspaceName');
 }
 
+// Die Taste eines Workspace: ein Buchstabe oder eine Ziffer, bei mehreren Zeichen das letzte,
+// sonst leer. Zeichen wie / bleiben der Suche.
+function wsKey(s) {
+  const c = [...String(s ?? '').trim().toLowerCase()].at(-1) || '';
+  return /^[\p{L}\p{N}]$/u.test(c) ? c : '';
+}
+
+// Nimmt jede Taste weg, die in der Liste schon ein Workspace davor hat: Beim Import oder nach
+// „Rückgängig“ kann eine inzwischen anders vergeben sein
+function uniqueKeys(workspaces) {
+  const taken = new Set();
+  for (const ws of workspaces) {
+    if (ws.key && taken.has(ws.key)) delete ws.key;
+    else if (ws.key) taken.add(ws.key);
+  }
+  return workspaces;
+}
+
 // Zeichen im Symbol eines Workspace: sein Emoji, sonst der Anfang des Namens.
 function wsLabel(ws) {
   return ws.emoji || (firstChar(ws.name) || '?').toUpperCase();

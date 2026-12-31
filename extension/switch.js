@@ -339,6 +339,7 @@ async function swapTo(main, tStash, fStash, stTo, stFrom, cur, targetWs, s, oldT
     try {
       await moving(async () => {
         try {
+          const known = chrome.tabGroups.query({ windowId: tStash.id }).catch(() => []);
           await setPending(p);
 
           // Reihenfolge p3 vor p4 ist zwingend: E aktiviert stTo, bevor stFrom E verlässt, damit
@@ -354,6 +355,10 @@ async function swapTo(main, tStash, fStash, stTo, stFrom, cur, targetWs, s, oldT
           await Promise.all([p1, p2, p3, p4, p5]);
           await loadIfDiscarded(showTab.id);
 
+          // Ab jetzt ist W das Hauptfenster: Ohne Abbild könnte onWindowRemoved es beim Schließen
+          // nicht sichern und ließe die Ablagen offen
+          image.delete(main.id);
+          remember([{ ...tStash, tabs: [...mPins, ...targetTabs] }], await known);
           delete s.windowWs[main.id];
           s.windowWs[tStash.id] = targetWs;
           delete s.prevWs[main.id];
@@ -385,10 +390,7 @@ async function swapTo(main, tStash, fStash, stTo, stFrom, cur, targetWs, s, oldT
             main.id,
             fStash.id,
           );
-          if (wTabs.length) {
-            image.delete(main.id);
-            remember([{ id: tStash.id, incognito: INCOGNITO, tabs: wTabs }], wGroups);
-          }
+          if (wTabs.length) remember([{ id: tStash.id, incognito: INCOGNITO, tabs: wTabs }], wGroups);
           const { stashedAt = {} } = await chrome.storage.session.get('stashedAt');
           await chrome.storage.session.set({ stashedAt: { ...stashedAt, [cur]: Date.now() } });
           const { stashWins, backupWindows } = await getStashMeta();
@@ -513,6 +515,7 @@ async function switchTo(windowId, targetWs, shown = () => {}, read = null) {
       show: showTab.id,
     };
 
+    let known; // Gruppen vor dem Verschieben, passend zu targetTabs
     let failed = null;
     let done;
     let endState = null;
@@ -528,6 +531,7 @@ async function switchTo(windowId, targetWs, shown = () => {}, read = null) {
           try {
             // Im try: Scheitert nur das Schreiben in storage.local, räumt finishSwitch() den Vermerk
             // in storage.session wieder ab
+            known = chrome.tabGroups.query({}).catch(() => []);
             await setPending(p, s);
             const stTo = tStash.tabs.find(isStashTab);
             if (stTo && !stTo.active) await chrome.tabs.update(stTo.id, { active: true });
@@ -553,6 +557,10 @@ async function switchTo(windowId, targetWs, shown = () => {}, read = null) {
 
           // Ziel ist sichtbar: Zuordnung speichern und Popup sofort schließen
           try {
+            // Schließt das Fenster ab jetzt, sichert onWindowRemoved sein Abbild unter targetWs. Mit
+            // dem alten Abbild stünden dort die Tabs von cur, und die des Ziels wären verloren.
+            // Welche schon oder noch in einer Ablage liegen, sortiert onWindowRemoved aus.
+            remember([{ ...main, tabs: [...main.tabs, ...targetTabs] }], (await known).map((g) => ({ ...g, windowId })));
             s.windowWs[windowId] = targetWs;
             s.prevWs[windowId] = cur;
             await setSession({ windowWs: s.windowWs, prevWs: s.prevWs, snapshotDue: true });

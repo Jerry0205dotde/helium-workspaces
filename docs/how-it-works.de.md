@@ -6,7 +6,7 @@ Jedes normale Fenster zeigt einen Workspace. Die Tabs der anderen liegen in **Ab
 
 - **Die Erweiterung** verschiebt die Tabs und legt die Ablagen an. Der erste Tab jeder Ablage ist eine Seite der Erweiterung, die den Fenstertitel auf `HWS-Ablage <Schlüssel> · <Workspace-Name>` setzt.
 - **Das KWin-Skript** sucht Browserfenster mit diesem Titel und einem bekannten Schlüssel. Es hält sie minimiert und nimmt sie aus Taskleiste, Alt+Tab, Übersicht und Pager.
-- **[`native-host.sh`](../native-host.sh)** verbindet beide. Es trägt den Schlüssel ein, schreibt die automatischen Sicherungen und hält das KWin-Skript aktuell.
+- **[`native-host.sh`](../native-host.sh)** verbindet beide. Es trägt den Schlüssel ein, schreibt die automatischen Sicherungen, liest die Akzentfarbe von KDE und hält das KWin-Skript aktuell.
 
 Ab Helium 0.22 teilen sich alle Fenster ihre angehefteten Tabs. Deshalb enthält jede Ablage auch entladene Kopien davon.
 

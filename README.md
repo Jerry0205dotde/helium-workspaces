@@ -37,7 +37,7 @@ Updates arrive by themselves. To remove everything, follow [Uninstalling](./docs
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/popup-en-dark.png">
-  <img src="docs/popup-en-light.png" width="344" alt="The workspace list with a search field and the workspaces Me, Uni and Projects">
+  <img src="docs/popup-en-light.png" width="320" alt="The workspace list with the search field on top, the workspaces Me, Uni and Projects, and below them New and With this tab">
 </picture>
 
 | Action | How |
@@ -45,12 +45,12 @@ Updates arrive by themselves. To remove everything, follow [Uninstalling](./docs
 | Open the workspace list | <kbd>Alt</kbd>+<kbd>W</kbd> or the toolbar button |
 | Next / previous workspace | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↓</kbd> / <kbd>↑</kbd> |
 | Last used workspace | <kbd>Alt</kbd>+<kbd>Q</kbd> |
-| Workspace 1–9 | <kbd>1</kbd>–<kbd>9</kbd> in the list |
+| Straight to a certain workspace | click it in the list or use [your own key](./docs/usage.md#your-own-keys) |
 | Find a tab in any workspace | open the list and start typing |
 | Move tabs or a tab group | right-click the page |
 | Open a link in another workspace | right-click the link |
 
-Everything else is in [Usage in detail](./docs/usage.md): your own shortcuts, muting, unloading, export and backup.
+Everything else is in [Usage in detail](./docs/usage.md): your own keys, colors, muting, unloading, export and backup.
 
 ## Good to know
 

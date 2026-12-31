@@ -196,7 +196,7 @@ chrome.commands.onCommand.addListener(async (cmd, tab) => {
   if (cmd === 'next-workspace') keySwitch(windowId, 'rel', 1);
   if (cmd === 'prev-workspace') keySwitch(windowId, 'rel', -1);
   if (cmd === 'last-workspace') userAction(() => switchToLast(windowId));
-  const nr = /^switch-([1-9])$/.exec(cmd);
+  const nr = /^switch-(\d+)$/.exec(cmd);
   if (nr) keySwitch(windowId, 'idx', nr[1] - 1);
   // Den aktiven Tab samt den mit ihm markierten verschieben, wie der Pfeil im Popup (#352)
   const move = cmd === 'move-tab-next' || cmd === 'move-tab-prev' || /^move-tab-[1-9]$/.test(cmd);
@@ -239,12 +239,12 @@ async function stateFor(windowId) {
     await serial(async () => takeDue('reconcile') && (await reconcile())).catch(() => {});
   }
   // Alles nur gelesen: gleichzeitig statt nacheinander, das Popup wartet darauf (#305)
-  const [cfg, s, { stash, mains }, { backup }, { muteStash, deleted, setupHintOff, shortcutHint, nativeHost }, { backupError }, auto, storage, unloadAfter] = await Promise.all([
+  const [cfg, s, { stash, mains }, { backup }, { muteStash, wsKeys, accent, systemAccent, deleted, setupHintOff, shortcutHint, nativeHost }, { backupError }, auto, storage, unloadAfter] = await Promise.all([
     getConfig(),
     sess(),
     scan(),
     getBackup(),
-    chrome.storage.local.get(['muteStash', 'deleted', 'setupHintOff', 'shortcutHint', 'nativeHost']),
+    chrome.storage.local.get(['muteStash', 'wsKeys', 'accent', 'systemAccent', 'deleted', 'setupHintOff', 'shortcutHint', 'nativeHost']),
     chrome.storage.session.get('backupError'),
     autoBackupState(),
     sessionUsage(),
@@ -279,6 +279,9 @@ async function stateFor(windowId) {
     backupError: backupError || null,
     storage,
     muteStash: !!muteStash,
+    wsKeys: !!wsKeys,
+    accent: accent || 'default',
+    systemAccent: systemAccent || null,
     unloadAfter,
     unloadChoices: UNLOAD_CHOICES,
     autoBackupError: auto.error,
@@ -337,6 +340,14 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         return userAction(() => unmuteWs(msg.wsId));
       case 'muteStash':
         return userAction(() => setLocal({ muteStash: !!msg.on }));
+      case 'wsKeys':
+        return userAction(() => setLocal({ wsKeys: !!msg.on }));
+      case 'accent':
+        return userAction(async () => {
+          if (isAccent(msg.accent)) await setLocal({ accent: msg.accent });
+        });
+      case 'systemAccent':
+        return (await chrome.storage.local.get('systemAccent')).systemAccent || null;
       case 'unloadAfter':
         return serial(() => setUnloadAfter(msg.minutes));
       case 'autoBackupState':
@@ -352,8 +363,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         await r?.done;
         return null;
       }
-      case 'hideSetupHint':
-        return serial(() => chrome.storage.local.set({ setupHintOff: true }));
+      case 'setupHint':
+        return serial(() => chrome.storage.local.set({ setupHintOff: !msg.open }));
       case 'hideShortcutHint':
         return serial(() => chrome.storage.local.remove('shortcutHint'));
       case 'openShortcuts':

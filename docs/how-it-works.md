@@ -6,7 +6,7 @@ Every normal window shows one workspace. The tabs of the others live in **stashe
 
 - **The extension** moves the tabs and creates the stashes. The first tab of each stash is a page of the extension that sets the window title to `HWS-Ablage <key> · <workspace name>`.
 - **The KWin script** looks for browser windows with that title and a known key. It keeps them minimized and out of the taskbar, Alt+Tab, the overview and the pager.
-- **[`native-host.sh`](../native-host.sh)** connects the two. It registers the key, writes the automatic backups and keeps the KWin script up to date.
+- **[`native-host.sh`](../native-host.sh)** connects the two. It registers the key, writes the automatic backups, reads the accent color of KDE and keeps the KWin script up to date.
 
 From Helium 0.22 on, all windows share their pinned tabs. That is why each stash also contains unloaded copies of them.
 

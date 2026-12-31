@@ -2,6 +2,12 @@
 
 const iconCache = new Map();
 
+// Helligkeit nach dem Gewicht der Farben fürs Auge; die vorgegebenen liegen alle darunter
+function isLight(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return 0.299 * r + 0.587 * g + 0.114 * b > 180;
+}
+
 function drawIcon(ws, size) {
   const c = new OffscreenCanvas(size, size);
   const x = c.getContext('2d');
@@ -11,7 +17,8 @@ function drawIcon(ws, size) {
   x.roundRect(0, 0, size, size, r);
   x.fill();
   const label = wsLabel(ws);
-  x.fillStyle = '#ffffff';
+  // Auf einer hellen eigenen Farbe wäre Weiß nicht zu lesen
+  x.fillStyle = isLight(ws.color || COLORS[0]) ? '#1b1c1f' : '#ffffff';
   x.font = `600 ${Math.round(size * (ws.emoji ? 0.7 : 0.64))}px system-ui, sans-serif`;
   x.textAlign = 'center';
   x.textBaseline = 'middle';

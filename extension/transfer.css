@@ -20,7 +20,7 @@ ul { margin: 0 0 8px; }
 .ws-list .meta { color: var(--muted); font-size: 13px; white-space: nowrap; }
 #earlier { margin-top: 10px; }
 #earlier-list li.chosen .name { font-weight: 600; }
-.modes { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin: 0 0 10px; min-width: 0; }
+.modes { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; margin: 0 0 10px; min-width: 0; }
 .modes legend { padding: 0 4px; font-weight: 600; }
 .mode { display: flex; gap: 8px; align-items: flex-start; padding: 4px 0; cursor: pointer; }
 .mode input { margin-top: 3px; }
@@ -32,7 +32,7 @@ ul { margin: 0 0 8px; }
 .setting select {
   padding: 3px 6px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: var(--bg);
   color: var(--fg);
   font: inherit;
@@ -42,7 +42,7 @@ input[type="file"]::file-selector-button {
   margin-right: 10px;
   padding: 6px 12px;
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--radius);
   background: transparent;
   color: var(--fg);
   cursor: pointer;

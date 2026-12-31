@@ -6,12 +6,11 @@ Eine **Ablage** ist das versteckte Fenster mit den Tabs eines Workspace, den du 
 
 ## Die Workspace-Liste
 
-Öffnen mit <kbd>Alt</kbd>+<kbd>W</kbd> oder dem Button in der Symbolleiste. Der Stift neben einem Workspace ändert Name, Farbe und Emoji oder löscht ihn. Die Reihenfolge änderst du durch Ziehen oder mit den Pfeilknöpfen hinter dem Stift. Das Reglersymbol oben rechts öffnet die Einstellungen und eine Übersicht der Tasten.
+Öffnen mit <kbd>Alt</kbd>+<kbd>W</kbd> oder dem Button in der Symbolleiste. Zeigst du auf einen Workspace, erscheinen seine Tabzahl und seine Knöpfe. Der Stift ändert Name, Farbe und Emoji oder löscht ihn. Die Reihenfolge änderst du durch Ziehen oder mit den Pfeilknöpfen hinter dem Stift. Das Reglersymbol oben rechts öffnet die Einstellungen und eine Übersicht der Tasten.
 
 | Taste | Wirkung |
 | --- | --- |
 | <kbd>↑</kbd> / <kbd>↓</kbd>, dann <kbd>Enter</kbd> | Workspace auswählen und dorthin wechseln |
-| <kbd>1</kbd>–<kbd>9</kbd> | direkt wechseln |
 | Lostippen, <kbd>/</kbd> oder <kbd>Strg</kbd>+<kbd>F</kbd> | suchen |
 | <kbd>Tab</kbd> | durch die Bedienelemente springen |
 | <kbd>Esc</kbd> | Suche leeren oder Editor schließen |
@@ -20,6 +19,11 @@ Eine **Ablage** ist das versteckte Fenster mit den Tabs eines Workspace, den du 
 
 **Rückgängig** oben in der Liste holt einen gelöschten Workspace bis zum nächsten Browserstart zurück. Seine Tabs laden neu, wenn du dorthin wechselst.
 
+## Farben
+
+- **Workspace:** hinter dem Stift. Der bunte Kreis neben den vorgegebenen Farben öffnet einen Farbwähler und ein Feld für einen Hex-Code wie `#ff8800`.
+- **Popup und Exportseite:** **Farbe** in den Einstellungen. Zur Wahl stehen **Standard**, **Systemfarbe** (die Akzentfarbe von KDE, braucht die Einrichtung per `install.sh`) und **Eigene**. Hell oder dunkel folgt immer dem System.
+
 ## Tabs verschieben
 
 - **Mit der Maus:** Rechtsklick auf die Seite → **Tab in Workspace verschieben** oder **Gruppe in Workspace verschieben**. Ab Helium 0.22 geht auch ein Rechtsklick auf den Tab selbst → **In Workspace verschieben**. In der Liste geht es mit dem Pfeil neben dem Ziel.
@@ -27,9 +31,11 @@ Eine **Ablage** ist das versteckte Fenster mit den Tabs eines Workspace, den du 
 - **In einen neuen Workspace:** **＋ Neuer Workspace** im Kontextmenü oder **Mit diesem Tab** in der Liste.
 - **Links:** Rechtsklick → **Link in Workspace öffnen**. Der Tab öffnet sich im Hintergrund.
 
-## Eigene Tastenkürzel
+## Eigene Tasten
 
-Unter `chrome://extensions/shortcuts` kannst du Kürzel festlegen, um direkt zu Workspace 1–9 zu wechseln oder den aktuellen Tab in den nächsten, den vorherigen oder in Workspace 1–9 zu verschieben. Voreingestellt sind sie nicht, weil eine Erweiterung in Chromium nur vier Kürzel vorschlagen darf.
+**In der offenen Liste:** **Tasten für Workspaces** in den Einstellungen einschalten, dann hinter dem Stift unter **Taste** einen Buchstaben oder eine Ziffer eintragen. Die Taste steht danach rechts neben dem Workspace und wechselt sofort dorthin, statt eine Suche zu beginnen. Suchen geht weiter mit <kbd>/</kbd>. Ausgeschaltet bleiben vergebene Tasten gespeichert.
+
+**Überall im Browser:** Unter `chrome://extensions/shortcuts` kannst du Kürzel festlegen, um direkt zu Workspace 1–20 zu wechseln oder den aktuellen Tab in den nächsten, den vorherigen oder in Workspace 1–9 zu verschieben. **Anpassen** in den Einstellungen führt dorthin. Voreingestellt sind sie nicht, weil eine Erweiterung in Chromium nur vier Kürzel vorschlagen darf.
 
 ## Mehrere Fenster
 
@@ -61,7 +67,7 @@ Geladen bleiben:
 
 ## Exportieren und importieren
 
-In den Einstellungen unter **Exportieren / Importieren**. Der Export ist eine JSON-Datei mit allen Workspaces, ihren Tabs, Gruppen und angehefteten Tabs sowie den Einstellungen für Stummschalten, Entladen und Sicherung. So kommen sie auf ein anderes Gerät oder in ein anderes Profil.
+In den Einstellungen unter **Exportieren / Importieren**. Der Export ist eine JSON-Datei mit allen Workspaces, ihren Tabs, Gruppen und angehefteten Tabs sowie den Einstellungen für Stummschalten, Entladen, Sicherung, Tasten und Farbe. So kommen sie auf ein anderes Gerät oder in ein anderes Profil.
 
 Vor dem Import zeigt die Seite, was in der Datei steht und welche Einstellungen sich ändern. Dann wählst du:
 
@@ -77,7 +83,7 @@ Die Erweiterung speichert täglich einen Export unter `~/.local/share/helium-wor
 
 - Zum Wiederherstellen die Datei mit **Ersetzen** importieren.
 - Die Sicherungen überstehen das Entfernen der Erweiterung, `install.sh --uninstall` und ein kaputtes Profil.
-- Sie brauchen die Einrichtung per `install.sh`, weil Erweiterungen selbst nur in den Download-Ordner schreiben können. Fehlt sie, zeigt die Liste den Befehl dafür.
+- Sie brauchen die Einrichtung per `install.sh`, weil Erweiterungen selbst nur in den Download-Ordner schreiben können. Fehlt sie, zeigt die Liste einen Hinweis mit dem Befehl dafür. Er lässt sich einklappen.
 - Nur dein eigener Benutzer kann die Dateien lesen.
 - Ist `XDG_DATA_HOME` gesetzt, liegt der Ordner dort statt unter `~/.local/share`.
 

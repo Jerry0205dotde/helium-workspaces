@@ -6,12 +6,11 @@ A **stash** is the hidden window that holds the tabs of a workspace you are not 
 
 ## The workspace list
 
-Open it with <kbd>Alt</kbd>+<kbd>W</kbd> or the toolbar button. The pencil next to a workspace renames it, changes its color or emoji, or deletes it. Drag workspaces to reorder them, or use the arrow buttons behind the pencil. The sliders icon at the top right opens the settings and an overview of the keys.
+Open it with <kbd>Alt</kbd>+<kbd>W</kbd> or the toolbar button. Point at a workspace to see its number of tabs and its buttons. The pencil renames it, changes its color or emoji, or deletes it. Drag workspaces to reorder them, or use the arrow buttons behind the pencil. The sliders icon at the top right opens the settings and an overview of the keys.
 
 | Key | Effect |
 | --- | --- |
 | <kbd>↑</kbd> / <kbd>↓</kbd>, then <kbd>Enter</kbd> | pick a workspace and switch to it |
-| <kbd>1</kbd>–<kbd>9</kbd> | switch directly |
 | Typing, <kbd>/</kbd> or <kbd>Ctrl</kbd>+<kbd>F</kbd> | search |
 | <kbd>Tab</kbd> | move through the controls |
 | <kbd>Esc</kbd> | clear the search or close the editor |
@@ -20,6 +19,11 @@ Open it with <kbd>Alt</kbd>+<kbd>W</kbd> or the toolbar button. The pencil next 
 
 **Undo** at the top of the list brings back a deleted workspace until the browser restarts. Its tabs reload when you switch to it.
 
+## Colors
+
+- **Workspace:** behind the pencil. The rainbow circle next to the preset colors opens a color picker and a field for a hex code such as `#ff8800`.
+- **Popup and export page:** **Color** in the settings. Choose **Default**, **System color** (the accent color of KDE, needs the setup by `install.sh`) or **Custom**. Light or dark always follows the system.
+
 ## Moving tabs
 
 - **By mouse:** right-click the page → **Move tab to workspace** or **Move group to workspace**. From Helium 0.22 you can also right-click the tab itself → **Move to workspace**. In the list, use the arrow next to the target workspace.
@@ -27,9 +31,11 @@ Open it with <kbd>Alt</kbd>+<kbd>W</kbd> or the toolbar button. The pencil next 
 - **To a new workspace:** **＋ New workspace** in the context menu, or **With this tab** in the list.
 - **Links:** right-click → **Open link in workspace**. The tab opens in the background.
 
-## Your own shortcuts
+## Your own keys
 
-At `chrome://extensions/shortcuts` you can set shortcuts for switching straight to workspace 1–9 and for moving the current tab to the next workspace, the previous one or workspace 1–9. They are not preset because Chromium allows an extension to suggest only four.
+**In the open list:** turn on **Keys for workspaces** in the settings, then enter a letter or digit under **Key** behind the pencil. The key then shows to the right of the workspace and switches there at once instead of starting a search. You can still search with <kbd>/</kbd>. If you turn the setting off, the keys you assigned stay saved.
+
+**Anywhere in the browser:** at `chrome://extensions/shortcuts` you can set shortcuts for switching straight to workspace 1–20 and for moving the current tab to the next workspace, the previous one or workspace 1–9. **Customize** in the settings takes you there. They are not preset because Chromium allows an extension to suggest only four.
 
 ## Several windows
 
@@ -61,7 +67,7 @@ These tabs stay loaded:
 
 ## Export and import
 
-In the settings under **Export / import**. The export is a JSON file with all workspaces, their tabs, groups and pinned tabs, and the settings for muting, unloading and backup. Use it to move to another device or profile.
+In the settings under **Export / import**. The export is a JSON file with all workspaces, their tabs, groups and pinned tabs, and the settings for muting, unloading, backup, keys and color. Use it to move to another device or profile.
 
 Before importing, the page shows what is in the file and which settings will change. Then choose:
 
@@ -77,7 +83,7 @@ The extension saves an export every day to `~/.local/share/helium-workspaces/bac
 
 - To restore one, import the file with **Replace**.
 - The backups survive removing the extension, `install.sh --uninstall` and a broken profile.
-- They need the setup by `install.sh`, because extensions can only write to the Downloads folder themselves. Without it, the list shows the command to run.
+- They need the setup by `install.sh`, because extensions can only write to the Downloads folder themselves. Without it, the list shows a notice with the command to run. You can collapse it.
 - Only your own user can read the files.
 - If `XDG_DATA_HOME` is set, the folder is below that instead of `~/.local/share`.
 

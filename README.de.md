@@ -37,7 +37,7 @@ Updates kommen von selbst. Zum Entfernen der Anleitung unter [Deinstallieren](./
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/popup-de-dark.png">
-  <img src="docs/popup-de-light.png" width="344" alt="Die Workspace-Liste mit Suchfeld und den Workspaces Ich, Uni und Projekte">
+  <img src="docs/popup-de-light.png" width="320" alt="Die Workspace-Liste mit dem Suchfeld oben, den Workspaces Ich, Uni und Projekte und darunter Neu und Mit diesem Tab">
 </picture>
 
 | Aktion | So geht's |
@@ -45,12 +45,12 @@ Updates kommen von selbst. Zum Entfernen der Anleitung unter [Deinstallieren](./
 | Workspace-Liste öffnen | <kbd>Alt</kbd>+<kbd>W</kbd> oder der Button in der Symbolleiste |
 | Nächster / vorheriger Workspace | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↓</kbd> / <kbd>↑</kbd> |
 | Zuletzt benutzter Workspace | <kbd>Alt</kbd>+<kbd>Q</kbd> |
-| Workspace 1–9 | <kbd>1</kbd>–<kbd>9</kbd> in der Liste |
+| Direkt zu einem bestimmten Workspace | Klick in der Liste oder eine [eigene Taste](./docs/usage.de.md#eigene-tasten) |
 | Tab in irgendeinem Workspace finden | Liste öffnen und lostippen |
 | Tabs oder eine Tab-Gruppe verschieben | Rechtsklick auf die Seite |
 | Link in einem anderen Workspace öffnen | Rechtsklick auf den Link |
 
-Alles Weitere steht unter [Benutzung im Detail](./docs/usage.de.md): eigene Tastenkürzel, Stummschalten, Entladen, Export und Sicherung.
+Alles Weitere steht unter [Benutzung im Detail](./docs/usage.de.md): eigene Tasten, Farben, Stummschalten, Entladen, Export und Sicherung.
 
 ## Gut zu wissen
 
