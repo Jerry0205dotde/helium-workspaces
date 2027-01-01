@@ -1,7 +1,8 @@
 name: Tag
 
-# Steigt die Version in extension/manifest.json, bekommt der Commit auf main das Tag
-# v<Version> samt GitHub-Release, dessen Notizen die PR-Titel seit dem vorigen Tag auflisten.
+# Steigt die Version in extension/manifest.json (release.yml), bekommt der Commit auf main das Tag
+# v<Version> samt GitHub-Release, dessen Notizen die PR-Titel seit dem vorigen Tag auflisten,
+# gegliedert nach Labels (.github/release.yml).
 # Am Release hängen das Paket für den Chrome Web Store, install.sh und helium-workspaces.tar.gz
 # (install.sh, native-host.sh und kwin/), das install.sh holt. Gibt es das Tag schon, passiert nichts.
 on:

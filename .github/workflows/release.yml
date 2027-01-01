@@ -1,0 +1,48 @@
+name: Release
+
+# Alle zwei Tage werden die Änderungen seit dem letzten Release zu einer neuen Version gebündelt. Die
+# Labels der PRs bestimmen die Stelle, die steigt (.github/scripts/release.js). Gibt es nichts Neues an
+# der Erweiterung, am KWin-Skript, an install.sh oder native-host.sh, passiert nichts.
+# Der Commit mit der Version startet tag.yml, das Tag und Release anlegt, danach reicht webstore.yml
+# ein. Für eilige Fixes unter Actions von Hand startbar.
+on:
+  schedule:
+    - cron: '23 5 */2 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 10
+    steps:
+      # main nimmt sonst nur PRs an, der Deploy-Key darf direkt pushen. Anders als ein Push mit
+      # GITHUB_TOKEN startet seiner auch weitere Workflows, hier tag.yml.
+      # Volle Historie samt Tags für den Vergleich mit dem letzten Release
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/release.js
+      - if: steps.version.outputs.version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -am "Version $VERSION"
+          git push origin HEAD:main

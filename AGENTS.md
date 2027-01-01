@@ -1,0 +1,2 @@
+- Ändere die Version in `extension/manifest.json` und `kwin/metadata.json` nie von Hand, das macht `release.yml`.
+- Gib jedem PR, der `extension/`, `kwin/`, `install.sh` oder `native-host.sh` ändert, genau eines dieser Labels: `enhancement` (neue Funktion), `bug` (Fix oder Feinschliff), `breaking` (Nutzer müssen selbst etwas tun, oder großer Umbruch). Es bestimmt die nächste Version, siehe [CONTRIBUTING.de.md](./CONTRIBUTING.de.md#versionen-und-releases).
