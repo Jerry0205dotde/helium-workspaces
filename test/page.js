@@ -309,6 +309,42 @@ class Page {
     return at;
   }
 
+  // Hintergrund, Schrift und Rahmen eines Elements (samt ::before und Zeile) mit dem
+  // Zeiger daneben und darauf. Übergänge sind aus, sonst zählte ein Zwischenstand
+  async hover(selector) {
+    const look = () => this.eval(`(() => {
+      const e = document.querySelector(${JSON.stringify(selector)});
+      const css = (x, pseudo) => { const s = getComputedStyle(x, pseudo); return [s.backgroundColor, s.color, s.borderColor, s.transform].join(' '); };
+      return { self: css(e), before: css(e, '::before'), row: e.matches('.main') ? css(e.closest('.row')) : '', bg: getComputedStyle(e).backgroundColor };
+    })()`);
+    await this.eval(`void (document.getElementById('no-transition') || document.head.append(Object.assign(document.createElement('style'), { id: 'no-transition', textContent: '*, ::before, ::after { transition: none !important; }' })))`);
+    const [x, y] = await this.center(selector);
+    await this.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
+    const off = await look();
+    await this.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+    const on = await look();
+    return { off, on, changed: JSON.stringify(off) !== JSON.stringify(on) };
+  }
+
+  // Alle sichtbaren Bedienelemente, auf die der Zeiger falsch wirkt: Bedienbare ändern ihr Aussehen,
+  // gesperrte nicht
+  async wrongHover() {
+    const n = await this.eval(`(() => {
+      for (const e of document.querySelectorAll('[data-hover-test]')) delete e.dataset.hoverTest;
+      const all = [...document.querySelectorAll('button, select, label.option, summary')].filter((e) => e.checkVisibility());
+      all.forEach((e, i) => (e.dataset.hoverTest = i));
+      return all.length;
+    })()`);
+    const wrong = [];
+    for (let i = 0; i < n; i++) {
+      const s = `[data-hover-test="${i}"]`;
+      const { changed } = await this.hover(s);
+      const [enabled, name] = await this.eval(`(() => { const e = document.querySelector('${s}'); return [!e.matches(':disabled'), e.dataset.focus || e.id || e.className]; })()`);
+      if (changed !== enabled) wrong.push(`${name}: ${enabled ? 'reagiert nicht' : 'gesperrt, reagiert aber'}`);
+    }
+    return wrong;
+  }
+
   mouse(type, [x, y], clickCount = 1) {
     const pressed = type === 'mousePressed';
     return this.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: pressed ? 1 : 0, clickCount });

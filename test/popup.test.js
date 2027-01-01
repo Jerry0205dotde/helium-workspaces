@@ -1414,3 +1414,42 @@ test('„Problem melden“ in den Einstellungen öffnet ein Issue ohne Fehlermel
     await page.close();
   }
 });
+
+popupTest('Alle Knöpfe reagieren auf den Zeiger, gesperrte nicht, die einer Zeile in der Farbe ihres Workspace', async ({ env, page, A }) => {
+  const { B } = env.ids;
+  for (const scheme of ['light', 'dark']) {
+    await page.scheme(scheme);
+    assert.deepEqual(await page.wrongHover(), [], `Liste und Editor, ${scheme}`);
+  }
+  await page.press('Escape');
+  // Ton-Knopf wie der Stift daneben, auch solange dieser den Editor offen hält
+  page.overrides.state = async (msg) => {
+    const r = await env.w.request(msg);
+    for (const w of r.result.workspaces) w.audible = 1;
+    return r;
+  };
+  await page.eval('void load()');
+  await page.idle();
+  for (const id of [A, B]) {
+    const { on: pen, off: rest } = await page.hover(`[data-focus="ed:${id}"]`);
+    const { on: sound } = await page.hover(`[data-focus="snd:${id}"]`);
+    assert.equal(sound.bg, pen.bg);
+    await page.click(`[data-focus="ed:${id}"]`);
+    const open = await page.hover(`[data-focus="ed:${id}"]`);
+    assert.equal(open.on.bg, pen.bg);
+    assert.notEqual(open.off.bg, rest.bg, 'offener Stift ist hervorgehoben');
+    await page.click(`[data-focus="ed:${id}"]`);
+  }
+  // Schrift auf der aktuellen Zeile unter dem Zeiger bleibt lesbar, auch auf Gelb und Türkis
+  for (const scheme of ['light', 'dark']) {
+    await page.scheme(scheme);
+    for (const color of await page.eval('state.colors')) {
+      await page.eval(`document.querySelector('li.current').style.setProperty('--ws', '${color}')`);
+      await page.hover('li.current .main');
+      const got = await page.contrast('li.current .meta');
+      assert.ok(got >= 4.5, `${scheme} ${color}: ${got}`);
+    }
+  }
+  await page.click('#open-settings');
+  assert.deepEqual(await page.wrongHover(), [], 'Einstellungen');
+});

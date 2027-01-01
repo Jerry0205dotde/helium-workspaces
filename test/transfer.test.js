@@ -439,3 +439,12 @@ test('Ein gescheiterter Export lässt sich melden, ein abgebrochener nicht', { s
     await p.close();
   }
 });
+
+pageTest('Alle Knöpfe reagieren auf den Zeiger, gesperrte nicht', async ({ p }) => {
+  assert.deepEqual(await p.wrongHover(), []);
+  await p.eval(`document.querySelector('[value=replace]').click()`);
+  await p.click('#import');
+  assert.deepEqual(await p.wrongHover(), [], 'mit Nachfrage');
+  await p.eval(`document.getElementById('import').disabled = true`);
+  assert.deepEqual(await p.wrongHover(), [], 'gesperrt');
+});

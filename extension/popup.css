@@ -65,6 +65,8 @@ li.current > .row::before {
   background: var(--ws);
   transform: translateY(-50%);
 }
+/* Unter dem Zeiger, mit dem Fokus oder als Treffer für Enter kräftiger, wie --hover bei den anderen Zeilen */
+li.current > .row:is(:hover, :focus-within), .search-focus li.first.current > .row { background: color-mix(in srgb, var(--ws) calc(var(--tint-row) + 7%), var(--bg)); }
 li.current .name { font-weight: 600; }
 li.dragging { opacity: .4; }
 li.drop-before { box-shadow: 0 -2px 0 var(--focus); }
@@ -94,9 +96,10 @@ li.drop-after { box-shadow: 0 2px 0 var(--focus); }
   color: var(--muted);
   cursor: pointer;
 }
-.icon-btn:hover, li.editing .icon-btn[aria-expanded="true"] { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
+.icon-btn:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
 /* Die Knöpfe einer Zeile in der Farbe ihres Workspace */
-#list .actions .icon-btn:hover { background: color-mix(in srgb, var(--ws) 45%, var(--bg)); color: var(--fg); }
+#list .tail .icon-btn[aria-expanded="true"] { background: color-mix(in srgb, var(--ws) 37%, var(--bg)); color: var(--fg); }
+#list .tail .icon-btn:hover:where(:enabled) { background: color-mix(in srgb, var(--ws) 45%, var(--bg)); color: var(--fg); }
 .icon-btn:disabled { opacity: .35; cursor: default; }
 .icon-btn:disabled:hover { background: transparent; color: var(--muted); }
 header .icon-btn { width: 30px; height: 30px; }
@@ -143,11 +146,12 @@ mark { background: none; color: inherit; font-weight: 650; text-decoration: unde
 .editor-toggle:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
 .editor-toggle .icon { width: 13px; height: 13px; }
 .btn { height: 26px; padding: 0 8px; border: 0; background: color-mix(in srgb, var(--fg) 8%, transparent); font-size: 12px; }
-.btn:hover { background: color-mix(in srgb, var(--fg) 14%, transparent); }
+.btn:hover:where(:enabled) { background: color-mix(in srgb, var(--fg) 14%, transparent); }
 .editor .btn.danger { background: none; }
 .btn.danger { color: var(--danger); }
-.editor .btn.danger:hover, .btn.danger:hover { background: color-mix(in srgb, var(--danger) 10%, transparent); }
+.editor .btn.danger:hover:where(:enabled), .btn.danger:hover:where(:enabled) { background: color-mix(in srgb, var(--danger) 10%, transparent); }
 .btn.danger.confirm, .editor .btn.danger.confirm { background: var(--danger); color: var(--on-fill); }
+.btn.danger.confirm:hover:where(:enabled), .editor .btn.danger.confirm:hover:where(:enabled) { background: color-mix(in srgb, var(--danger) 86%, var(--fg)); }
 
 .add {
   display: flex;
@@ -226,7 +230,8 @@ kbd { display: inline-block; padding: 0; border: 0; background: none; color: var
 .scroll > :is(.error, .warning, .tip, .undo) { margin: 2px 0 6px; font-size: 12px; }
 .warning .msg { color: var(--warn); font-weight: 600; }
 .cmd-line code { font-size: 11px; }
-.setup-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.setup-toggle { display: flex; align-items: center; justify-content: space-between; width: calc(100% + 12px); margin: -3px -6px; padding: 3px 6px; border: 0; border-radius: var(--radius); background: none; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.setup-toggle:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); }
 .setup-toggle + p { margin-top: 4px; }
 .setup-toggle .icon { width: 14px; height: 14px; }
 .failed { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 6px 40px; font-size: 12px; }
