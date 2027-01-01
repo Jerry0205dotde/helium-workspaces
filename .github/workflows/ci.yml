@@ -46,7 +46,7 @@ jobs:
       # Undefinierte Namen in der Erweiterung und im KWin-Skript, auch in Zweigen, die kein Test nimmt.
       # Die Skripte einer Umgebung werden zusammen geprüft (eslint.config.js)
       - run: npx --yes eslint@10.14.0 extension kwin
-      # Syntax, Manifest samt erhöhter Version und KWin-Metadaten (test/static.test.js), das Verhalten der
+      # Syntax, Manifest samt Version und KWin-Metadaten (test/static.test.js), das Verhalten der
       # Hintergrundlogik mit nachgebildeten Chrome-APIs und dieselben Abläufe in Chrome.
       # Die Abdeckung im Log zeigt Zeilen der Hintergrundlogik, die kein Test ausführt (#246)
       - run: node --test --experimental-test-coverage $(ls test/*.test.js | grep -v '/interrupt\.test\.js$')

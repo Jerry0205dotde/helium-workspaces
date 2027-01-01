@@ -1,12 +1,18 @@
 name: Chrome Web Store
 
-# Alle zwei Tage reicht dieser Workflow die Version des neuesten Releases im Chrome Web Store zur
-# Prüfung ein (#51). Nach bestandener Prüfung veröffentlicht der Store sie selbst, und die Browser
-# holen sich das Update. Im Store läuft pro Erweiterung immer nur eine Prüfung, die Stunden bis Tage
-# dauert. Jedes Release einzeln einzureichen hieße, laufende Prüfungen abzubrechen und wieder hinten
-# anzustehen. Deshalb nur die neueste Version, nur wenn gerade keine geprüft wird, und Zwischenversionen
-# fallen weg. Für eilige Fixes unter Actions von Hand startbar. Einrichtung: docs/webstore.md
+# Nach jedem Release und alle zwei Tage reicht dieser Workflow die Version des neuesten Releases im
+# Chrome Web Store zur Prüfung ein (#51), aber nur, wenn sich an der Erweiterung etwas geändert hat.
+# Nach bestandener Prüfung veröffentlicht der Store sie selbst, und die Browser holen sich das Update.
+# Im Store läuft pro Erweiterung immer nur eine Prüfung, die Stunden bis Tage dauert. Jedes Release
+# einzeln einzureichen hieße, laufende Prüfungen abzubrechen und wieder hinten anzustehen. Deshalb nur
+# die neueste Version, nur wenn gerade keine geprüft wird, und Zwischenversionen fallen weg. Für eilige
+# Fixes unter Actions von Hand startbar. Einrichtung: docs/webstore.md
 on:
+  workflow_run:
+    workflows: [Tag]
+    types: [completed]
+    branches: [main]
+  # Holt nach, was beim Release noch nicht ging, weil gerade eine Version geprüft wurde
   schedule:
     - cron: '23 6 */2 * *'
   workflow_dispatch:
@@ -19,6 +25,7 @@ concurrency:
 
 jobs:
   submit:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 15
     steps:

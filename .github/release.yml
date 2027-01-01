@@ -1,0 +1,11 @@
+# Gliederung der Release-Notizen nach den Labels der PRs (gh release create --generate-notes in tag.yml)
+changelog:
+  categories:
+    - title: Wichtig beim Update
+      labels: [breaking]
+    - title: Neu
+      labels: [enhancement]
+    - title: Behoben
+      labels: [bug]
+    - title: Weitere Änderungen
+      labels: ['*']

@@ -55,9 +55,19 @@ The tests do not cover the real KWin. After changing the KWin script or the stas
 
 ## Versions and releases
 
-If you change anything in `extension/`, raise the version in both [`extension/manifest.json`](./extension/manifest.json) and [`kwin/metadata.json`](./kwin/metadata.json). The tests check that it is higher than on `origin/main` and the same in both files.
+Never change the version by hand. Give your PR a label instead, it decides which part goes up:
 
-When a higher version lands on `main`, [`tag.yml`](./.github/workflows/tag.yml) creates the tag and the release. [`webstore.yml`](./.github/workflows/webstore.yml) submits the latest release to the Chrome Web Store every two days, see [Chrome Web Store](./docs/webstore.md).
+| Label | Meaning | Example |
+| --- | --- | --- |
+| `breaking` | major overhaul, or users have to do something themselves | 1.2.3 → 2.0.0 |
+| `enhancement` | new feature | 1.2.3 → 1.3.0 |
+| `bug` or none | fix or polish | 1.2.3 → 1.2.4 |
+
+Every two days, [`release.yml`](./.github/workflows/release.yml) bundles everything since the last release into one version, and the highest label wins. If nothing changed in `extension/`, `kwin/`, `install.sh` and `native-host.sh`, there is no release. For urgent fixes: *Actions → Release → Run workflow*.
+
+[`tag.yml`](./.github/workflows/tag.yml) then creates the tag and the release, and [`webstore.yml`](./.github/workflows/webstore.yml) submits it to the Chrome Web Store if the extension changed, see [Chrome Web Store](./docs/webstore.md).
+
+`release.yml` pushes straight to `main`. It uses a deploy key with write access that is listed as an exception in the ruleset of `main`; its private part is in the secret `RELEASE_DEPLOY_KEY`.
 
 ## Structure
 
